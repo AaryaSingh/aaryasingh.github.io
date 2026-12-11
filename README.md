@@ -1,2 +1,27 @@
-# aaryasingh.github.io
-DESCRIPTION
+# Aarya Singh — personal website
+
+Static GitHub Pages site; no build or package installation required.
+
+## Pages
+
+- `index.html`: primary professional homepage
+- `portfolio.html`: backwards-compatible copy of the homepage (canonical points to root)
+- `mappo.html`, `sparse-vision.html`: research project write-ups
+- `quant.html`: quantitative work and interests
+- `writing.html`, `notes-mappo.html`: writing index and research note
+- `blog.html`: preserved original blog archive
+- `site.css`: shared responsive styles and system light/dark theme
+
+## Local preview
+
+From the repository root:
+
+~~~sh
+python3 -m http.server 8000
+~~~
+
+Open http://localhost:8000/. Check both narrow and wide viewports, keyboard navigation, dark mode, internal links, PDF links, and legacy /portfolio.html anchors.
+
+## Maintenance
+
+When changing the homepage, copy index.html to portfolio.html to keep legacy links working. Add research projects only when public attribution, claims, and sources are confirmed. Keep private project information out of the public repository. Existing PDF and other legacy files are retained. Deployment uses the repository's configured GitHub Pages publishing settings; verify the deployment in GitHub after merging.
