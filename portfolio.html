@@ -8,15 +8,30 @@
 <title>Aarya Singh | Research &amp; Engineering</title>
 <link rel="stylesheet" href="site.css">
 <link rel="canonical" href="https://aaryasingh.github.io/">
+<link rel="icon" type="image/svg+xml" href="mark.svg">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a><header class="header"><nav class="wrap" aria-label="Main navigation"><a class="brand" href="index.html">Aarya Singh</a><ul><li><a href="index.html#projects">Research</a></li><li><a href="quant.html">Quantitative</a></li><li><a href="index.html#experience">Experience</a></li><li><a href="writing.html">Writing</a></li><li><a href="index.html#contact">Contact</a></li></ul></nav></header>
 <main id="main" class="wrap">
 <section class="hero" id="about" aria-labelledby="hero-title">
-<div><h1 id="hero-title">Aarya Singh</h1><p class="affiliation">Computer science &amp; mathematics, Georgia Tech</p>
-<p class="bio">I work on multi-agent reinforcement learning, efficient computer vision, and quantitative research. My interests lie in the mathematical foundations of learning algorithms and in testing those ideas through reproducible experiments.</p>
+<div class="hero-copy"><div class="identity"><img class="portrait" src="pfp.png" alt="Portrait of Aarya Singh" width="68" height="68"><p class="affiliation">Computer science &amp; mathematics<br>Georgia Tech</p></div>
+<h1 id="hero-title">Aarya Singh<span class="name-period">.</span></h1>
+<p class="bio">I like problems where mathematics meets computation: how agents coordinate, what a model really learns, and which information is worth keeping.</p>
+<p class="hero-context">My work spans reinforcement learning, efficient computer vision, and quantitative research. I’m interested in the gap between an idea that works on paper and one that holds up in an experiment.</p>
 <div class="links"><a href="resume.pdf">Résumé (PDF)</a><a href="https://github.com/AaryaSingh">GitHub</a><a href="https://linkedin.com/in/aarya-singh-604106ab/">LinkedIn</a><a href="mailto:aaryasingh@gmail.com">Email</a></div></div>
-<figure class="portrait-block"><img class="portrait" src="pfp.png" alt="Portrait of Aarya Singh" width="146" height="146"></figure>
+<figure class="graph-note">
+<figcaption><span class="figure-label">A small experiment</span><span class="figure-question">Which connections matter?</span></figcaption>
+<fieldset class="graph-control"><legend class="sr-only">Compare dense and sparse graph connections</legend>
+<input type="radio" name="connections" id="dense" checked><label for="dense">Dense</label>
+<input type="radio" name="connections" id="sparse"><label for="sparse">Sparse</label>
+<svg viewBox="0 0 254 148" role="img" aria-label="Seven nodes. Dense connects every pair; sparse retains eight selected local connections.">
+<g class="graph-grid" aria-hidden="true"><path d="M20 8V140"/><path d="M55 8V140"/><path d="M90 8V140"/><path d="M125 8V140"/><path d="M160 8V140"/><path d="M195 8V140"/><path d="M230 8V140"/><path d="M8 20H246"/><path d="M8 55H246"/><path d="M8 90H246"/><path d="M8 125H246"/></g>
+<g class="graph-dense"><line x1="24" y1="85" x2="65" y2="30"/><line x1="24" y1="85" x2="79" y2="121"/><line x1="24" y1="85" x2="125" y2="68"/><line x1="24" y1="85" x2="173" y2="24"/><line x1="24" y1="85" x2="181" y2="112"/><line x1="24" y1="85" x2="229" y2="69"/><line x1="65" y1="30" x2="79" y2="121"/><line x1="65" y1="30" x2="125" y2="68"/><line x1="65" y1="30" x2="173" y2="24"/><line x1="65" y1="30" x2="181" y2="112"/><line x1="65" y1="30" x2="229" y2="69"/><line x1="79" y1="121" x2="125" y2="68"/><line x1="79" y1="121" x2="173" y2="24"/><line x1="79" y1="121" x2="181" y2="112"/><line x1="79" y1="121" x2="229" y2="69"/><line x1="125" y1="68" x2="173" y2="24"/><line x1="125" y1="68" x2="181" y2="112"/><line x1="125" y1="68" x2="229" y2="69"/><line x1="173" y1="24" x2="181" y2="112"/><line x1="173" y1="24" x2="229" y2="69"/><line x1="181" y1="112" x2="229" y2="69"/></g><g class="graph-sparse"><line x1="24" y1="85" x2="65" y2="30"/><line x1="24" y1="85" x2="79" y2="121"/><line x1="65" y1="30" x2="125" y2="68"/><line x1="79" y1="121" x2="125" y2="68"/><line x1="125" y1="68" x2="173" y2="24"/><line x1="125" y1="68" x2="181" y2="112"/><line x1="173" y1="24" x2="229" y2="69"/><line x1="181" y1="112" x2="229" y2="69"/></g><g class="graph-nodes"><circle cx="24" cy="85" r="5"/><text x="32" y="77">A</text><circle cx="65" cy="30" r="5"/><text x="73" y="22">B</text><circle cx="79" cy="121" r="5"/><text x="87" y="113">C</text><circle cx="125" cy="68" r="5"/><text x="133" y="60">D</text><circle cx="173" cy="24" r="5"/><text x="181" y="16">E</text><circle cx="181" cy="112" r="5"/><text x="189" y="104">F</text><circle cx="229" cy="69" r="5"/><text x="237" y="61">G</text></g>
+</svg>
+<p class="graph-count dense-count"><strong>21</strong> pairwise connections</p><p class="graph-count sparse-count"><strong>8</strong> selected connections</p>
+</fieldset>
+<p class="graph-caption">A schematic of the idea behind <a href="sparse-vision.html">my sparse attention work</a>, not a measured reconstruction.</p>
+</figure>
 </section>
 <section class="section" id="projects" aria-labelledby="research-title">
 <div class="section-head"><h2 id="research-title">Research</h2></div>
@@ -41,8 +56,9 @@
 <section class="section" id="resume" aria-labelledby="about-title"><div class="section-head"><h2 id="about-title">Background</h2><p><a href="resume.pdf">Full résumé (PDF)</a></p></div>
 <div class="details"><div><h3>Georgia Institute of Technology</h3><p>B.S. Computer Science · December 2026<br>Concentrations in Intelligence and Theory; minor in Mathematics. GPA: 4.0/4.0.</p><h3>Coursework</h3><p>Deep learning, NLP, robotics, stochastic processes, real analysis, linear algebra, applied combinatorics, advanced algorithms, systems and networks.</p><h3>Technical toolkit</h3><p><strong>Languages:</strong> Python, C++, Java, TypeScript, SQL.<br><strong>ML:</strong> JAX, PyTorch, TensorFlow, OpenCV, LangGraph, LangChain.<br><strong>Systems:</strong> Docker, Kubernetes, AWS, Git, Snowflake, CI/CD, React, Node.js.</p></div>
 <div><h3>Competitions</h3><p><strong>Bloomberg Bpuzzled:</strong> 3rd worldwide among approximately 2,200 contestants; one of 29 finalists invited to New York.<br><strong>IMC Prosperity 3:</strong> Top 0.8% of more than 12,000 teams.<br><strong>AIME:</strong> Qualified in 2021 and 2022.</p><h3>Robotics &amp; science</h3><p>VEX team captain and programmer (2017–2023); four world championship appearances and Illinois state championship in 2023. Mars Society research and design team (2019–2024), including Martian resource detection and the 2021 Moonbase Competition finalist project. Robojackets software and GTXR avionics.</p><h3>Service</h3><p>Robotics coaching (250+ hours), Schoolhouse tutoring, and EMT/firefighter volunteering.</p></div></div></section>
+<section class="section personal" id="personal" aria-labelledby="personal-title"><h2 id="personal-title">Away from the keyboard</h2><div class="personal-layout"><p class="personal-lead">A few things that don't fit neatly into a research abstract.</p><div class="personal-notes"><p><strong>Puzzles.</strong> From AIME to Bloomberg Bpuzzled, I enjoy problems that reward a different way of looking at things.</p><p><strong>Building things.</strong> Years of competitive robotics, from writing autonomous navigation software to coaching younger teams, taught me to value the work between an algorithm and a working machine.</p><p><strong>Service.</strong> Robotics mentoring, tutoring, and EMT/firefighter volunteering are part of my background outside technical research.</p></div></div></section>
 <section class="section contact" id="contact" aria-labelledby="contact-title"><h2 id="contact-title">Contact</h2><div class="links"><a href="mailto:aaryasingh@gmail.com">Email</a><a href="https://github.com/AaryaSingh">GitHub</a><a href="https://linkedin.com/in/aarya-singh-604106ab/">LinkedIn</a></div></section>
 </main>
-<footer class="wrap footer"><span>© 2026 Aarya Singh</span><a href="writing.html">Writing</a></footer>
+<footer class="wrap footer"><span><span class="wordmark" aria-hidden="true">a<span>.</span>s</span> &nbsp; Aarya Singh · 2026</span><a href="writing.html">Writing</a></footer>
 </body>
 </html>

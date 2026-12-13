@@ -135,3 +135,40 @@ code { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; }
   .stat strong { font-size: 1.35rem; } .stats { gap: .65rem; }
 }
 @media (max-width: 350px) { .hero { grid-template-columns: 1fr; } .portrait-block { max-width: 90px; grid-row: 1; } }
+
+/* Personal signature: a working graph miniature, not ornamental dashboard UI. */
+.hero { grid-template-columns: minmax(0,1fr) minmax(240px, 290px); gap: 3.6rem; align-items:center; padding:3.6rem 0 3.2rem; }
+.identity { display:flex; gap:.85rem; align-items:center; margin-bottom:1.25rem; }
+.identity .portrait { width:62px; height:62px; aspect-ratio:1; object-fit:cover; border-radius:50%; }
+.identity .affiliation { margin:0; font-size:.83rem; line-height:1.45; }
+.name-period { color:var(--accent); }
+.hero .bio { font-size:1.4rem; line-height:1.46; }
+.hero-context { color:var(--muted); font-size:.96rem; max-width:35rem; }
+.hero .links { margin-top:1.1rem; }
+.graph-note { margin:0; border-top:1px solid var(--ink); border-bottom:1px solid var(--line); padding:1rem 0 .9rem; }
+.figure-label { display:block; font: .72rem/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--muted); }
+.figure-question { display:block; font:400 1.33rem/1.35 var(--serif); margin:.3rem 0 .75rem; }
+.graph-control { border:0; padding:0; margin:0; min-width:0; }
+.sr-only,.graph-control input { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.graph-control label { font-size:.8rem; display:inline-block; cursor:pointer; padding:.2rem .65rem; margin:0 .25rem .35rem 0; border:1px solid var(--line); color:var(--muted); }
+.graph-control input:checked+label { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+.graph-control input:focus-visible+label { outline:2px solid var(--accent); outline-offset:3px; }
+.graph-control svg { width:100%; height:auto; display:block; }
+.graph-grid { stroke:var(--line); stroke-width:.6; opacity:.45; }
+.graph-dense,.graph-sparse { fill:none; stroke:var(--accent); stroke-width:1.2; }
+.graph-dense { opacity:.53; }
+.graph-sparse { display:none; stroke-width:1.65; }
+.graph-nodes circle { fill:var(--bg); stroke:var(--ink); stroke-width:1.5; }
+.graph-nodes text { fill:var(--muted); font:9px ui-monospace,monospace; }
+.graph-count { color:var(--muted); font-size:.83rem; margin:0; font-variant-numeric:tabular-nums; }
+.graph-count strong { color:var(--ink); font:400 1.35rem var(--serif); }
+.sparse-count { display:none; }
+#sparse:checked ~ svg .graph-dense,#sparse:checked ~ .dense-count { display:none; }
+#sparse:checked ~ svg .graph-sparse,#sparse:checked ~ .sparse-count { display:block; }
+.graph-caption { font-size:.79rem; line-height:1.5; color:var(--muted); margin:.6rem 0 0; }
+.personal-layout { display:grid; grid-template-columns:150px 1fr; gap:1.8rem; margin-top:1rem; }
+.personal-lead { color:var(--muted); font:italic 1.02rem/1.5 var(--serif); }
+.personal-notes p { font-size:.94rem; margin:0 0 .65rem; }
+.wordmark { font:600 1.2rem var(--serif); color:var(--ink); }
+.wordmark span { color:var(--accent); }
+@media(max-width:740px){ .hero { grid-template-columns:1fr; gap:1.65rem; padding:2.3rem 0 2rem; } .graph-note { width:min(100%,310px); } .hero .bio { font-size:1.24rem; } .personal-layout { grid-template-columns:1fr; gap:.45rem; } }

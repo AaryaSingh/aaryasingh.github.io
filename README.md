@@ -29,3 +29,5 @@ When changing the homepage, copy index.html to portfolio.html to keep legacy lin
 ## Design conventions
 
 The visual direction is an editorial research index, not a dashboard. Use warm paper/ink colors, one rust link accent, system sans for navigation and Charter-family serif for long-form reading. Separate projects by rules rather than cards. Keep quantitative evidence next to the claim it supports; avoid decorative badges, stock illustrations, headline metric banners, and unnecessary labels. Preserve the original blog content and use the shared stylesheet.
+
+The homepage includes a CSS-only dense/sparse graph comparison (seven nodes; 21 complete-graph edges vs eight illustrative selected edges), a small original favicon, and a personal section. The graph is conceptual, not an experimental result. Test radio switching and keyboard focus along with both color schemes.
