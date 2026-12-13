@@ -1,0 +1,1 @@
+"use strict";let keys="";document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.isContentEditable||e.target.matches("input,textarea,select")||e.key.length!==1)return;keys=(keys+e.key.toUpperCase()).slice(-7);if(keys==="MIXTAPE")location.href="mixtape.html";});

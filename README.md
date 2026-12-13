@@ -25,3 +25,13 @@ Open http://localhost:8000/. Check both narrow and wide viewports, keyboard navi
 ## Maintenance
 
 When changing the homepage, copy index.html to portfolio.html to keep legacy links working. Add research projects only when public attribution, claims, and sources are confirmed. Keep private project information out of the public repository. Existing PDF and other legacy files are retained. Deployment uses the repository's configured GitHub Pages publishing settings; verify the deployment in GitHub after merging.
+
+## Design conventions
+
+The visual direction is an editorial research index, not a dashboard. Use warm paper/ink colors, one rust link accent, system sans for navigation and Charter-family serif for long-form reading. Separate projects by rules rather than cards. Keep quantitative evidence next to the claim it supports; avoid decorative badges, stock illustrations, headline metric banners, and unnecessary labels. Preserve the original blog content and use the shared stylesheet.
+
+The homepage includes a CSS-only dense/sparse graph comparison (seven nodes; 21 complete-graph edges vs eight illustrative selected edges), a small original favicon, and a personal section. The graph is conceptual, not an experimental result. Test radio switching and keyboard focus along with both color schemes.
+
+## Side B / Midnight Mixtape
+
+The homepage wordmark period and footer cassette open a standalone secret rhythm game; typing MIXTAPE on the homepage also works. It uses original synthesized Web Audio tones, four tracks (48 notes), three keyboard/touch lanes, pause/resume, mute/volume, and a generated PNG sleeve. No remote audio, packages or backend. The game is excluded from indexing. Project covers are original illustrative SVGs, not measured figures. Manual QA: start, play each lane, pause/resume, mute, background tab, finish, save sleeve, retry, check mobile and reduced motion.
