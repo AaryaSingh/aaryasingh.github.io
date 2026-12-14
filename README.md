@@ -43,3 +43,7 @@ The game now uses per-track charts (four lanes, holds, simultaneous chords, off-
 ## Hyperpop soundtrack
 
 Original Web Audio arrangements now live in `mixtape-sound.js`: five distinct chord/hook/drum profiles, intro/build/drop/break/final sections, pitch-envelope kicks, layered noise claps and hats, sub/saw bass, stereo detuned chords, bright leads, sidechain ducking, echo and compressor. The record shop includes a 4-bar drop preview. Existing chart BPM, timing windows and saved scores are unchanged. Audio begins only on user interaction, stops on pause/navigation, and no external tracks or samples are loaded.
+
+## Studio mix and living print
+
+Five pre-rendered original mono PCM WAV masters in `audio/` (16 kHz, 16-bit), with 2.6-second chart lead-in and native HTML audio playback. The chart follows the media clock while sound plays; silent fallback is indicated explicitly. Preview seeks to the first drop. Versioned scripts/styles/audio avoid stale cached assets. The full-page ink canvas is decorative and pointer-transparent; mouse proximity, fading trails, click ripples and responsive section rules extend the existing hero/cover motion. The navigation Motion toggle shares the hero Freeze state, and reduced-motion/touch devices retain static visuals.
