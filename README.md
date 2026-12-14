@@ -39,3 +39,7 @@ The homepage wordmark period and footer cassette open a standalone secret rhythm
 ## Midnight remix and interactive ink
 
 The game now uses per-track charts (four lanes, holds, simultaneous chords, off-beat penalties, combo multipliers), three difficulties, saved per-difficulty best results, progression at 70% accuracy, and a playable Side C unlock for clearing track four on Club or After hours. All music is original local synthesis. The homepage ink field follows nearby mouse movement; project sleeves tilt with the pointer. Freeze and reduced-motion preferences disable motion. Static art and normal navigation remain available without JS.
+
+## Hyperpop soundtrack
+
+Original Web Audio arrangements now live in `mixtape-sound.js`: five distinct chord/hook/drum profiles, intro/build/drop/break/final sections, pitch-envelope kicks, layered noise claps and hats, sub/saw bass, stereo detuned chords, bright leads, sidechain ducking, echo and compressor. The record shop includes a 4-bar drop preview. Existing chart BPM, timing windows and saved scores are unchanged. Audio begins only on user interaction, stops on pause/navigation, and no external tracks or samples are loaded.
