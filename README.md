@@ -35,3 +35,7 @@ The homepage includes a CSS-only dense/sparse graph comparison (seven nodes; 21 
 ## Side B / Midnight Mixtape
 
 The homepage wordmark period and footer cassette open a standalone secret rhythm game; typing MIXTAPE on the homepage also works. It uses original synthesized Web Audio tones, four tracks (48 notes), three keyboard/touch lanes, pause/resume, mute/volume, and a generated PNG sleeve. No remote audio, packages or backend. The game is excluded from indexing. Project covers are original illustrative SVGs, not measured figures. Manual QA: start, play each lane, pause/resume, mute, background tab, finish, save sleeve, retry, check mobile and reduced motion.
+
+## Midnight remix and interactive ink
+
+The game now uses per-track charts (four lanes, holds, simultaneous chords, off-beat penalties, combo multipliers), three difficulties, saved per-difficulty best results, progression at 70% accuracy, and a playable Side C unlock for clearing track four on Club or After hours. All music is original local synthesis. The homepage ink field follows nearby mouse movement; project sleeves tilt with the pointer. Freeze and reduced-motion preferences disable motion. Static art and normal navigation remain available without JS.
