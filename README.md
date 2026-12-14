@@ -47,3 +47,5 @@ Original Web Audio arrangements now live in `mixtape-sound.js`: five distinct ch
 ## Studio mix and living print
 
 Five pre-rendered original mono PCM WAV masters in `audio/` (16 kHz, 16-bit), with 2.6-second chart lead-in and native HTML audio playback. The chart follows the media clock while sound plays; silent fallback is indicated explicitly. Preview seeks to the first drop. Versioned scripts/styles/audio avoid stale cached assets. The full-page ink canvas is decorative and pointer-transparent; mouse proximity, fading trails, click ripples and responsive section rules extend the existing hero/cover motion. The navigation Motion toggle shares the hero Freeze state, and reduced-motion/touch devices retain static visuals.
+
+The rhythm judgement line has a separate lane-colored canvas overlay: note arrivals, perfect/good hits, holds, misses and off-beat inputs produce bounded pulses. The actual timing target stays at 85%; reduced-motion mode omits traveling waves and particles. The homepage ink caption is removed.
