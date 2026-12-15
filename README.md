@@ -49,3 +49,7 @@ Original Web Audio arrangements now live in `mixtape-sound.js`: five distinct ch
 Five pre-rendered original mono PCM WAV masters in `audio/` (16 kHz, 16-bit), with 2.6-second chart lead-in and native HTML audio playback. The chart follows the media clock while sound plays; silent fallback is indicated explicitly. Preview seeks to the first drop. Versioned scripts/styles/audio avoid stale cached assets. The full-page ink canvas is decorative and pointer-transparent; mouse proximity, fading trails, click ripples and responsive section rules extend the existing hero/cover motion. The navigation Motion toggle shares the hero Freeze state, and reduced-motion/touch devices retain static visuals.
 
 The rhythm judgement line has a separate lane-colored canvas overlay: note arrivals, perfect/good hits, holds, misses and off-beat inputs produce short, localized brightness pulses with fixed geometry. Holds glow steadily. The actual timing target stays at 85%; there are no traveling waves, expanding rings or particles. Reduced-motion mode dims the feedback and removes the surrounding glow. The homepage ink caption is removed.
+
+## Binder project
+
+Binder is featured in the research index and quantitative work page. Its dedicated page summarizes selected research and benchmark findings, with explicit workload and inference limitations. The source repository remains private; no implementation code, raw data or detailed internal reports are copied into the portfolio. The cover is a conceptual illustration.
