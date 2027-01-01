@@ -52,8 +52,11 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 
 ## Pirate Radio City
 
-`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The city has six interiors, four islands, eight subway stops, a car and a boat.
+`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 14,100 × 8,200 map includes nine interiors, seven islands, 12 subway stations and four ferry stops.
 
+- `city-expansion.js` adds the east districts, islands, ferry stops and field records.
+- `city-map.js` draws the local map and the atlas from the same map data.
+- `city-challenges.js` defines the night bus route and the buoy gates.
 - `city-world.js` defines the map, quests and collision rules.
 - `city-art.js` draws the title scene and creates the pixel sprites.
 - `city-graphics.js` stores ground tiles and building sprites. The camera sets the tile resolution to limit the size of the cache.
@@ -62,6 +65,10 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 - `city.css` sets the layout for desktop and touch controls.
 
 For a graphics check, start the radio. Check the plaza clock, the shop doors and the lights at West Gantry Pier. Drive east from the plaza at 2560 × 1440. Check the road for gaps in High and Eco modes. On a phone, check the joystick and Dash button with the map open. Check that you can board the boat again after you land.
+
+Press M or select the local map to open the atlas. Use the destination list to set a waypoint. Visit a station or ferry stop to travel. Visit Copper Night Market, East Breakwater and Needle Island to find the three records about the relay outages.
+
+The arpeggio quest sends you to Copper Night Market. Stay near the night bus at three stops to record the reference signal. The bass quest starts a boat challenge at Central Pier. Pass through the buoy gates in order to recover the coil. Cross on the beat for a bonus. Press R to restart or Esc to leave. You can replay both challenges after you complete the quest step.
 
 ## Binder project
 

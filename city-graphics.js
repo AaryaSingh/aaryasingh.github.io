@@ -64,6 +64,7 @@
       this.shaftCache = new Map();
       this.groundChunks = new Map();
       this.buildingSprites = new Map();
+      this.buildingBytes = 0;
       this.headlight = null;
       this.lighthouseBeam = null;
       this.grain = null;
@@ -572,6 +573,34 @@
         }
       }
 
+      // Paint the new district surfaces before roads so that crossings stay visible.
+      for (const area of PLAZAS) {
+        if (!["garden", "court", "market", "yard"].includes(area.style)) continue;
+        if (area.x > x0 + CHUNK || area.x + area.w < x0 ||
+            area.y > y0 + CHUNK || area.y + area.h < y0) continue;
+        g.fillStyle = area.color;
+        g.fillRect(area.x, area.y, area.w, area.h);
+        g.fillStyle = g.createPattern(area.style === "garden" ? this.patterns.park : this.patterns.sidewalk, "repeat");
+        g.globalAlpha = 0.38;
+        g.fillRect(area.x, area.y, area.w, area.h);
+        g.globalAlpha = 1;
+        g.strokeStyle = area.border;
+        g.lineWidth = 3;
+        g.strokeRect(area.x + 7, area.y + 7, area.w - 14, area.h - 14);
+        for (let y = area.y + 110; y < area.y + area.h - 60; y += 260) {
+          if (y < y0 - 54 || y > y0 + CHUNK + 54) continue;
+          g.fillStyle = "#bb9f7544";
+          g.fillRect(area.x + 20, y, area.w - 40, 48);
+          g.fillStyle = area.border;
+          for (let x = Math.max(area.x + 24, Math.floor(x0 / 32) * 32); x < Math.min(area.x + area.w - 22, x0 + CHUNK); x += 32) {
+            g.globalAlpha = 0.44;
+            g.fillRect(x, y + 6, 8, 2);
+            g.fillRect(x, y + 39, 8, 2);
+          }
+          g.globalAlpha = 1;
+        }
+      }
+
       // Roads with asphalt texture, curbs & painted street names
       const asphaltPat = g.createPattern(this.patterns.asphalt, "repeat");
       for (const r of ROADS) {
@@ -616,6 +645,7 @@
 
       // Plazas, terraces, park & boardwalk
       for (const p of PLAZAS) {
+        if (["garden", "court", "market", "yard"].includes(p.style)) continue;
         if (p.x + p.w < x0 - 4 || p.x > x0 + CHUNK + 4 || p.y + p.h < y0 - 4 || p.y > y0 + CHUNK + 4) continue;
         if (p.style === "brick") g.fillStyle = g.createPattern(this.patterns.brick, "repeat") || p.color;
         else if (p.style === "park") g.fillStyle = g.createPattern(this.patterns.park, "repeat") || p.color;
@@ -854,11 +884,22 @@
     }
 
     getBuildingSprite(b) {
-      let sprite = this.buildingSprites.get(b);
-      if (!sprite) {
-        sprite = CityArt.building(b);
-        this.buildingSprites.set(b, sprite);
+      const hit = this.buildingSprites.get(b);
+      if (hit) {
+        this.buildingSprites.delete(b);
+        this.buildingSprites.set(b, hit);
+        return hit;
       }
+      const sprite = CityArt.building(b);
+      sprite.bytes = sprite.canvas.width * sprite.canvas.height * 4;
+      const limit = 24 * 1024 * 1024;
+      while (this.buildingSprites.size && this.buildingBytes + sprite.bytes > limit) {
+        const [key, old] = this.buildingSprites.entries().next().value;
+        this.buildingBytes -= old.bytes;
+        this.buildingSprites.delete(key);
+      }
+      this.buildingBytes += sprite.bytes;
+      this.buildingSprites.set(b, sprite);
       return sprite;
     }
   }

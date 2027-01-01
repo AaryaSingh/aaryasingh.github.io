@@ -654,7 +654,7 @@
   }
 
   // 5 multi-stage cross-district relay quests (all can be active simultaneously!)
-  // Each step has type: "npc" | "switch" | "item" | "outdoor" | "turnIn".
+  // Types: npc, switch, item, outdoor, challenge and turnIn.
   const QUESTS = [
     {
       stem: "drums", npc: "CONDUCTOR M.", interiorId: "metro",
@@ -740,13 +740,13 @@
           type: "npc", npc: "MARINER",
           hint: "Ask MARINER (Central Pier)",
           prompt: "Ask MARINER about the coil crate",
-          doneLine: "MARINER: The crate is on Lighthouse Island. Take the boat east from Central Pier.",
+          doneLine: "MARINER: I found the coil off Lighthouse Island. Take my boat through the buoy gates. The coil is at the landing.",
         },
         {
-          type: "outdoor", x: 2690, y: 3720, r: 22, label: "Sub-Amp Coil",
-          hint: "Salvage Coil (Lighthouse Island)",
-          prompt: "Salvage Sub-Amp Coil crate",
-          doneLine: "Take the Sub-Amp Coil to LATE SHIFT at the 24H Diner.",
+          type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Harbor Run",
+          hint: "Start the Harbor Run at Central Pier",
+          prompt: "Start Harbor Run",
+          doneLine: "You recovered the coil. Take Meridian Arch north. Give the coil to LATE SHIFT at the 24H Diner.",
         },
         {
           type: "turnIn", npc: "LATE SHIFT",
@@ -760,20 +760,20 @@
       door: { x: 4308, y: 1250, label: "SKY ARCADE" },
       itemName: "Prism Chip", itemColor: "#91e9ed",
       startLine: "Relay 04 lost its signal. Ask ASTRONOMER at the Starlight Observatory about the mirror.",
-      activeLine: "Talk to ASTRONOMER. Align the mirror at the Rim Amphitheater. Get the Prism Chip from Sky Arcade.",
+      activeLine: "Talk to ASTRONOMER. Record three signals from the market bus. Collect the Prism Chip at Sky Arcade.",
       turnInLine: "The mirror and the Prism Chip are ready. Tune Relay 04 to add the arpeggio.",
       steps: [
         {
           type: "npc", npc: "ASTRONOMER",
           hint: "Visit ASTRONOMER (Observatory)",
           prompt: "Get harmonic code from ASTRONOMER",
-          doneLine: "ASTRONOMER: Align the mirror at the Rim Amphitheater.",
+          doneLine: "ASTRONOMER: The market bus carries the mirror reference. Record its signal at three stops in Copper Night Market.",
         },
         {
-          type: "outdoor", x: 5010, y: 1980, r: 22, label: "Mirror Node",
-          hint: "Align Mirror (Rim Amphitheater)",
-          prompt: "Align Amphitheater mirror node",
-          doneLine: "The mirror is ready. Get the Prism Chip from the locker at Sky Arcade.",
+          type: "challenge", kind: "bus", x: 8020, y: 1560, label: "Night Bus Signal",
+          hint: "Track the night bus at Copper Night Market",
+          prompt: "Start Night Bus Signal",
+          doneLine: "Sky Arcade has the reference signal. Get the Prism Chip from the locker.",
         },
         {
           type: "item", interiorId: "arcade", x: 544, y: 162, label: "Prism Chip",
@@ -945,7 +945,7 @@
   for (const c of CARS) { c.x += DX; c.y += DY; }
   for (const q of QUESTS) {
     shiftXY(q.door);
-    for (const s of q.steps) if (s.type === "outdoor") shiftXY(s);
+    for (const s of q.steps) if (s.type === "outdoor" || s.type === "challenge") shiftXY(s);
   }
   for (const arr of [CABLES, STRING_LIGHTS]) arr.forEach(shiftSeg);
   // Widen core boardwalk plaza across the whole seafront
@@ -1347,6 +1347,13 @@
       plantExclusions.push(tree);
     }
   }
+  const expansion = window.expandPirateCity({
+    WORLD, CANAL_Y: newCANAL_Y, RIDGE_Y: newRIDGE_Y, RIDGE_H, ROADS, BRIDGES, STAIRS, DISTRICTS, PLAZAS,
+    BUILDINGS, TREES, LAMPS, BENCHES, STRING_LIGHTS, PROPS, NPCS, LANDMARKS, ISLANDS, SUBWAY_PORTALS, BOATS, INTERIORS,
+  });
+  const DOORS = [...QUESTS, ...expansion.doors];
+  const FERRY_STOPS = expansion.ferryStops;
+
   const OUT_RIDGE_Y = newRIDGE_Y;
   const OUT_CANAL_Y = newCANAL_Y;
 
@@ -1436,6 +1443,8 @@
   function currentDistrictExpanded(x, y) {
     let best = null, bestRatio = Infinity;
     for (const d of DISTRICTS) {
+      if (d.area && (x < d.area.x || x > d.area.x + d.area.w ||
+          y < d.area.y || y > d.area.y + d.area.h)) continue;
       const dist = Math.hypot(x - d.x, y - d.y);
       if (dist <= d.r && dist / d.r < bestRatio) { bestRatio = dist / d.r; best = d; }
     }
@@ -1443,6 +1452,8 @@
     for (const isl of ISLANDS) {
       if (y >= isl.y - 30 && y <= isl.y + isl.h + 30 && x >= isl.x && x <= isl.x + isl.w) return DISTRICTS.find((d) => d.id === isl.id);
     }
+    const edgeDistrict = expansion.edgeDistrict(x, y);
+    if (edgeDistrict) return edgeDistrict;
     if (y >= OUT_CANAL_Y - 180) return DISTRICTS.find((d) => d.id === "canal");
     if (y < OUT_RIDGE_Y) return DISTRICTS.find((d) => d.id === "highlands");
     return DISTRICTS[0];
@@ -1465,6 +1476,8 @@
     KOI_POND,
     DANCEFLOOR,
     LANDMARKS,
+    FERRY_STOPS,
+    DOORS,
     DISTRICTS,
     STEM_DISTRICTS,
     ROADS,

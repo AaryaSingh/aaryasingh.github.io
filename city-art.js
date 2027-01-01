@@ -395,6 +395,23 @@
       rect(9,6,1,7,ink);rect(14,6,1,7,ink);
       rect(17,5,5,9,ink);rect(18,6,3,7,"#5cabc2");line(18,7,20,9,cream);
       rect(25,8,3,3,cream);
+    } else if (kind === "bus") {
+      for (const x of [7, 23]) rect(x, 1, 5, 17, ink);
+      rect(1, 3, 32, 14, ink);
+      rect(3, 3, 27, 13, "#945649");
+      rect(3, 3, 27, 2, color);
+      rect(3, 13, 28, 2, color);
+      rect(28, 5, 4, 8, "#a3d7dd");
+      for (let x = 5; x < 25; x += 6) {
+        rect(x, 5, 5, 7, "#1e3049");
+        rect(x, 5, 5, 2, "#d8b882");
+      }
+      rect(3, 5, 1, 7, "#e76563");
+      rect(31, 4, 2, 3, cream);
+      rect(31, 12, 2, 3, cream);
+      line(10, 8, 22, 8, "#bb957e");
+      rect(12, 7, 10, 3, "#29213a");
+      rect(17, 5, 1, 7, "#ffe0a0");
     } else {
       for(const x of [6,22])rect(x,1,6,17,ink);
       rect(2,4,30,12,ink);rect(4,2,26,15,ink);
@@ -448,6 +465,80 @@
     return canvas;
   }
 
+  function landmark(kind, accent) {
+    const { canvas, rect, line, oval, light } = painter(60, 67);
+    oval(31, 59, 26, 6, "#120e26a8");
+    rect(7, 54, 46, 7, ink);
+    rect(9, 54, 42, 3, "#ba8469");
+    rect(13, 50, 34, 5, "#795260");
+    rect(13, 50, 34, 1, cream);
+    if (kind === "market-stall") {
+      rect(8, 28, 44, 25, ink);
+      rect(10, 30, 40, 21, "#713d4c");
+      rect(11, 37, 38, 13, "#a66455");
+      rect(12, 47, 36, 2, gold);
+      for (let i = 0; i < 7; i++) {
+        const x = 7 + i * 7;
+        rect(x, 15, 7, 15, i % 2 ? accent : cream);
+        rect(x, 27, 7, 4, i % 2 ? "#44273f" : gold);
+      }
+      rect(7, 15, 49, 1, ink);
+      for (const [x, color] of [[17,"#e8845a"],[24,"#8ebd72"],[31,"#f7c06d"],[39,"#be5b75"]]) {
+        oval(x, 37, 4, 3, ink);
+        oval(x, 36, 3, 2, color);
+        rect(x - 1, 34, 2, 1, cream);
+      }
+      light(39, 30, 22, "#ffa25d55");
+    } else if (kind === "lens" || kind === "scope") {
+      rect(26, 27, 10, 25, ink);
+      rect(28, 29, 6, 21, "#916367");
+      oval(30, 26, 18, 15, ink);
+      oval(30, 24, 16, 13, accent);
+      oval(30, 24, 13, 10, "#314660");
+      line(20, 22, 33, 15, "#ebf4dc", 2);
+      line(24, 30, 38, 17, "#bbd3d6", 2);
+      rect(26, 38, 8, 3, gold);
+    } else if (kind === "chimes" || kind === "bell") {
+      for (const x of [9, 47]) {
+        rect(x, 16, 5, 36, ink);
+        rect(x + 1, 17, 2, 33, gold);
+      }
+      rect(4, 12, 52, 6, ink);
+      rect(6, 12, 48, 2, accent);
+      const bells = kind === "bell" ? [[18, 31, 6], [30, 36, 11], [41, 29, 5]]
+        : [[15, 30, 2], [22, 37, 3], [30, 42, 3], [38, 32, 3], [45, 25, 2]];
+      for (const [x, y, w] of bells) {
+        line(x, 18, x, y, cream);
+        oval(x, y + 4, w, 6, "#a9654a");
+        oval(x - 1, y + 3, w - 1, 5, gold);
+        rect(x - w, y + 6, w * 2 + 1, 2, cream);
+        rect(x, y + 8, 2, 4, gold);
+      }
+    } else if (kind === "beacon") {
+      for (let y = 24; y < 52; y++) {
+        const width = Math.floor(y / 4);
+        rect(30 - width, y, width * 2, 1, ink);
+        rect(31 - width, y, 10 + width, 1, y % 9 < 4 ? "#c4735b" : "#5c4556");
+      }
+      rect(19, 10, 22, 15, ink);
+      rect(22, 13, 16, 9, accent);
+      rect(25, 12, 9, 11, cream);
+      for (let i = 0; i < 7; i++) rect(27 - i, 5 + i, i * 2 + 6, 1, "#aa6354");
+      light(30, 18, 27, accent + "99");
+    } else {
+      rect(11, 24, 38, 27, ink);
+      rect(13, 25, 34, 23, "#8f555e");
+      rect(14, 26, 32, 18, "#4c394e");
+      oval(27, 34, 11, 8, "#1b1a2e");
+      oval(27, 33, 8, 6, accent);
+      oval(27, 33, 6, 4, "#231e36");
+      rect(26, 32, 3, 3, cream);
+      line(41, 25, 47, 12, gold);
+      rect(39, 38, 4, 3, cream);
+    }
+    return canvas;
+  }
+
   const sprites = new Map();
   function cached(key,paint) {
     if(!sprites.has(key)) sprites.set(key,paint());
@@ -456,6 +547,7 @@
   window.CityArt = {
     skyline, stone, building,
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
+    landmark:(kind, color) => cached(kind+color, () => landmark(kind, color)),
     receiver:color => cached("radio"+color,()=>receiver(color)),
     lighthouse: () => cached("lighthouse",lighthouse),
     tower: () => cached("spire",spire),

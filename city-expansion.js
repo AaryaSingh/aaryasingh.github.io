@@ -1,0 +1,230 @@
+/* East districts and outer harbor. Coordinates in the original city stay fixed. */
+"use strict";
+
+window.expandPirateCity = function expandPirateCity(world) {
+  const { WORLD, CANAL_Y, RIDGE_Y, RIDGE_H, ROADS, BRIDGES, STAIRS, DISTRICTS, PLAZAS,
+    BUILDINGS, TREES, LAMPS, BENCHES, STRING_LIGHTS, PROPS, NPCS, LANDMARKS, ISLANDS,
+    SUBWAY_PORTALS, BOATS, INTERIORS } = world;
+  const oldWidth = WORLD.w;
+  WORLD.w = 14100;
+  WORLD.h = 8200;
+
+  // Eastbound streets continue across the former edge of the map.
+  for (const road of ROADS) {
+    if (road.orient === "h" && road.x === 0 && road.w === oldWidth) road.w = WORLD.w;
+  }
+  const boardwalk = PLAZAS.find((p) => p.style === "promenade");
+  boardwalk.w = WORLD.w - 480;
+  for (const x of [9330, 11510, 13790]) {
+    ROADS.push({ x, y: 0, w: 116, h: CANAL_Y, orient: "v", name: "EAST LINK" });
+    STAIRS.push({ x, y: RIDGE_Y - 12, w: 116, h: RIDGE_H + 24 });
+  }
+
+  function district(id, name, x, y, w, h, color, ground, style) {
+    const area = { x, y, w, h, style, color: ground, border: color };
+    PLAZAS.push(area);
+    const center = { x: x + w / 2, y: y + h / 2 };
+    DISTRICTS.push({
+      id, name, ...center, color, area, mapLabel: h * 0.38, mapLabelWidth: w - 110, r: Math.hypot(w, h) / 2,
+    });
+    return area;
+  }
+
+  function building(x, y, w, h, kind, accent, sign, height = 54) {
+    BUILDINGS.push({ x, y, w, h, kind, hgt: height, accent, sign });
+    return { x: x + w / 2, y: y + h + 20, label: sign };
+  }
+
+  function site(id, label, x, y, color, note, icon, record = "") {
+    LANDMARKS.push({ id, label, x, y, color, note, icon, record, expansion: true });
+  }
+
+  function person(name, x, y, color, line) {
+    NPCS.push({ name, x, y, color, line, coat: "#4d354e" });
+  }
+
+  function promenade(x, y, length, color, treeKind) {
+    for (let dx = 0; dx <= length; dx += 128) {
+      LAMPS.push({ x: x + dx, y, c: color });
+      TREES.push({ x: x + dx + 53, y: y + 22, r: 19 + (dx % 3) * 3, kind: treeKind });
+      if (dx % 256 === 0) BENCHES.push({ x: x + dx + 26, y: y + 48, orient: "h" });
+    }
+    STRING_LIGHTS.push({ x1: x, y1: y - 28, x2: x + length, y2: y - 28, c: color });
+  }
+
+  function pocketPark(x, y, w, h, color, tree) {
+    PLAZAS.push({ x, y, w, h, style: "park", color: "#2c4546", border: color });
+    promenade(x + 45, y + h - 88, w - 130, color, tree);
+    for (let offset = 72; offset < w - 60; offset += 155) {
+      TREES.push({ x: x + offset, y: y + 78, r: 26, kind: tree });
+    }
+  }
+
+  function station(id, name, x, y, color) {
+    SUBWAY_PORTALS.push({ id, name, x, y, r: 28, color });
+  }
+
+  const grove = "#a5d995";
+  district("rookery", "Rookery Heights", 9510, 765, 1940, 810, grove, "#26433d", "garden");
+  promenade(9620, 1450, 1740, "#f9c880", "pine");
+  promenade(9620, 820, 1740, "#f9c880", "gold");
+  for (const [x, y, r, kind] of [
+    [9570, 1260, 26, "pine"], [9960, 1350, 24, "teal"], [10210, 975, 37, "pine"],
+    [10310, 1030, 29, "gold"], [10580, 1050, 23, "sakura"], [10730, 1290, 27, "teal"],
+    [11290, 1190, 25, "pine"], [11340, 1240, 22, "gold"],
+  ]) TREES.push({ x, y, r, kind });
+  building(9650, 970, 260, 174, "bodega", grove, "TEA HOUSE");
+  building(10865, 1060, 384, 190, "tower", grove, "WIND STATION", 86);
+  site("rookery-chimes", "Wind Chime Walk", 10135, 1200, grove,
+    "The chimes mark the shifts of the mountain weather station.", "chimes");
+  site("rookery-scope", "Rookery Lookout", 11040, 1340, grove,
+    "From the ridge you can see the new ferry lamps across the harbor.", "scope");
+  person("Weather Keeper", 10260, 1270, grove, "Follow the lamps east to Prism Ward. Take the stairs south to the market.");
+  station("sub-rookery", "Rookery Heights", 9700, 1330, grove);
+  pocketPark(9600, 110, 1780, 390, "#b9d29c", "pine");
+
+  const prism = "#a5abff";
+  district("prism", "Prism Ward", 11690, 760, 1980, 820, prism, "#30364f", "court");
+  promenade(11800, 1490, 1710, "#bb9aff", "sakura");
+  for (const [x, y, sign] of [
+    [11880, 890, "OPTICS"], [12370, 890, "MIRROR WORKS"], [13030, 890, "GLASSWORKS"],
+    [11920, 1210, "LENS SHOP"], [13100, 1210, "LANTERNS"]
+  ]) building(x, y, 296, 154, "arcade", prism, sign, 65);
+  site("prism-lenses", "Lens Garden", 12720, 1190, prism,
+    "The rows of glass split the lights into different colors.", "lens");
+  site("prism-hall", "Mirror Court", 13490, 1260, prism,
+    "Mirrors reflect the signal lamps. The court once linked the east stations.", "scope");
+  person("Iona", 12625, 1290, prism, "The weather station sends us a test signal each night. The first missed test was three nights ago.");
+  station("sub-prism", "Prism Ward", 12080, 1440, prism);
+  pocketPark(11830, 186, 1530, 320, "#a29fce", "sakura");
+
+  const market = "#ffc284";
+  district("night-market", "Copper Night Market", 9490, 2200, 1960, 1080, market, "#513743", "market");
+  promenade(9600, 2520, 1720, market, "gold");
+  promenade(9600, 3180, 1720, "#f59ab1", "sakura");
+  for (const [i, sign] of ["SOUP", "NOODLES", "TEA", "CASSETTES", "REPAIRS", "RECORDS"].entries()) {
+    building(9630 + (i % 3) * 555, i < 3 ? 2260 : 2760, 205, 110, i < 3 ? "ramen" : "vinyl", market, sign);
+  }
+  for (const [i, x] of [9710, 9950, 10200, 10580, 10830, 11195].entries()) {
+    PROPS.push({ kind: "market-stall", x, y: 2575 + (i % 2) * 10,
+      c: ["#ad4d68", "#44958b", "#b97346"][i % 3] });
+  }
+  site("copper-bell", "Market Bell", 10345, 2640, market,
+    "The bell opens the market each night. Vendors count four beats between rings.", "bell");
+  site("copper-exchange", "Tape Exchange", 11055, 3050, market,
+    "A repair tag refers to the same six serial numbers as the relay permits.", "radio",
+    "Repair tag. All six relays received the same replacement switch on the same night.");
+  person("Nell", 10180, 2730, market, "Somebody bought every spare switch I had. They gave me a dispatch number from the quay.");
+  station("sub-copper", "Copper Night Market", 9580, 3080, market);
+  const exchange = building(10750, 3550, 308, 170, "vinyl", market, "RECORD ARCHIVE", 70);
+
+  const quay = "#81ded8";
+  district("breakwater", "East Breakwater", 11690, 2200, 2020, 1870, quay, "#273c49", "yard");
+  promenade(11820, 3560, 1660, quay, "teal");
+  for (const [i, label] of ["FREIGHT", "PUMP HOUSE", "FERRY DEPOT", "WATER OFFICE"].entries()) {
+    building(11860 + (i % 2) * 900, i < 2 ? 2340 : 2920, 382, 183, i < 2 ? "tower" : "subway", quay, label, 72);
+  }
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 5; i++) building(12450 + i * 150, 3715 + row * 128, 110, 64, "container", i % 2 ? quay : market, "", 33);
+  }
+  site("quay-ledger", "Harbor Dispatch", 12100, 3190, quay,
+    "The harbor ledger lists six loads as sound equipment.", "radio",
+    "Harbor ledger. Six crates left for the relays. The manifest lists switches. The return page is missing.");
+  site("quay-lights", "Tide Lights", 13320, 4085, quay,
+    "The lights mark the route around the sandbars.", "beacon");
+  person("Ferry Keeper", 12590, 4115, quay, "Read the ferry board to choose an island. There is a return stop on each island.");
+  station("sub-quay", "East Breakwater", 11845, 3970, quay);
+  const dispatch = building(11940, 3500, 296, 132, "subway", quay, "DISPATCH OFFICE", 60);
+
+  function island(id, name, x, y, w, h, color, bridgeX) {
+    ISLANDS.push({ id, name, x, y, w, h, bridgeX, bridgeW: bridgeX ? 128 : 0 });
+    district(id, name, x, y, w, h, color, "#254843", "park");
+    if (bridgeX) BRIDGES.push({ x: bridgeX, y: CANAL_Y - 30, w: 128, h: y - CANAL_Y + 99, name: "Juniper Causeway" });
+  }
+
+  const juniper = "#b6de8b";
+  island("juniper", "Juniper Key", 9540, 5330, 1450, 1000, juniper, 9980);
+  promenade(9630, 5960, 1210, "#b3daa0", "pine");
+  building(10190, 5580, 355, 185, "tower", juniper, "GLASSHOUSE", 77);
+  site("juniper-house", "Juniper Glasshouse", 10365, 5830, juniper,
+    "The greenhouse keeps rare plants safe from salt spray.", "lens");
+  site("juniper-grove", "Seed Garden", 10780, 6065, juniper,
+    "Every tray has the name of the district that supplied its seeds.", "chimes");
+  person("Mara", 10490, 5900, juniper, "The causeway goes back to East Breakwater. The ferry stops at Needle and Far Lantern.");
+
+  const needle = "#ffb185";
+  island("needle", "Needle Island", 11900, 6230, 1240, 1060, needle, 0);
+  promenade(12060, 7020, 914, needle, "gold");
+  const press = building(12080, 6430, 406, 190, "vinyl", needle, "NEEDLE PRESS", 80);
+  building(12660, 6480, 282, 142, "bodega", needle, "WORKSHOP");
+  site("needle-press", "Needle Press", 12275, 6750, needle,
+    "This press makes small runs of records for the harbor stations.", "record");
+  site("needle-test", "Test Groove", 12900, 6860, needle,
+    "The label says to play this test cut if the city goes quiet.", "record",
+    "Test cut. A voice asks the operators to stay off the air after midnight. A second voice says to keep a copy.");
+  person("Press Operator", 12500, 6750, needle, "Someone cut a recording just before the first outage. The test copy is still outside the workshop.");
+
+  const lantern = "#f9d477";
+  island("far-lantern", "Far Lantern", 6580, 6790, 1300, 1090, lantern, 0);
+  promenade(6740, 7570, 990, lantern, "pine");
+  building(7020, 6990, 380, 186, "tower", lantern, "SIGNAL HOUSE", 98);
+  site("lantern-beacon", "Outer Beacon", 7220, 7220, lantern,
+    "The last harbor lamp stays on after the station closes.", "beacon");
+  site("lantern-steps", "Listening Steps", 7710, 7680, lantern,
+    "The steps face the city. You can see the spire when the rain clears.", "chimes");
+  person("Beam Keeper", 7440, 7440, lantern, "The first warning came from the city. We kept the beacon on.");
+
+  BOATS.push(
+    { x: 11490, y: 5650, angle: 0.2, c: juniper, ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 11530, y: 6890, angle: 0.12, c: needle, ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 8070, y: 7430, angle: -0.12, c: lantern, ox: 0, oy: 0, vx: 0, vy: 0 }
+  );
+
+  function room(id, name, door, color, props, exhibit) {
+    INTERIORS[id] = {
+      id, name, color, w: 660, h: 420, wall: "#271a32",
+      exit: { x: 330, y: 392 }, spawn: { x: 330, y: 332 }, props, exhibit,
+    };
+    return { interiorId: id, door, itemColor: color };
+  }
+
+  const doors = [
+    room("east-archive", "Record Archive", exchange, market, [
+      { kind: "board", x: 210, y: 22, w: 240, h: 28, c: market, label: "LOCAL RELEASES" },
+      { kind: "crate", x: 82, y: 124, w: 180, h: 52, c: "#684657", label: "MARKET RECORDS" },
+      { kind: "crate", x: 395, y: 124, w: 180, h: 52, c: "#624454", label: "HARBOR RECORDS" },
+      { kind: "turntable", x: 250, y: 229, w: 160, h: 44, c: market },
+    ], { x: 330, y: 290, label: "Listen to the archive", note: "The old recordings name all six relay operators. The most recent recording lists only one office." }),
+    room("east-dispatch", "Dispatch Office", dispatch, quay, [
+      { kind: "board", x: 196, y: 22, w: 268, h: 28, c: quay, label: "EAST FERRY DISPATCH" },
+      { kind: "counter", x: 94, y: 118, w: 226, h: 48, c: "#3e6468", label: "FERRY SCHEDULE" },
+      { kind: "locker", x: 482, y: 110, w: 76, h: 58, c: "#366563" },
+      { kind: "bench", x: 426, y: 244, w: 145, h: 32, c: "#673f43" },
+    ], { x: 207, y: 184, label: "Read the ferry schedule", note: "The night ferry stays in service when the radio is silent. The crew uses lights to confirm each stop." }),
+    room("needle-workroom", "Needle Press Workroom", press, needle, [
+      { kind: "board", x: 196, y: 22, w: 268, h: 28, c: needle, label: "NEEDLE PRESS" },
+      { kind: "turntable", x: 102, y: 120, w: 160, h: 44, c: needle },
+      { kind: "turntable", x: 398, y: 120, w: 160, h: 44, c: needle },
+      { kind: "counter", x: 221, y: 226, w: 218, h: 46, c: "#784c56", label: "TEST COPIES" },
+    ], { x: 330, y: 289, label: "Read the press notes", note: "The press operator made two copies of the test cut. A note says to keep one copy away from the city." }),
+  ];
+
+  const ferryStops = [
+    { id: "ferry-east", name: "East Breakwater", x: 12720, y: CANAL_Y - 100, color: quay },
+    { id: "ferry-juniper", name: "Juniper Key", x: 9695, y: 6150, color: juniper },
+    { id: "ferry-needle", name: "Needle Island", x: 12170, y: 7110, color: needle },
+    { id: "ferry-lantern", name: "Far Lantern", x: 6810, y: 7750, color: lantern },
+  ];
+
+  const districtById = new Map(DISTRICTS.map((entry) => [entry.id, entry]));
+  const outerHarbor = { id: "outer-harbor", name: "Outer Harbor", color: "#81ded8" };
+  function edgeDistrict(x, y) {
+    if (y >= 6200) return outerHarbor;
+    if (x < oldWidth || y >= CANAL_Y) return null;
+    const east = x >= 11568;
+    const id = y < RIDGE_Y ? (east ? "prism" : "rookery") : (east ? "breakwater" : "night-market");
+    return districtById.get(id);
+  }
+
+  return { doors, ferryStops, edgeDistrict };
+};

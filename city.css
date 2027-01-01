@@ -285,9 +285,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
-.minimap-wrap.expanded #minimap {
-  cursor: zoom-out;
-}
 #victory-btn[aria-pressed="true"] {
   border-color: #ffd166;
   color: #ffd166;
@@ -837,8 +834,8 @@ h2 {
 /* Reserve both thumb zones, including when the map is enlarged. */
 @media (max-width: 680px) {
   .minimap-wrap { bottom: 184px; right: 12px; max-width: calc(100% - 24px); }
-  .minimap-wrap:not(.expanded) { width: 144px; padding: 4px; }
-  .minimap-wrap:not(.expanded) .minimap-cap { display: none; }
+  .minimap-wrap { width: 144px; padding: 4px; }
+  .minimap-wrap .minimap-cap { display: none; }
   #minimap { max-width: 100%; height: auto; }
   .topbar { gap: 4px; }
   .topbar-right { gap: 4px; }
@@ -855,15 +852,15 @@ h2 {
 @media (max-height: 560px) {
   .overlay, .help-pop { overflow: auto; max-height: 100%; align-items: start; }
   .minimap-wrap { top: 60px; bottom: auto; max-height: calc(100% - 140px); overflow: auto; }
-  .minimap-wrap:not(.expanded) { width: 140px; }
+  .minimap-wrap { width: 140px; }
   #minimap { max-width: 100%; height: auto; }
   .minimap-cap { display: none; }
   .touch-dash, .touch-pad { z-index: 23; }
 }
 
 @media (min-width: 681px) and (min-height: 561px) {
-  .minimap-wrap:not(.expanded) { width: 208px; padding: 6px; }
-  .minimap-wrap:not(.expanded) #minimap { width: 100%; height: auto; }
+  .minimap-wrap { width: 208px; padding: 6px; }
+  .minimap-wrap #minimap { width: 100%; height: auto; }
 }
 
 .help-pop { max-height: calc(100dvh - 68px); overflow-y: auto; }
@@ -880,4 +877,161 @@ h2 {
 @media (pointer: coarse) {
   .keyboard-guide { display: none; }
   .touch-guide { display: grid; }
+}
+
+#minimap-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: #211a32;
+  border: 1px solid #786477;
+  color: var(--ink);
+  cursor: pointer;
+}
+#minimap-open #minimap { width: 100%; height: auto; border: none; cursor: inherit; }
+.minimap-label {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font: 700 9px var(--mono);
+  text-transform: uppercase;
+}
+
+#radar-destination {
+  max-width: 78%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.city-dialog {
+  width: min(1040px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(13px, 2vw, 26px);
+  background: #1a162a;
+  color: var(--ink);
+  border: 1px solid #a8856f;
+  box-shadow: 6px 8px #100e1f, 0 16px 60px #0b0919a0;
+  overflow: auto;
+}
+.city-dialog::backdrop { background: #100c20bb; }
+.city-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.city-dialog-head .eyebrow { color: #f4bd88; margin-bottom: 4px; }
+.atlas-layout { display: grid; grid-template-columns: minmax(0, 1fr) 235px; gap: 17px; }
+.atlas-figure { min-width: 0; }
+#atlas-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 582;
+  border: 1px solid #796476;
+  cursor: crosshair;
+}
+.atlas-legend {
+  padding: 0;
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  list-style: none;
+  font: 11px var(--mono);
+  color: var(--dim);
+}
+.atlas-legend i { font-style: normal; color: #f8d48a; }
+.atlas-legend li:nth-child(4) i { color: #a9c5ff; }
+.atlas-legend li:nth-child(5) i { color: #81ded8; }
+.atlas-sidebar { display: grid; gap: 7px; align-content: start; }
+.atlas-location { font: 700 12px var(--mono); color: #f1c193; padding-bottom: 6px; }
+.atlas-sidebar label, .field-log { font: 12px/1.4 var(--mono); color: var(--dim); }
+.atlas-sidebar select {
+  min-width: 0;
+  width: 100%;
+  padding: 7px;
+  color: var(--ink);
+  background: #272034;
+  border: 1px solid #715d73;
+}
+.atlas-detail { margin: 3px 0; min-height: 2em; font: 13px/1.4 var(--sans); color: var(--dim); }
+.atlas-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.atlas-actions .chip { padding: 6px 8px; }
+.atlas-actions button:disabled { opacity: .5; cursor: default; }
+.field-log { border-top: 1px solid #5c4a61; margin-top: 7px; padding: 9px 0; }
+.field-log summary { cursor: pointer; color: #ffd49b; }
+.field-log ul { margin: 8px 0 0; padding-left: 17px; }
+.field-log li + li { margin-top: 4px; }
+.atlas-checkbox { display: flex; gap: 7px; align-items: center; }
+
+.city-dialog.transit { width: min(470px, calc(100vw - 24px)); }
+.transit p { color: var(--dim); margin: 0 0 11px; }
+.transit-stops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.transit-stops button { white-space: normal; text-align: left; min-height: 35px; }
+@media (max-width: 690px) {
+  .atlas-layout { grid-template-columns: 1fr; }
+  .atlas-sidebar { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .atlas-sidebar > :is(.atlas-location, .atlas-actions, .atlas-detail, .field-log, .atlas-checkbox) { grid-column: 1 / -1; }
+  .atlas-sidebar select { font-size: 12px; }
+}
+
+.challenge-hud {
+  --challenge-color: #ffbd80;
+  position: fixed;
+  top: 56px;
+  left: 12px;
+  z-index: 21;
+  width: min(330px, calc(100vw - 24px));
+  display: grid;
+  gap: 6px;
+  padding: 11px 12px;
+  border: 1px solid var(--challenge-color);
+  background: #1c162bee;
+  color: var(--ink);
+}
+.challenge-head, .challenge-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.challenge-head { justify-content: space-between; }
+.challenge-head h2 { font-size: 19px; }
+.challenge-head span {
+  color: var(--challenge-color);
+  font: 700 11px var(--mono);
+  white-space: nowrap;
+}
+.challenge-hud p { margin: 0; color: var(--dim); font: 13px/1.35 var(--sans); }
+.challenge-meter {
+  height: 5px;
+  background: #3b3148;
+}
+.challenge-meter span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--challenge-color);
+}
+.challenge-controls button { padding: 4px 8px; }
+.challenge-active .quest-chip { display: none; }
+@media (max-width: 920px) {
+  .challenge-hud { top: 82px; }
+}
+@media (max-width: 680px) {
+  .challenge-hud { top: 108px; }
+  .challenge-active .toast { bottom: 184px; top: auto; }
+}
+
+#challenge-best {
+  margin-left: auto;
+  color: var(--dim);
+  font: 10px var(--mono);
+}
+
+@media (max-height: 480px) {
+  .challenge-hud { top: 68px; padding: 7px 9px; gap: 4px; }
 }

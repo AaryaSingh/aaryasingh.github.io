@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="city.css?v=20261231t">
+<link rel="stylesheet" href="city.css?v=20261231v">
 </head>
 <body>
 <div class="app" id="app">
@@ -28,7 +28,7 @@
       <span class="chip mono-chip" id="clock-chip">120 BPM · 0/6</span>
       <button type="button" class="chip btn-chip" id="victory-btn" hidden title="Toggle Victory Gate brass-anthem arrangement">VICTORY</button>
       <button type="button" class="chip btn-chip" id="chord-btn" hidden title="Toggle Side C harmonic shimmer">SIDE C</button>
-      <button type="button" class="chip btn-chip" id="map-btn" aria-pressed="true" title="Show or hide the map (M)">Map</button>
+      <button type="button" class="chip btn-chip" id="map-btn" aria-haspopup="dialog" title="Open the atlas (M)">Map</button>
       <button type="button" class="chip btn-chip" id="mute-btn" aria-pressed="false" title="Mute audio (V)">Sound on</button>
       <button type="button" class="chip btn-chip" id="help-btn" aria-expanded="false" title="Controls & performance">?</button>
     </div>
@@ -36,6 +36,20 @@
 
   <!-- Active quest tracker pill -->
   <div class="quest-chip" id="quest-chip" hidden role="status"></div>
+
+  <section class="challenge-hud" id="challenge-hud" hidden aria-labelledby="challenge-heading">
+    <div class="challenge-head">
+      <h2 id="challenge-heading">Challenge</h2>
+      <span id="challenge-count" role="status"></span>
+    </div>
+    <p id="challenge-tip"></p>
+    <div id="challenge-meter" class="challenge-meter" aria-hidden="true"><span></span></div>
+    <div class="challenge-controls">
+      <button type="button" class="chip btn-chip" id="challenge-restart" title="Restart (R)">Restart</button>
+      <button type="button" class="chip btn-chip" id="challenge-exit" title="Leave (Esc)">Leave</button>
+      <span id="challenge-best"></span>
+    </div>
+  </section>
 
   <!-- Floating world prompt -->
   <div class="prompt" id="prompt" hidden>
@@ -57,11 +71,68 @@
   <!-- Subway warp iris flash -->
   <div class="warp-flash" id="warp-flash" hidden aria-hidden="true"></div>
 
-  <!-- Always-on interactive minimap radar (click canvas to expand!) -->
-  <aside class="minimap-wrap" id="minimap-wrap" hidden title="Select the map to zoom. Press M to hide the map.">
-    <canvas id="minimap" width="248" height="167"></canvas>
+  <aside class="minimap-wrap" id="minimap-wrap" hidden aria-label="Local map">
+    <button type="button" id="minimap-open" aria-label="Open the city atlas">
+      <canvas id="minimap" width="232" height="156" aria-hidden="true"></canvas>
+      <span class="minimap-label"><span>↑ N</span><span id="radar-destination">Open map</span></span>
+    </button>
     <p class="minimap-cap"><span id="minimap-count">0/6</span> relays · <span id="minimap-tapes">0/6</span> tapes</p>
   </aside>
+
+  <dialog class="city-dialog atlas" id="atlas" aria-labelledby="atlas-title">
+    <header class="city-dialog-head">
+      <div>
+        <p class="eyebrow">00.00 FM / Street and harbor map</p>
+        <h2 id="atlas-title">City atlas</h2>
+      </div>
+      <button type="button" class="chip btn-chip" id="atlas-close" title="Close the map (Esc)">Close</button>
+    </header>
+    <div class="atlas-layout">
+      <div class="atlas-figure">
+        <canvas id="atlas-canvas" width="1000" height="582" aria-hidden="true"></canvas>
+        <ul class="atlas-legend" aria-label="Map symbols">
+          <li><i>▲</i> You</li><li><i>○</i> Relay</li><li><i>◆</i> Place</li>
+          <li><i>■</i> Subway</li><li><i>■</i> Ferry</li><li><i>◇</i> Tape</li>
+        </ul>
+      </div>
+      <div class="atlas-sidebar">
+        <span id="atlas-location" class="atlas-location"></span>
+        <label for="atlas-layer">Show on map</label>
+        <select id="atlas-layer">
+          <option value="all">All markers</option>
+          <option value="landmark">Places</option>
+          <option value="relay">Relays</option>
+          <option value="quest">Active quests</option>
+          <option value="subway">Subway stations</option>
+          <option value="ferry">Ferry stops</option>
+          <option value="tape">Field tapes</option>
+          <option value="vehicle">Vehicles</option>
+        </select>
+        <label for="atlas-destination">Destination</label>
+        <select id="atlas-destination"></select>
+        <p id="atlas-detail" class="atlas-detail"></p>
+        <div class="atlas-actions">
+          <button type="button" class="chip btn-chip" id="atlas-pin">Set waypoint</button>
+          <button type="button" class="chip btn-chip" id="atlas-clear">Clear</button>
+          <button type="button" class="chip btn-chip" id="atlas-zoom" aria-pressed="false">Zoom in</button>
+        </div>
+        <details class="field-log">
+          <summary id="field-log-title">Field log</summary>
+          <ul id="field-log-records"></ul>
+        </details>
+        <label class="atlas-checkbox"><input type="checkbox" id="radar-visible" checked> Show local map</label>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="transit-dialog" class="city-dialog transit" aria-labelledby="transit-title">
+    <header class="city-dialog-head">
+      <h2 id="transit-title">Choose a stop</h2>
+      <button type="button" class="chip btn-chip" id="transit-close">Close</button>
+    </header>
+    <p id="transit-location"></p>
+    <div id="transit-stops" class="transit-stops"></div>
+  </dialog>
 
   <!-- Help & settings popover -->
   <aside class="help-pop" id="help-pop" hidden aria-label="Controls and settings">
@@ -75,7 +146,7 @@
       <li>Tap the action button to talk or enter a building.</li>
       <li>When a note reaches the line, tap its pad.</li>
       <li>Tap a track to switch it on or off.</li>
-      <li>Tap the map to change its size.</li>
+      <li>Tap the local map to open the atlas.</li>
     </ul>
     <ul class="help-list keyboard-guide">
       <li><kbd>WASD</kbd> or <kbd>Arrows</kbd> Move or steer.</li>
@@ -84,7 +155,7 @@
       <li><kbd>H</kbd> Sound the horn.</li>
       <li><kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> Press the key when the note reaches the line.</li>
       <li><kbd>1</kbd>–<kbd>6</kbd> Switch a track on or off.</li>
-      <li><kbd>M</kbd> Show or hide the map.</li>
+      <li><kbd>M</kbd> Open or close the atlas.</li>
       <li><kbd>V</kbd> Switch the sound on or off.</li>
     </ul>
     <label class="vol-row" for="vol-slider">
@@ -124,7 +195,7 @@
     <div class="title-card">
       <p class="eyebrow"><span class="live-dot"></span> 00.00 FM &nbsp; / &nbsp; Night broadcast</p>
       <h1 id="title-heading">Pirate Radio<br><i>City</i></h1>
-      <p class="subtitle">Find the six radio relays. Tune each relay to add a track to your mix. Return to the 00.00 FM Spire to start your broadcast.</p>
+      <p class="subtitle">Find the six radio relays. Tune each relay to add a track to your mix. Return to the 00.00 FM Spire to start your broadcast. Use the atlas to explore the east districts and outer harbor.</p>
       <div class="title-actions">
         <button type="button" class="primary-btn" id="enter-btn">▶ &nbsp; Start the radio</button>
         <a href="mixtape.html">Mixtape</a>
@@ -180,10 +251,13 @@
   </section>
 </div>
 
-<script src="city-audio.js?v=20261231t" defer></script>
-<script src="city-world.js?v=20261231t" defer></script>
-<script src="city-art.js?v=20261231t" defer></script>
-<script src="city-graphics.js?v=20261231t" defer></script>
-<script src="city.js?v=20261231t" defer></script>
+<script src="city-audio.js?v=20261231v" defer></script>
+<script src="city-expansion.js?v=20261231v" defer></script>
+<script src="city-world.js?v=20261231v" defer></script>
+<script src="city-art.js?v=20261231v" defer></script>
+<script src="city-graphics.js?v=20261231v" defer></script>
+<script src="city-map.js?v=20261231v" defer></script>
+<script src="city-challenges.js?v=20261231v" defer></script>
+<script src="city.js?v=20261231v" defer></script>
 </body>
 </html>

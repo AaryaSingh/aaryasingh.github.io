@@ -7,9 +7,11 @@
     FOUNTAIN, SHRINE_ARCHES, OBSERVATORY_SCOPE, SUBWAY_PORTALS, TRAIN_TRACKS, BUILDINGS,
     TOWER, SECRET_CASSETTE, FIELD_TAPES, CAT, LAMPS, TREES, BENCHES, PROPS, VENDING,
     CABLES, CANOPY_ZONES, LIGHT_SHAFTS, PUDDLES, STRING_LIGHTS, BOATS, NPCS, PEDESTRIANS,
-    CARS, QUESTS, INTERIORS, KOI_POND, DANCEFLOOR, LANDMARKS, PLAYER_CAR_START, PLAYER_BOAT_START, resolveCircleCollisions, currentDistrict } = W;
+    CARS, QUESTS, INTERIORS, KOI_POND, DANCEFLOOR, LANDMARKS, FERRY_STOPS, DOORS,
+    PLAYER_CAR_START, PLAYER_BOAT_START, resolveCircleCollisions, currentDistrict } = W;
   const { BPM, BEAT } = window.PIRATE_CONSTS;
   const CHUNK = window.PIRATE_CHUNK;
+  const challenges = window.CityChallenges;
   const WIDEST_ZOOM = 0.72;
   const MARGIN_X = 70, MARGIN_Y = 90;
 
@@ -22,7 +24,10 @@
   const canvas = $("world");
   const ctx = canvas.getContext("2d", { alpha: false });
   const miniCanvas = $("minimap");
-  const mctx = miniCanvas.getContext("2d");
+  const atlas = $("atlas");
+  const atlasCanvas = $("atlas-canvas");
+  const atlasDestination = $("atlas-destination");
+  const cityMap = new window.CityMap(W);
   const tunerCanvas = $("tuner-canvas");
   const tctx = tunerCanvas.getContext("2d");
 
@@ -40,6 +45,8 @@
       ranks: {},
       tapes: {},
       landmarks: {},
+      waypoint: null,
+      challengeBest: {},
       quests: {}, // { drums: "idle" | "active" | "hasItem" | "powered" }
       questProgress: {}, // { drums: 0..3 } multi-stage simultaneous quest step index
       secretFound: false,
@@ -61,6 +68,9 @@
       );
       if (!raw || typeof raw !== "object") return defaultState();
       const merged = { ...defaultState(), ...raw };
+      if (!merged.challengeBest || typeof merged.challengeBest !== "object") merged.challengeBest = {};
+      if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
+      if (typeof merged.waypoint !== "string") merged.waypoint = null;
       if (!merged.quests || typeof merged.quests !== "object") merged.quests = {};
       if (!merged.questProgress || typeof merged.questProgress !== "object") merged.questProgress = {};
       // Backwards-compat: any relay already captured in older saves is already powered ON!
@@ -89,10 +99,14 @@
   let state = loadState();
   function saveState() {
     mapDirty = true;
+    updateWaypoint();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
   }
   const questForStem = (stem) => QUESTS.find((q) => q.stem === stem);
   const questForNpc = (name) => QUESTS.find((q) => q.npc === name);
+  const challengeEntries = QUESTS.flatMap((quest) => quest.steps
+    .map((step, index) => ({ quest, step, index }))
+    .filter((entry) => entry.step.type === "challenge"));
   const isRelayPowered = (stem) => !!state.captured[stem] || state.quests[stem] === "powered";
   function activeStep(q) {
     const st = state.quests[q.stem] || "idle";
@@ -100,6 +114,11 @@
     const idx = Math.max(0, Math.min(q.steps.length - 1, state.questProgress[q.stem] || 0));
     return { idx, total: q.steps.length, step: q.steps[idx] };
   }
+  function canStartChallenge(entry) {
+    const active = activeStep(entry.quest);
+    return active?.idx >= entry.index || isRelayPowered(entry.quest.stem);
+  }
+
   function questTargetsDoor(doorInteriorId) {
     return QUESTS.some((q) => {
       const a = activeStep(q);
@@ -240,15 +259,21 @@
   let nearby = null;
   let dialogueTimer = 0;
   let toastTimer = 0;
-  let mapDirty = true, mapX, mapY, mapHeading;
+  let mapDirty = true, mapX, mapY, mapHeading, lastMapFrame = -Infinity;
   let minimapOpen = true;
-  let minimapExpanded = false;
+  let waypoint = null;
+  let atlasZoom = false;
+  let atlasMarkers = [];
+  let atlasHits = [];
+  let dialogOpener = null;
   let helpOpen = false;
   let lastFrame = performance.now();
   let tune = null;
   let finalePulse = 0;
   let finaleShow = null; // { startTime, dropTime, endTime, dropped }
   let warpBusy = false;
+  let challenge = null;
+  let previousBoat = null;
 
   audio.onStep((step, absStep) => {
     if (step % 4 === 0) {
@@ -303,7 +328,6 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     if (mode === "title") CityArt.skyline(ctx, vw, vh);
-    mctx.imageSmoothingEnabled = false;
 
     const tr = tunerCanvas.getBoundingClientRect();
     tw = Math.max(300, Math.round(tr.width || 420));
@@ -415,24 +439,55 @@
     audio.setVictory(state.victory); saveState(); syncDeckUI(); audio.fx(state.victory ? "poweron" : "toggle");
     showToast(state.victory ? "VICTORY GATE · BRASS ANTHEM MODE ON!" : "MIDNIGHT LO-FI MODE ON", 2.4);
   }
-  function toggleMinimapZoom() {
-    minimapExpanded = !minimapExpanded;
-    $("minimap-wrap").classList.toggle("expanded", minimapExpanded);
-    miniCanvas.width = minimapExpanded ? 420 : 248;
-    miniCanvas.height = minimapExpanded ? 283 : 167;
-    renderMinimap();
+  function updateRadarVisibility() {
+    $("minimap-wrap").hidden = !minimapOpen || !!activeInterior || helpOpen;
+    mapDirty = true;
   }
-  function toggleMinimap(force) {
-    minimapOpen = typeof force === "boolean" ? force : !minimapOpen;
-    $("minimap-wrap").hidden = !minimapOpen || !!activeInterior;
-    $("map-btn").setAttribute("aria-pressed", String(minimapOpen));
-    if (minimapOpen) { helpOpen = false; $("help-pop").hidden = true; $("help-btn").setAttribute("aria-expanded", "false"); }
-  }
+
   function toggleHelp(force) {
     helpOpen = typeof force === "boolean" ? force : !helpOpen;
     $("help-pop").hidden = !helpOpen;
     $("help-btn").setAttribute("aria-expanded", String(helpOpen));
-    if (helpOpen) toggleMinimap(false);
+    if (helpOpen && challenge) {
+      keys.clear();
+      touchVec.active = false;
+      touchVec.x = touchVec.y = 0;
+      $("touch-knob").style.transform = "";
+    }
+    updateRadarVisibility();
+  }
+
+  function openTravelDialog(dialog) {
+    dialogOpener = document.activeElement;
+    keys.clear();
+    touchVec.active = false;
+    touchVec.x = touchVec.y = 0;
+    $("touch-knob").style.transform = "";
+    mode = "navigation";
+    dialog.showModal();
+  }
+
+  function openTransit(origin, service) {
+    const dialog = $("transit-dialog");
+    const stops = service === "ferry" ? FERRY_STOPS : SUBWAY_PORTALS;
+    $("transit-title").textContent = service === "ferry" ? "Harbor ferry" : "Subway";
+    $("transit-location").textContent = `From ${origin.name}. Select a stop.`;
+    const list = $("transit-stops");
+    list.replaceChildren();
+    for (const stop of stops) {
+      if (stop.id === origin.id) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip btn-chip";
+      button.textContent = stop.name;
+      button.addEventListener("click", () => {
+        dialog.close();
+        travelTo(stop, service);
+      });
+      list.append(button);
+    }
+    openTravelDialog(dialog);
+    list.firstElementChild?.focus();
   }
 
   function updateSpatialAudio() {
@@ -503,7 +558,7 @@
   }
 
   function triggerDash() {
-    if (mode !== "roam" || activeInterior) return;
+    if (mode !== "roam" || activeInterior || (challenge && helpOpen)) return;
     if (vehicle === "car") {
       if (playerCar.boost > 0.1) return;
       playerCar.boost = 0.55;
@@ -531,20 +586,19 @@
     }
   }
 
-  function warpSubway(portal) {
+  function travelTo(dest, service) {
     if (warpBusy) return;
-    const dest = SUBWAY_PORTALS.find((p) => p.id === portal.to);
-    if (!dest) return;
     warpBusy = true;
     const flash = $("warp-flash"); flash.hidden = false;
     requestAnimationFrame(() => flash.classList.add("active"));
     audio.fx("portal");
     setTimeout(() => {
       player.x = dest.x; player.y = dest.y + 42;
+      resolveCircleCollisions(player, player.r);
+      resetPlayerTrail(player.x, player.y);
       cam.x = player.x; cam.y = player.y;
-      for (const s of scarf) { s.x = player.x; s.y = player.y; }
       ripples.push({ x: dest.x, y: dest.y, r: 16, maxR: 160, speed: 260, color: dest.color, alpha: 0.72 });
-      showToast(`METRO → ${dest.name.toUpperCase()}`, 2.0);
+      showToast(`${service === "ferry" ? "Ferry" : "Subway"} · ${dest.name}`, 2.0);
       flash.classList.remove("active");
       setTimeout(() => { flash.hidden = true; warpBusy = false; }, 220);
     }, 200);
@@ -811,7 +865,7 @@
       ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
       : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
   }
-  function openSleeve() { mode = "sleeve"; renderSleeve(); $("sleeve-overlay").hidden = false; $("prompt").hidden = true; }
+  function openSleeve() { if (challenge) return; mode = "sleeve"; renderSleeve(); $("sleeve-overlay").hidden = false; $("prompt").hidden = true; }
   function closeSleeve() { $("sleeve-overlay").hidden = true; mode = "roam"; }
 
   function enterInterior(quest) {
@@ -823,7 +877,7 @@
     audio.fx("door");
     setTimeout(() => {
       activeInterior = room;
-      $("minimap-wrap").hidden = true;
+      updateRadarVisibility();
       returnDoor = { x: quest.door.x, y: quest.door.y + 18 };
       inPlayer.x = room.spawn.x; inPlayer.y = room.spawn.y;
       inPlayer.vx = 0; inPlayer.vy = 0; inPlayer.facing = -Math.PI / 2;
@@ -845,7 +899,7 @@
     audio.fx("door");
     setTimeout(() => {
       activeInterior = null;
-      $("minimap-wrap").hidden = !minimapOpen;
+      updateRadarVisibility();
       if (returnDoor) { player.x = returnDoor.x; player.y = returnDoor.y; }
       audio.setIndoor(false);
       lastDistrictId = "";
@@ -885,6 +939,150 @@
     player.vx = 0; player.vy = 0; player.bumpVx = 0; player.bumpVy = 0;
     afterimages.length = 0;
     for (let i = 0; i < scarf.length; i++) { scarf[i].x = x - Math.cos(player.facing) * i * 2; scarf[i].y = y - 13; }
+  }
+
+  const challengeHud = $("challenge-hud");
+  const challengeHeading = $("challenge-heading");
+  const challengeCount = $("challenge-count");
+  const challengeTip = $("challenge-tip");
+  const challengeMeter = $("challenge-meter").firstElementChild;
+
+  function placeChallengePlayer(position) {
+    player.x = position.x;
+    player.y = position.y;
+    resetPlayerTrail(position.x, position.y);
+    player.dashTime = 0;
+    player.dashCooldown = 0;
+    cam.x = player.x;
+    cam.y = player.y;
+    nearby = null;
+    $("prompt").hidden = true;
+    mapDirty = true;
+  }
+
+  function startChallenge(entry) {
+    if (mode !== "roam" || warpBusy || vehicle || activeInterior || challenge) return;
+    toggleHelp(false);
+    const { step } = entry;
+    challenge = challenges.start(step.kind);
+    challenge.entry = entry;
+    challengeHud.style.setProperty("--challenge-color",
+      step.kind === "bus" ? challenges.busColor : challenges.buoyColor);
+    challengeHeading.textContent = step.label;
+    const best = state.challengeBest[step.kind];
+    $("challenge-best").textContent = Number.isFinite(best)
+      ? (step.kind === "bus" ? `Best · ${best} s` : `Best · ${best}/${challenges.gateCount} on beat`)
+      : "";
+    challengeHud.hidden = false;
+    $("app").classList.add("challenge-active");
+    $("dialogue").hidden = true;
+    $("toast").hidden = true;
+
+    if (step.kind === "harbor") {
+      previousBoat = { ...playerBoat };
+      placeLoanBoat();
+    } else {
+      placeChallengePlayer(step);
+    }
+    updateChallengeHud(0);
+  }
+
+  function placeLoanBoat() {
+    Object.assign(playerBoat, challenges.launch, { speed: 0, boost: 0, hornCd: 0 });
+    vehicle = "boat";
+    player.facing = playerBoat.angle;
+    wakes.length = 0;
+    placeChallengePlayer(playerBoat);
+  }
+
+  function restartChallenge() {
+    if (!challenge || mode !== "roam") return;
+    const { entry } = challenge;
+    challenge = challenges.start(entry.step.kind);
+    challenge.entry = entry;
+    if (challenge.kind === "harbor") placeLoanBoat();
+    else placeChallengePlayer(entry.step);
+    updateChallengeHud(0);
+  }
+
+  function finishChallenge(completed = false) {
+    if (!challenge) return;
+    const run = challenge;
+    challenge = null;
+    challengeHud.hidden = true;
+    $("app").classList.remove("challenge-active");
+    const { quest, step, index } = run.entry;
+    const isQuestStep = activeStep(quest)?.idx === index;
+    if (run.kind === "harbor") {
+      Object.assign(playerBoat, previousBoat);
+      previousBoat = null;
+      vehicle = null;
+      wakes.length = 0;
+      if (completed && isQuestStep) {
+        placeChallengePlayer({ x: ISLAND.x + 58, y: ISLAND.y + 195 });
+      } else {
+        placeChallengePlayer(step);
+      }
+    } else if (!completed) {
+      placeChallengePlayer(step);
+    }
+    if (!completed) {
+      showToast("Run ended. Select the marker to try again.", 3.0);
+      return;
+    }
+
+    const previous = state.challengeBest[run.kind];
+    const result = run.kind === "bus" ? `${Math.ceil(run.elapsed)} s`
+      : `${run.onBeat}/${challenges.gateCount} gates on beat`;
+    const score = run.kind === "bus" ? Math.ceil(run.elapsed) : run.onBeat;
+    const best = !Number.isFinite(previous) || (run.kind === "bus" ? score < previous : score > previous);
+    if (best) state.challengeBest[run.kind] = score;
+    if (isQuestStep) advanceQuest(quest, player.x, player.y);
+    else {
+      saveState();
+      audio.fx("item");
+    }
+    const message = isQuestStep ? step.doneLine : best ? "New best." : "Practice complete.";
+    showToast(`${result} · ${message}`, 6.0);
+  }
+
+  function updateChallengeHud(beatPhase) {
+    const run = challenge;
+    let count, tip, meter;
+    if (run.kind === "bus") {
+      count = `${run.recorded.size}/${challenges.stopCount} signals`;
+      const next = challenges.target(run);
+      tip = run.lock > 0 ? "Recording. Stay inside the ring."
+        : `Go to ${next.stop}. Stay near the bus when it stops.`;
+      meter = Math.round(challenges.lockProgress(run) * 20) / 20;
+    } else {
+      count = `${run.crossed}/${challenges.gateCount} gates · ${run.onBeat} on beat`;
+      const pulse = beatPhase < 0.23 || beatPhase > 0.77;
+      tip = run.crossed === 0
+        ? "Steer between the buoys. Cross when the gate lights up for a bonus."
+        : "Follow the numbered gates. Cross on the beat for a bonus.";
+      meter = pulse ? 1 : 0;
+    }
+    if (challengeCount.textContent !== count) challengeCount.textContent = count;
+    if (challengeTip.textContent !== tip) challengeTip.textContent = tip;
+    const scale = `scaleX(${meter})`;
+    if (challengeMeter.style.transform !== scale) challengeMeter.style.transform = scale;
+  }
+
+  function updateChallenge(dt) {
+    const beat = audio.clockInfo().beat;
+    const event = challenges.update(challenge, dt, player, beat, BEAT);
+    if (event?.complete) {
+      finishChallenge(true);
+      return;
+    }
+    if (event) {
+      const color = event.onBeat ? "#fff4a6" : challenge.kind === "bus" ? challenges.busColor : challenges.buoyColor;
+      burstSparks(event.x, event.y, color, 14);
+      audio.fx("hit", { stem: challenge.entry.quest.stem, lane: event.onBeat ? 2 : 0 });
+      mapDirty = true;
+    }
+    updateChallengeHud(beat % 1);
   }
 
   function tryExitCar() {
@@ -950,6 +1148,7 @@
   }
 
   function findNearby() {
+    if (challenge) return null;
     // Inside drivable vehicle -> prompt shows quick exit!
     if (vehicle === "car") {
       return { type: "exitCar", target: playerCar, key: "E", text: "Exit the cruiser" };
@@ -965,6 +1164,10 @@
           return { type: "roomStep", target: rs, key: "E", text: rs.step.prompt };
         }
       }
+      const exhibit = activeInterior.exhibit;
+      if (exhibit && Math.hypot(inPlayer.x - exhibit.x, inPlayer.y - exhibit.y) < 58) {
+        return { type: "exhibit", target: exhibit, key: "E", text: exhibit.label };
+      }
       if (Math.hypot(inPlayer.x - activeInterior.exit.x, inPlayer.y - activeInterior.exit.y) < 52) {
         return { type: "exit", target: activeInterior, key: "E", text: "Exit to street" };
       }
@@ -979,6 +1182,12 @@
       if (a && a.step.type === "outdoor" && Math.hypot(player.x - a.step.x, player.y - a.step.y) < 58) {
         return { type: "outdoorStep", target: { quest: q, ...a }, key: "E", text: a.step.prompt };
       }
+    }
+    for (const entry of challengeEntries) {
+      const { quest, step, index } = entry;
+      if (Math.hypot(player.x - step.x, player.y - step.y) > 78 || !canStartChallenge(entry)) continue;
+      const text = activeStep(quest)?.idx === index ? step.prompt : `Practice ${step.label}`;
+      return { type: "challenge", target: entry, key: "E", text };
     }
     // Discoverable outer-world landmark beacons
     if (LANDMARKS) {
@@ -997,7 +1206,7 @@
       return { type: "enterBoat", target: playerBoat, key: "E", text: "Pilot Harbor Launch" };
     }
     // Enterable building doorways
-    for (const q of QUESTS) {
+    for (const q of DOORS) {
       if (Math.hypot(player.x - q.door.x, player.y - q.door.y) < 42) {
         const star = questTargetsDoor(q.interiorId) ? " ★" : "";
         return { type: "door", target: q, key: "E", text: `Enter ${q.door.label}${star}` };
@@ -1026,8 +1235,12 @@
     }
     for (const p of SUBWAY_PORTALS) {
       if (Math.hypot(player.x - p.x, player.y - p.y) < p.r + 34) {
-        const dest = SUBWAY_PORTALS.find((o) => o.id === p.to);
-        return { type: "portal", target: p, key: "E", text: `Ride subway → ${dest ? dest.name : "next"}` };
+        return { type: "portal", target: p, key: "E", text: "Choose a subway stop" };
+      }
+    }
+    for (const stop of FERRY_STOPS) {
+      if (Math.hypot(player.x - stop.x, player.y - stop.y) < 68) {
+        return { type: "ferry", target: stop, key: "E", text: "Choose a ferry stop" };
       }
     }
     if (Math.hypot(player.x - CAT.x, player.y - CAT.y) < 56) {
@@ -1065,7 +1278,9 @@
   function interact() {
     if (mode !== "roam" || !nearby) return;
     mapDirty = true;
-    if (nearby.type === "enterCar") {
+    if (nearby.type === "challenge") {
+      startChallenge(nearby.target);
+    } else if (nearby.type === "enterCar") {
       vehicle = "car"; playerCar.speed = 0; resetPlayerTrail(playerCar.x, playerCar.y); audio.fx("door");
       showToast("Use the direction controls to steer. Select Exit to leave the car.", 3.0);
     } else if (nearby.type === "exitCar") {
@@ -1080,10 +1295,19 @@
       state.landmarks[lm.id] = true; saveState(); audio.fx("item");
       burstSparks(lm.x, lm.y, lm.color, 30);
       ripples.push({ x: lm.x, y: lm.y, r: 20, maxR: 280, speed: 240, color: lm.color, alpha: 0.72 });
-      const n = Object.keys(state.landmarks).length;
-      showToast(`DISCOVERED ${n}/${LANDMARKS.length} · ${lm.label.toUpperCase()} — ${lm.note}`, 4.2);
+      showDialogue(lm.label, lm.note);
+      const records = LANDMARKS.filter((place) => place.record);
+      const found = records.filter((place) => state.landmarks[place.id]).length;
+      if (lm.record && found === records.length) {
+        showToast("Field log complete. Open the atlas to read the three records.", 4.8);
+      } else if (lm.record) {
+        showToast(`Record saved · ${found}/${records.length}`, 3.2);
+      } else {
+        showToast(`Place discovered · ${lm.label}`, 2.6);
+      }
     } else if (nearby.type === "door") enterInterior(nearby.target);
     else if (nearby.type === "exit") exitInterior();
+    else if (nearby.type === "exhibit") showDialogue(activeInterior.name, nearby.target.note);
     else if (nearby.type === "roomStep") {
       advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
     } else if (nearby.type === "outdoorStep") {
@@ -1103,7 +1327,8 @@
     } else if (nearby.type === "booth") startTuning(nearby.target);
     else if (nearby.type === "tower") triggerBroadcast();
     else if (nearby.type === "sleeve") openSleeve();
-    else if (nearby.type === "portal") warpSubway(nearby.target);
+    else if (nearby.type === "portal") openTransit(nearby.target, "subway");
+    else if (nearby.type === "ferry") openTransit(nearby.target, "ferry");
     else if (nearby.type === "npc") {
       const n = nearby.target;
       const hits = activeNpcSteps(n.name);
@@ -1155,6 +1380,8 @@
       if (state.showFps) $("fps-chip").textContent = `${fpsValue} FPS`;
     }
 
+    const inMotion = mode === "roam" && !(challenge && helpOpen);
+
     // Interactive cars: brake + harmonic horn when player enters lane, gentle bumper knockback on contact!
     if (player.bumpCooldown > 0) player.bumpCooldown = Math.max(0, player.bumpCooldown - dt);
     if (camShake > 0) camShake = Math.max(0, camShake - dt * 3.8);
@@ -1177,7 +1404,7 @@
       if (c.dir < 0 && c.x < -150) c.x = WORLD.w + 150;
 
       // Bumper collision knockback (pushes safely perpendicular out of lane!)
-      if (!activeInterior && mode === "roam" && vehicle !== "boat" && player.bumpCooldown <= 0 &&
+      if (!activeInterior && inMotion && vehicle !== "boat" && player.bumpCooldown <= 0 &&
           Math.abs(player.x - c.x) < hw + (vehicle === "car" ? 22 : player.r - 2) &&
           Math.abs(player.y - c.y) < (vehicle === "car" ? 22 : 19 + player.r * 0.45)) {
         const pushDirY = player.y >= c.y ? 1 : -1;
@@ -1312,7 +1539,7 @@
       } else {
         $("prompt").hidden = true;
       }
-    } else if (mode === "roam" && vehicle === "car") {
+    } else if (inMotion && vehicle === "car") {
       // Smooth arcade top-down Neon Cruiser driving physics!
       if (playerCar.boost > 0) playerCar.boost = Math.max(0, playerCar.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
@@ -1356,12 +1583,13 @@
       nearby = findNearby();
       if (nearby) { $("prompt").hidden = false; $("prompt-key").textContent = nearby.key; $("prompt-text").textContent = nearby.text; }
       else { $("prompt").hidden = true; }
-    } else if (mode === "roam" && vehicle === "boat") {
+    } else if (inMotion && vehicle === "boat") {
       // Silky gliding Harbor Launch sailing physics across the Grand Neon Canal!
       if (playerBoat.boost > 0) playerBoat.boost = Math.max(0, playerBoat.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
       const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
-      const maxSpd = playerBoat.boost > 0 ? 440 : 300;
+      const maxSpd = challenge?.kind === "harbor" ? (playerBoat.boost > 0 ? 320 : 248)
+        : playerBoat.boost > 0 ? 440 : 300;
       if (Math.abs(accel) > 0.05) playerBoat.speed += accel * 420 * dt;
       else playerBoat.speed *= Math.exp(-dt * 2.1);
       playerBoat.speed = Math.max(-130, Math.min(maxSpd, playerBoat.speed));
@@ -1428,7 +1656,7 @@
       nearby = findNearby();
       if (nearby) { $("prompt").hidden = false; $("prompt-key").textContent = nearby.key; $("prompt-text").textContent = nearby.text; }
       else { $("prompt").hidden = true; }
-    } else if (mode === "roam") {
+    } else if (inMotion) {
       if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
       if (player.dashTime > 0) {
         player.dashTime = Math.max(0, player.dashTime - dt);
@@ -1509,6 +1737,8 @@
     } else if (mode === "tune") {
       updateAndRenderTuning(dt);
     }
+
+    if (challenge && mode === "roam" && !helpOpen) updateChallenge(dt);
 
     if (mode !== "title") {
       const lookX = mode === "roam" ? player.vx * 0.18 : 0;
@@ -1596,6 +1826,7 @@
     ctx.translate(vw / 2 + shakeX, vh / 2 + shakeY);
     ctx.scale(zoom, zoom);
     ctx.translate(-cam.x, -cam.y);
+    const challengeBounds = challenge ? { minX, maxX, minY, maxY } : null;
 
     // BAND 1: LRU chunk-cached ground tiles with +1px overlap bleed (zero hairline seams!)
     const cx0 = Math.max(0, Math.floor(minX / CHUNK));
@@ -1655,7 +1886,8 @@
     // BAND 0: Animated Grand Canal reflections, moored boats, wakes, and player's Harbor Launch
     // Draw boats first so that they pass under bridge decks.
     if (maxY > CANAL_Y - 12) {
-      renderCanalWater(now, kick, minX, maxX);
+      renderCanalWater(now, kick, minX, maxX, minY, maxY);
+      if (challenge?.kind === "harbor") challenges.drawBuoys(ctx, challenge, challengeBounds, beatPhase);
       for (const wk of wakes) {
         ctx.globalAlpha = (wk.life / wk.max) * 0.35;
         ctx.strokeStyle = "#b8f4ff"; ctx.lineWidth = 2;
@@ -1758,16 +1990,17 @@
       ctx.strokeStyle = "#ff85bc"; ctx.lineWidth = 2; ctx.strokeRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
     }
 
-    // Undiscovered Landmark golden diamond beacons
-    if (LANDMARKS) {
-      for (const lm of LANDMARKS) {
-        if (state.landmarks[lm.id] || lm.x + 60 < minX || lm.x - 60 > maxX || lm.y + 60 < minY || lm.y - 60 > maxY) continue;
-        const bob = Math.sin(now * 4) * 3;
-        ctx.strokeStyle = lm.color; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(lm.x, lm.y, 18 + Math.sin(now * 3) * 4, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = lm.color;
-        ctx.beginPath(); ctx.moveTo(lm.x, lm.y - 10 + bob); ctx.lineTo(lm.x + 7, lm.y + bob); ctx.lineTo(lm.x, lm.y + 10 + bob); ctx.lineTo(lm.x - 7, lm.y + bob); ctx.closePath(); ctx.fill();
-      }
+    for (const stop of FERRY_STOPS) {
+      if (stop.x + 70 < minX || stop.x - 70 > maxX || stop.y < minY || stop.y - 65 > maxY) continue;
+      ctx.fillStyle = "#211b32";
+      ctx.fillRect(stop.x - 26, stop.y - 44, 52, 31);
+      ctx.fillStyle = stop.color;
+      ctx.fillRect(stop.x - 26, stop.y - 44, 52, 2);
+      ctx.fillRect(stop.x - 18, stop.y - 14, 4, 16);
+      ctx.fillRect(stop.x + 14, stop.y - 14, 4, 16);
+      ctx.font = "bold 10px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("FERRY", stop.x, stop.y - 24);
     }
 
     // Soft organic wet-asphalt reflection pools (no crisp floating oval border!)
@@ -1829,7 +2062,7 @@
     }
 
     // Glowing welcome mats on enterable building doorways!
-    for (const q of QUESTS) {
+    for (const q of DOORS) {
       if (q.door.x + 60 < minX || q.door.x - 60 > maxX || q.door.y + 60 < minY || q.door.y - 60 > maxY) continue;
       const needed = questTargetsDoor(q.interiorId);
       const pulse = 0.55 + Math.sin(now * 4) * 0.25;
@@ -1843,7 +2076,21 @@
         ctx.textAlign = "center"; ctx.fillText("▼", q.door.x, q.door.y - 18 + bob);
       }
     }
-    // Active outdoor quest landmark beacons (Lighthouse Island salvage, Rim Amphitheater mirror!)
+    if (challenge?.kind === "bus") challenges.drawBusGround(ctx, challenge, challengeBounds);
+    for (const entry of challengeEntries) {
+      if (challenge) break;
+      const { step } = entry;
+      if (step.x + 105 < minX || step.x - 105 > maxX || step.y + 45 < minY || step.y - 100 > maxY ||
+          !canStartChallenge(entry)) continue;
+      ctx.drawImage(CityArt.landmark("radio", entry.quest.itemColor), step.x - 39, step.y - 76, 78, 88);
+      ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+      ctx.strokeStyle = "#1b1528"; ctx.lineWidth = 3;
+      ctx.strokeText(step.label, step.x, step.y + 27);
+      ctx.fillStyle = entry.quest.itemColor;
+      ctx.fillText(step.label, step.x, step.y + 27);
+    }
+
+    // Active outdoor quest landmark beacons.
     for (const q of QUESTS) {
       const a = activeStep(q);
       if (!a || a.step.type !== "outdoor") continue;
@@ -1920,6 +2167,16 @@
 
     // BAND 2: Y-SORTED HD-2D DEPTH PASS
     renderables.length = 0;
+    if (challenge?.kind === "bus") {
+      const bus = challenge.bus;
+      if (bus.x + 65 >= minX && bus.x - 65 <= maxX && bus.y + 65 >= minY && bus.y - 65 <= maxY) {
+        renderables.push({ type: "bus", y: bus.y, obj: bus });
+      }
+    }
+    for (const site of LANDMARKS) {
+      if (site.x + 88 < minX || site.x - 88 > maxX || site.y + 28 < minY || site.y - 150 > maxY) continue;
+      if (site.icon) renderables.push({ type: "landmark", y: site.y - 15, obj: site });
+    }
     if (pierVisible) renderables.push({ type: "gantry", y: gy });
     for (const b of BUILDINGS) {
       if (b.x + b.w + 54 < minX || b.x - 54 > maxX || b.y + b.h + b.hgt + 54 < minY || b.y - b.hgt - 54 > maxY) continue;
@@ -1943,7 +2200,8 @@
       renderables.push({ type: "vending", y: v.y, obj: v });
     }
     for (const pr of PROPS) {
-      if (pr.x + 24 < minX || pr.x - 24 > maxX || pr.y + 24 < minY || pr.y - 24 > maxY) continue;
+      const margin = pr.kind === "market-stall" ? 84 : 24;
+      if (pr.x + margin < minX || pr.x - margin > maxX || pr.y + margin < minY || pr.y - margin > maxY) continue;
       renderables.push({ type: "prop", y: pr.y, obj: pr });
     }
     for (const l of LAMPS) {
@@ -1988,6 +2246,10 @@
         } else if (o.kind === "tower" && Math.sin(now * 4 + o.x) > 0.25) {
           ctx.fillStyle = "#ff5d8f"; ctx.beginPath(); ctx.arc(o.x + 28, o.y + 24 - o.hgt, 3.4, 0, Math.PI * 2); ctx.fill();
         }
+      } else if (item.type === "bus") {
+        challenges.drawBus(ctx, o);
+      } else if (item.type === "landmark") {
+        ctx.drawImage(CityArt.landmark(o.icon, o.color), o.x - 60, o.y - 132, 120, 134);
       } else if (item.type === "gantry") {
         ctx.save();
         if (!vehicle && player.y < gy && player.y > gy - 225 &&
@@ -2057,6 +2319,31 @@
         drawScoobertCat(o.x, o.y, now);
       } else if (item.type === "player") {
         if (!vehicle) drawPlayer(beatPhase);
+      }
+    }
+
+    for (const site of LANDMARKS) {
+      if (site.x + 88 < minX || site.x - 88 > maxX || site.y + 64 < minY || site.y - 90 > maxY) continue;
+      const discovered = state.landmarks[site.id];
+      const near = Math.hypot(site.x - player.x, site.y - player.y) < 215;
+      if (discovered && !near) continue;
+      const y = site.y + (site.icon ? 24 : 0);
+      ctx.fillStyle = discovered ? "#f9f0db" : site.color;
+      if (!discovered) {
+        ctx.beginPath();
+        ctx.moveTo(site.x, y - 9);
+        ctx.lineTo(site.x + 7, y);
+        ctx.lineTo(site.x, y + 9);
+        ctx.lineTo(site.x - 7, y);
+        ctx.fill();
+      }
+      if (near) {
+        ctx.font = "700 10px monospace";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "#21182c";
+        ctx.lineWidth = 4;
+        ctx.strokeText(site.label, site.x, y + 24);
+        ctx.fillText(site.label, site.x, y + 24);
       }
     }
 
@@ -2257,8 +2544,9 @@
 
     if (mode === "roam") renderCompassPips(zoom);
     // Static while idle. The player marker and vehicles move during travel.
-    if (minimapOpen && mode === "roam" && (mapDirty || mapX !== player.x ||
-        mapY !== player.y || mapHeading !== player.facing)) renderMinimap();
+    if (minimapOpen && !helpOpen && mode === "roam" &&
+        (mapDirty || (now - lastMapFrame >= 0.08 && (challenge || mapX !== player.x ||
+        mapY !== player.y || mapHeading !== player.facing)))) renderMinimap(now);
   }
 
   function drawStandingCharacter(x, y, opt) {
@@ -2385,6 +2673,10 @@
   }
 
   function drawProp(o) {
+    if (o.kind === "market-stall") {
+      ctx.drawImage(CityArt.landmark(o.kind, o.c), o.x - 54, o.y - 82, 108, 96);
+      return;
+    }
     ctx.fillStyle = "rgba(0,0,0,0.34)";
     if (o.kind === "bollard") {
       ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 4.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -2437,7 +2729,7 @@
     }
   }
 
-  function renderCanalWater(now, kick, minX, maxX) {
+  function renderCanalWater(now, kick, minX, maxX, minY, maxY) {
     const wx0 = Math.max(0, minX), wx1 = Math.min(WORLD.w, maxX);
     ctx.fillStyle = "rgba(121, 216, 240, 0.14)";
     ctx.fillRect(wx0, CANAL_Y + 4, wx1 - wx0, 3 + Math.sin(now * 2) * 1.5);
@@ -2445,18 +2737,24 @@
     ctx.fillRect(wx0, CANAL_Y + 12, wx1 - wx0, 4 + Math.cos(now * 1.6) * 2);
     const xStart = Math.max(0, Math.floor(minX / 96) * 96), xEnd = Math.min(WORLD.w, maxX + 96);
     const colors = ["#ff85bc", "#79d8f0", "#f5b17c", "#91adff", "#d4ee91"];
+    const firstStripe = Math.max(0, Math.ceil((minY - CANAL_Y - 34) / 140));
+    const lastStripe = Math.min(Math.floor((WORLD.h - CANAL_Y - 48) / 140),
+      Math.floor((maxY - CANAL_Y - 28) / 140));
     for (let x = xStart; x < xEnd; x += 96) {
       if (BRIDGES.some((br) => x > br.x - 10 && x < br.x + br.w + 10) ||
           (x > PIER.x - 10 && x < PIER.x + PIER.w + 10) ||
           (x > WEST_PIER.x - 10 && x < WEST_PIER.x + WEST_PIER.w + 10)) continue;
       const col = colors[Math.abs((x / 96) | 0) % colors.length];
-      for (let i = 0; i < 12; i++) {
+      for (let i = firstStripe; i <= lastStripe; i++) {
         const y = CANAL_Y + 28 + i * 140;
+        if (ISLANDS.some((island) => x >= island.x - 52 && x <= island.x + island.w + 33 &&
+            y >= island.y - 10 && y <= island.y + island.h + 22)) continue;
+        const fade = Math.min(i, 8);
         if (y > WORLD.h - 20) break;
         const w = 36 + Math.sin(now * 1.8 + x * 0.02 + i) * 18 + kick * 12;
         const ox = Math.sin(now * 1.3 + i * 1.1) * 12;
-        ctx.fillStyle = gfx.rgba(col, 0.11 - i * 0.012); ctx.fillRect(x + ox - w * 0.25, y, w, 5);
-        ctx.fillStyle = gfx.rgba(col, 0.2 - i * 0.024); ctx.fillRect(x + ox, y + 1, w * 0.55, 2.5);
+        ctx.fillStyle = gfx.rgba(col, 0.15 - fade * 0.014); ctx.fillRect(x + ox - w * 0.25, y, w, 5);
+        ctx.fillStyle = gfx.rgba(col, 0.23 - fade * 0.022); ctx.fillRect(x + ox, y + 1, w * 0.55, 2.5);
       }
     }
     for (const bt of BOATS) {
@@ -2594,6 +2892,15 @@
       ctx.fillText(rs.step.label.toUpperCase(), ix, iy - 18);
     }
 
+    if (room.exhibit) {
+      const { x, y } = room.exhibit;
+      ctx.fillStyle = "#312039";
+      ctx.fillRect(x - 9, y - 5, 18, 9);
+      ctx.fillStyle = room.color;
+      ctx.fillRect(x - 7, y - 4, 14, 2);
+      ctx.fillRect(x - 4, y, 8, 2);
+    }
+
     // Exit door mat
     ctx.fillStyle = gfx.rgba(room.color, 0.34); ctx.fillRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
     ctx.strokeStyle = room.color; ctx.lineWidth = 1.8; ctx.strokeRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
@@ -2618,7 +2925,12 @@
 
   function renderCompassPips(zoom) {
     const targets = [];
-    if (capturedCount() < STEM_DISTRICTS.length) {
+    const objective = challenge ? challenges.target(challenge) : null;
+    if (objective) {
+      targets.push({ ...objective, c: challenge.kind === "bus" ? challenges.busColor : challenges.buoyColor });
+    } else if (waypoint) {
+      targets.push({ ...waypoint, c: "#fff2ab" });
+    } else if (capturedCount() < STEM_DISTRICTS.length) {
       for (const d of STEM_DISTRICTS) if (!state.captured[d.stem]) targets.push({ x: d.booth.x, y: d.booth.y, c: d.color });
     } else if (!state.broadcasted) {
       targets.push({ x: TOWER.x, y: TOWER.y, c: "#ff85bc" });
@@ -2626,7 +2938,15 @@
     const pad = 42, minY = 66, maxY = vh - 86;
     for (const t of targets) {
       const sx = (t.x - cam.x) * zoom + vw / 2, sy = (t.y - cam.y) * zoom + vh / 2;
-      if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) continue;
+      if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) {
+        if (!objective && waypoint && Math.hypot(player.x - t.x, player.y - t.y) > 70) {
+          ctx.font = "bold 12px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = t.c;
+          ctx.fillText("▼", sx, sy - 28);
+        }
+        continue;
+      }
       const angle = Math.atan2(sy - vh / 2, sx - vw / 2);
       const ex = Math.max(pad, Math.min(vw - pad, vw / 2 + Math.cos(angle) * (vw / 2 - pad)));
       const ey = Math.max(minY, Math.min(maxY, vh / 2 + Math.sin(angle) * (vh / 2 - pad)));
@@ -2636,105 +2956,200 @@
     }
   }
 
-  function renderMinimap() {
-    mapDirty = false;
-    mapX = player.x; mapY = player.y; mapHeading = player.facing;
-    const mw = miniCanvas.width, mh = miniCanvas.height;
-    const sx = mw / WORLD.w, sy = mh / WORLD.h;
-    mctx.fillStyle = "#0e0c1d"; mctx.fillRect(0, 0, mw, mh);
-    // Subtle radar grid
-    mctx.strokeStyle = "rgba(162,147,171,0.08)"; mctx.lineWidth = 1;
-    for (let i = 1; i < 4; i++) {
-      mctx.beginPath(); mctx.moveTo((mw * i) / 4, 0); mctx.lineTo((mw * i) / 4, mh); mctx.stroke();
-      mctx.beginPath(); mctx.moveTo(0, (mh * i) / 4); mctx.lineTo(mw, (mh * i) / 4); mctx.stroke();
+  const markerGroups = {
+    landmark: "Places", quest: "Active quests", relay: "Relays",
+    subway: "Subway stations", ferry: "Ferry stops", tape: "Field tapes", vehicle: "Vehicles",
+  };
+
+  function getMapMarkers() {
+    const markers = [];
+    function add(id, type, position, label, color, extra = {}) {
+      markers.push({ id, type, x: position.x, y: position.y, label, color, ...extra });
     }
-    mctx.fillStyle = "rgba(121,216,240,0.24)"; mctx.fillRect(0, CANAL_Y * sy, mw, (WORLD.h - CANAL_Y) * sy);
-    mctx.fillStyle = "rgba(90,150,130,0.32)";
-    for (const isl of ISLANDS) mctx.fillRect(isl.x * sx, isl.y * sy, isl.w * sx, isl.h * sy);
-    mctx.fillStyle = "rgba(255,255,255,0.1)"; mctx.fillRect(0, RIDGE_Y * sy, mw, 2);
-    for (const r of W.ROADS) mctx.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy);
-    mctx.fillStyle = "rgba(220,210,235,0.2)";
-    for (const br of BRIDGES) mctx.fillRect(br.x * sx, br.y * sy, br.w * sx, br.h * sy);
-    mctx.fillStyle = "rgba(162,147,171,0.24)"; for (const b of BUILDINGS) mctx.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy);
-    mctx.fillStyle = "#91e9ed"; for (const p of SUBWAY_PORTALS) mctx.fillRect(p.x * sx - 2, p.y * sy - 2, 4, 4);
-    // Player-linked Field Tape collector helper
-    for (const ft of FIELD_TAPES) {
-      if (state.tapes[ft.id]) continue;
-      const linked = STEM_DISTRICTS.find((d) => d.stem === ft.stem);
-      if (linked) {
-        mctx.strokeStyle = gfx.rgba(ft.color, 0.35); mctx.lineWidth = 1;
-        mctx.beginPath(); mctx.moveTo(ft.x * sx, ft.y * sy); mctx.lineTo(linked.booth.x * sx, linked.booth.y * sy); mctx.stroke();
+
+    add("spire", "landmark", TOWER, "00.00 FM Spire", "#fff2ab");
+    for (const place of LANDMARKS) {
+      const done = !!state.landmarks[place.id];
+      const island = ISLANDS.find((item) => !item.bridgeW && place.x >= item.x &&
+        place.x <= item.x + item.w && place.y >= item.y && place.y <= item.y + item.h);
+      const access = island ? " Take the ferry or use the Harbor Launch." : "";
+      add(place.id, "landmark", place, place.label, place.color, {
+        done, detail: done ? place.note : "Visit this place to add it to the field log." + access,
+      });
+    }
+    for (const relay of STEM_DISTRICTS) {
+      const done = !!state.captured[relay.stem];
+      add(`relay-${relay.stem}`, "relay", relay.booth, `${relay.name} · ${relay.label}`, relay.color, {
+        done, number: relay.index + 1,
+        detail: done ? "Track ready." : isRelayPowered(relay.stem) ? "Ready to tune." : "Relay offline.",
+      });
+    }
+    for (const quest of QUESTS) {
+      const active = activeStep(quest);
+      if (!active) continue;
+      const { step } = active;
+      const isChallenge = step.type === "challenge";
+      const target = isChallenge && challenge?.entry.step === step ? challenges.target(challenge) : null;
+      const point = isChallenge || step.type === "outdoor" ? target || step : step.npc
+        ? NPCS.find((npc) => npc.name === step.npc)
+        : QUESTS.find((item) => item.interiorId === step.interiorId)?.door;
+      if (point) add(`quest-${quest.stem}`, "quest", point, target?.stop || step.hint, quest.itemColor);
+    }
+    for (const entry of challengeEntries) {
+      if (!canStartChallenge(entry) || activeStep(entry.quest)?.idx === entry.index) continue;
+      add(`practice-${entry.step.kind}`, "landmark", entry.step, `Practice ${entry.step.label}`, entry.quest.itemColor);
+    }
+    if (challenge) {
+      const next = challenges.target(challenge);
+      const questId = `quest-${challenge.entry.quest.stem}`;
+      if (next && !markers.some((marker) => marker.id === questId)) {
+        add("active-challenge", "quest", next, next.stop || "Next buoy gate", challenge.entry.quest.itemColor, { pinnable: false });
       }
-      mctx.fillStyle = ft.color; mctx.fillRect(ft.x * sx - 2, ft.y * sy - 2, 4, 4);
-    }
-    // Cruiser & Launch dots + West Pier & 6-tower HEXAGON ring on minimap!
-    mctx.fillStyle = "rgba(232,168,124,0.4)"; mctx.fillRect(WEST_PIER.x * sx, WEST_PIER.y * sy, WEST_PIER.w * sx, WEST_PIER.h * sy);
-    const hexOrder = ["lead", "arp", "bass", "brass", "chords", "drums"];
-    const hexPts = hexOrder.map((st) => STEM_DISTRICTS.find((d) => d.stem === st)).filter(Boolean);
-    if (hexPts.length === 6) {
-      for (let i = 0; i < 6; i++) {
-        const a = hexPts[i], b = hexPts[(i + 1) % 6];
-        const both = !!state.captured[a.stem] && !!state.captured[b.stem];
-        mctx.save();
-        mctx.strokeStyle = both ? "#ffd166" : "rgba(249,240,219,0.22)";
-        mctx.lineWidth = both ? 1.8 : 1;
-        if (!both) mctx.setLineDash([3, 3]);
-        mctx.beginPath(); mctx.moveTo(a.booth.x * sx, a.booth.y * sy); mctx.lineTo(b.booth.x * sx, b.booth.y * sy); mctx.stroke();
-        mctx.restore();
-      }
-    }
-    // Landmark diamond pins
-    if (LANDMARKS) {
-      for (const lm of LANDMARKS) {
-        const lx = lm.x * sx, ly = lm.y * sy;
-        mctx.fillStyle = state.landmarks[lm.id] ? "rgba(249,240,219,0.35)" : lm.color;
-        mctx.beginPath(); mctx.moveTo(lx, ly - 3); mctx.lineTo(lx + 3, ly); mctx.lineTo(lx, ly + 3); mctx.lineTo(lx - 3, ly); mctx.closePath(); mctx.fill();
+      if (challenge.kind === "bus") {
+        add("night-bus", "vehicle", challenge.bus, "Night bus", challenges.busColor, { pinnable: false });
       }
     }
-    mctx.fillStyle = "#ff85bc"; mctx.fillRect(playerCar.x * sx - 2, playerCar.y * sy - 2, 4, 4);
-    mctx.fillStyle = "#79d8f0"; mctx.fillRect(playerBoat.x * sx - 2, playerBoat.y * sy - 2, 4, 4);
-    // Active quest target rings on minimap (ALL simultaneous quests!)
-    for (const q of QUESTS) {
-      const a = activeStep(q);
-      if (!a) continue;
-      let tx = null, ty = null;
-      if (a.step.type === "outdoor") { tx = a.step.x; ty = a.step.y; }
-      else if (a.step.type === "npc" || a.step.type === "turnIn") {
-        const npcObj = NPCS.find((nn) => nn.name === a.step.npc);
-        if (npcObj) { tx = npcObj.x; ty = npcObj.y; }
-      } else {
-        const doorQ = QUESTS.find((qq) => qq.interiorId === a.step.interiorId);
-        if (doorQ) { tx = doorQ.door.x; ty = doorQ.door.y; }
-      }
-      if (tx !== null) {
-        mctx.strokeStyle = q.itemColor; mctx.lineWidth = 1.6;
-        mctx.beginPath(); mctx.arc(tx * sx, ty * sy, 6.2, 0, Math.PI * 2); mctx.stroke();
-      }
+    for (const station of SUBWAY_PORTALS) {
+      add(station.id, "subway", station, station.name, "#a9c5ff",
+        { detail: "Visit the station to travel to another subway stop." });
     }
-    mctx.beginPath(); mctx.arc(TOWER.x * sx, TOWER.y * sy, 4, 0, Math.PI * 2); mctx.fillStyle = "#f9f0db"; mctx.fill();
-    for (const d of STEM_DISTRICTS) {
-      const bx = d.booth.x * sx, by = d.booth.y * sy, r = minimapExpanded ? 7.5 : 5.5;
-      mctx.beginPath(); mctx.arc(bx, by, r, 0, Math.PI * 2);
-      mctx.fillStyle = state.captured[d.stem] ? d.color : "#17142a"; mctx.fill();
-      mctx.strokeStyle = d.color; mctx.lineWidth = state.captured[d.stem] ? 1.8 : 1.3; mctx.stroke();
-      mctx.fillStyle = state.captured[d.stem] ? "#100d20" : d.color;
-      mctx.font = `700 ${minimapExpanded ? 9 : 7}px ui-monospace, SFMono-Regular, monospace`;
-      mctx.textAlign = "center"; mctx.textBaseline = "middle";
-      mctx.fillText(String(d.index + 1), bx, by + 0.5);
+    for (const stop of FERRY_STOPS) {
+      add(stop.id, "ferry", stop, stop.name + " ferry", "#81ded8",
+        { detail: "Visit the ferry board to choose an island or return to the city." });
     }
-    mctx.textBaseline = "alphabetic";
-    // Player directional heading wedge + dot
-    const px = player.x * sx, py = player.y * sy, coneR = minimapExpanded ? 22 : 14;
-    mctx.fillStyle = "rgba(255, 133, 188, 0.24)";
-    mctx.beginPath(); mctx.moveTo(px, py);
-    mctx.arc(px, py, coneR, player.facing - 0.48, player.facing + 0.48); mctx.closePath(); mctx.fill();
-    mctx.beginPath(); mctx.arc(px, py, 3.6, 0, Math.PI * 2);
-    mctx.fillStyle = "#fff"; mctx.fill(); mctx.strokeStyle = "#ff85bc"; mctx.lineWidth = 1.5; mctx.stroke();
-    // Cardinal North indicator
-    mctx.fillStyle = "rgba(249,240,219,0.72)";
-    mctx.font = "700 8px ui-monospace, SFMono-Regular, monospace";
-    mctx.textAlign = "center"; mctx.fillText("N", mw / 2, 10);
+    for (const tape of FIELD_TAPES) {
+      add(tape.id, "tape", tape, tape.label, tape.color,
+        { done: !!state.tapes[tape.id], detail: state.tapes[tape.id] ? "Tape found." : "Look for a cassette at this location." });
+    }
+    add("car", "vehicle", playerCar, "Neon Cruiser", "#ff91bc");
+    add("boat", "vehicle", playerBoat, "Harbor Launch", "#79d8f0");
+    return markers;
   }
+
+  function updateWaypoint(markers) {
+    waypoint = state.waypoint ? (markers || getMapMarkers()).find((item) => item.id === state.waypoint) || null : null;
+  }
+
+  function renderMinimap(now) {
+    mapDirty = false;
+    lastMapFrame = now;
+    mapX = player.x; mapY = player.y; mapHeading = player.facing;
+    const markers = getMapMarkers();
+    updateWaypoint(markers);
+    const caption = $("radar-destination");
+    const name = waypoint?.label || "Open map";
+    if (caption.textContent !== name) caption.textContent = name;
+    cityMap.draw(miniCanvas, cityMap.view(miniCanvas, player, vehicle ? 2800 : 2010), { player, markers, waypoint });
+  }
+
+  function renderAtlas() {
+    const selected = atlasMarkers.find((marker) => marker.id === atlasDestination.value);
+    const width = atlasZoom ? WORLD.w / 1.75 : WORLD.w;
+    const view = cityMap.view(atlasCanvas, selected || player, width);
+    atlasHits = cityMap.draw(atlasCanvas, view, {
+      player, waypoint, markers: atlasMarkers, atlas: true, filter: $("atlas-layer").value,
+    });
+    $("atlas-pin").disabled = !selected || selected.pinnable === false;
+    $("atlas-clear").disabled = !waypoint;
+    $("atlas-detail").textContent = selected
+      ? `${selected.detail || markerGroups[selected.type]}${selected.id === waypoint?.id ? " Waypoint set." : ""}`
+      : "Select a marker or a destination. Set a waypoint to see its direction during travel.";
+  }
+
+  function openAtlas() {
+    if (mode !== "roam" || warpBusy) return;
+    toggleHelp(false);
+    atlasMarkers = getMapMarkers();
+    updateWaypoint(atlasMarkers);
+    atlasDestination.replaceChildren(new Option("Choose a destination", ""));
+    for (const [type, label] of Object.entries(markerGroups)) {
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const marker of atlasMarkers.filter((item) => item.type === type)) {
+        group.append(new Option(marker.label, marker.id));
+      }
+      if (group.children.length) atlasDestination.append(group);
+    }
+    atlasDestination.value = waypoint?.id || "";
+    $("atlas-location").textContent = currentDistrict(player.x, player.y).name;
+    const found = LANDMARKS.filter((place) => state.landmarks[place.id]);
+    const records = found.filter((place) => place.record);
+    const totalRecords = LANDMARKS.filter((place) => place.record).length;
+    $("field-log-title").textContent = `Field log · ${found.length}/${LANDMARKS.length} places · ${records.length}/${totalRecords} records`;
+    const log = $("field-log-records");
+    log.replaceChildren();
+    for (const record of records) {
+      const item = document.createElement("li");
+      item.textContent = record.record;
+      log.append(item);
+    }
+    if (!records.length) {
+      const item = document.createElement("li");
+      item.textContent = "Look for records at Copper Night Market, East Breakwater and Needle Island.";
+      log.append(item);
+    } else if (records.length === totalRecords) {
+      const item = document.createElement("li");
+      item.textContent = "The relay failures may be connected. Keep these records for the next broadcast.";
+      log.append(item);
+    }
+    openTravelDialog(atlas);
+    renderAtlas();
+  }
+
+  $("atlas-close").addEventListener("click", () => atlas.close());
+  $("transit-close").addEventListener("click", () => $("transit-dialog").close());
+  for (const dialog of [atlas, $("transit-dialog")]) {
+    dialog.addEventListener("close", () => {
+      mode = "roam";
+      if (dialogOpener?.isConnected && !warpBusy) dialogOpener.focus({ preventScroll: true });
+      dialogOpener = null;
+      mapDirty = true;
+    });
+  }
+
+  $("atlas-layer").addEventListener("change", renderAtlas);
+  atlasDestination.addEventListener("change", renderAtlas);
+  atlasCanvas.addEventListener("click", (event) => {
+    const bounds = atlasCanvas.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width * atlasCanvas.width;
+    const y = (event.clientY - bounds.top) / bounds.height * atlasCanvas.height;
+    const hitRadius = Math.max(14, 12 * atlasCanvas.width / bounds.width);
+    let closest = hitRadius;
+    let selection = null;
+    for (const hit of atlasHits) {
+      const distance = Math.hypot(hit.x - x, hit.y - y);
+      if (distance < closest) {
+        closest = distance;
+        selection = hit.marker;
+      }
+    }
+    if (selection) {
+      atlasDestination.value = selection.id;
+      renderAtlas();
+    }
+  });
+
+  $("atlas-zoom").addEventListener("click", (event) => {
+    atlasZoom = !atlasZoom;
+    event.currentTarget.setAttribute("aria-pressed", String(atlasZoom));
+    event.currentTarget.textContent = atlasZoom ? "Zoom out" : "Zoom in";
+    renderAtlas();
+  });
+  $("atlas-pin").addEventListener("click", () => {
+    state.waypoint = atlasDestination.value;
+    saveState();
+    if (waypoint) showToast(`Waypoint · ${waypoint.label}`, 2.5);
+    renderAtlas();
+  });
+  $("atlas-clear").addEventListener("click", () => {
+    state.waypoint = null;
+    saveState();
+    renderAtlas();
+  });
+  $("radar-visible").addEventListener("change", (event) => {
+    minimapOpen = event.currentTarget.checked;
+    updateRadarVisibility();
+  });
 
   function collectFieldTape(ft) {
     state.tapes[ft.id] = true; saveState(); syncDeckUI();
@@ -2763,7 +3178,7 @@
     lastFrame = performance.now();
     requestAnimationFrame(frame);
     $("title-overlay").hidden = true; $("topbar").hidden = false; $("deck-bar").hidden = false;
-    $("minimap-wrap").hidden = !minimapOpen || !!activeInterior;
+    updateRadarVisibility();
     if (isTouch) { $("touch-pad").hidden = false; $("touch-dash").hidden = false; }
     syncDeckUI();
     showToast(
@@ -2777,8 +3192,8 @@
   });
 
   $("prompt-btn").addEventListener("click", interact);
-  $("map-btn").addEventListener("click", () => toggleMinimap());
-  miniCanvas.addEventListener("click", () => toggleMinimapZoom());
+  $("map-btn").addEventListener("click", openAtlas);
+  $("minimap-open").addEventListener("click", openAtlas);
   $("help-btn").addEventListener("click", () => toggleHelp());
   $("help-close").addEventListener("click", () => toggleHelp(false));
   $("chord-btn").addEventListener("click", toggleShimmer);
@@ -2811,6 +3226,7 @@
   });
   $("reset-btn").addEventListener("click", () => {
     if (!confirm("Reset the city? This removes all progress and settings.")) return;
+    finishChallenge();
     activeInterior = null; vehicle = null; audio.setIndoor(false);
     playerCar.x = PLAYER_CAR_START.x; playerCar.y = PLAYER_CAR_START.y; playerCar.angle = PLAYER_CAR_START.angle; playerCar.speed = 0;
     playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
@@ -2821,6 +3237,8 @@
     showToast("City reset. Talk to the people near each relay.", 3.2);
   });
   $("tuner-exit").addEventListener("click", closeTuning);
+  $("challenge-restart").addEventListener("click", restartChallenge);
+  $("challenge-exit").addEventListener("click", () => finishChallenge());
 
   for (const pad of document.querySelectorAll("#tuner-pads button")) {
     const lane = Number(pad.dataset.lane);
@@ -2848,18 +3266,30 @@
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+    if (mode === "navigation") {
+      if (!e.repeat && (k === "escape" || (k === "m" && atlas.open))) {
+        e.preventDefault();
+        (atlas.open ? atlas : $("transit-dialog")).close();
+      }
+      return;
+    }
+    if (!started && ["BUTTON", "A"].includes(e.target?.tagName)) return;
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k) &&
+        !e.target?.closest?.("button, a, input, select, summary")) e.preventDefault();
     if (mode === "tune") { if (e.repeat) return; if (k === "escape") closeTuning(); else if (k in LANE_KEYS) pressTuneLane(LANE_KEYS[k]); return; }
     if (mode === "sleeve") { if (k === "escape") closeSleeve(); return; }
     if (!started) { if (k === "enter" || k === " ") $("enter-btn").click(); return; }
+    if ((k === "enter" || k === " ") && e.target?.closest?.("button, a, input, select, summary")) return;
     keys.add(k); if (e.repeat) return;
-    if (k === "shift") triggerDash();
+    if (challenge && k === "r") restartChallenge();
+    else if (challenge && k === "escape" && !helpOpen) finishChallenge();
+    else if (k === "shift") triggerDash();
     else if (k === "h") honkHorn();
     else if (k === " " && vehicle) honkHorn();
     else if (k === "e" || k === " " || k === "enter") interact();
-    else if (k === "m") toggleMinimap();
+    else if (k === "m") openAtlas();
     else if (k === "v") $("mute-btn").click();
-    else if (k === "escape") { toggleHelp(false); if (minimapExpanded) toggleMinimapZoom(); }
+    else if (k === "escape") toggleHelp(false);
     else if (k >= "1" && k <= "6" && STEM_DISTRICTS[Number(k) - 1]) toggleStem(STEM_DISTRICTS[Number(k) - 1].stem);
   });
   window.addEventListener("keyup", (e) => {
@@ -2869,4 +3299,5 @@
   window.addEventListener("blur", () => keys.clear());
 
   buildDeck();
+  updateWaypoint();
 })();
