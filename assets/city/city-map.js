@@ -309,7 +309,7 @@ window.CityMap = class CityMap {
         ctx.fillStyle = color;
         ctx.fillText(text, point.x, point.y, maxWidth);
       };
-      ctx.font = 'bold 19px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
+      ctx.font = 'bold 19px "Fredoka", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("Grand Harbor", 5220, 6500, "#a6c5c7");
       label(window.CityLandscape.OCEAN_NAME, 8020, -1040, "#b4e3f2");
       label("Ironcrag", -1830, 1540, "#dce6f2", 82);
@@ -332,7 +332,7 @@ window.CityMap = class CityMap {
         const ly = custom ? custom[1] : district.y - district.mapLabel;
         label(district.name, lx, ly, "#f9f0db", Math.max(96, district.mapLabelWidth * scale));
       }
-      ctx.font = 'bold 16px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
+      ctx.font = 'bold 16px "Fredoka", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("North Highlands", 4640, 740, "#bfcad5");
       label("Saltpine Reserve", -660, 7040, "#d4ead2", 140);
       label("West Cargo", 1190, 2890, "#f0a46d");
@@ -412,7 +412,7 @@ window.CityMap = class CityMap {
     }
     if (atlas && marker.type === "relay") {
       ctx.fillStyle = marker.done ? "#20192b" : marker.color;
-      ctx.font = 'bold 9.5px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
+      ctx.font = 'bold 9.5px "Fredoka", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       ctx.fillText(marker.number, x, y + 0.4);
     }
   }

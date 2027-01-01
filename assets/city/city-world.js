@@ -895,26 +895,64 @@
       door: { x: 872, y: 1248, label: "METRO STATION" },
       itemName: "", itemColor: "#d4ee91",
       startLine: "Dead Air Bureau killed Relay 01's subway feed. Inspect the dead Fuse Box inside METRO to find who holds the override.",
+      startCards: [
+        { speaker: "CONDUCTOR M.", text: "Track one is dead silent. At midnight, two Dead Air Bureau clerks marched down into Metro Ticket Hall with bolt cutters." },
+        { speaker: "CONDUCTOR M.", text: "They tripped the main subway feed and sealed Relay 01 behind a master lockout. No pulse, no trains, no drums." },
+        { speaker: "CONDUCTOR M.", text: "Step through the METRO doorway right here and inspect the dead Fuse Box on the back wall. The tamper tag should tell us who holds the override." },
+      ],
       activeLine: "Check the dead Fuse Box inside METRO, get the override code from RAILBIRD, then flip the Ticket Breaker.",
       turnInLine: "Grid's live! Tune Relay 01 to drop the drums.",
+      turnInCards: [
+        { speaker: "CONDUCTOR M.", text: "Hear that hum? Third rail is singing again. Good work outmaneuvering their paperwork." },
+        { speaker: "CONDUCTOR M.", text: "Relay 01 is unlocked and ready. Step onto the Subway Grate pad and tune the drums back into the city." },
+      ],
       steps: [
         {
           type: "item", interiorId: "metro", x: 536, y: 160, art: "fuse", label: "Dead Fuse Box",
           hint: "Check Dead Fuse Box (METRO)",
           prompt: "Inspect dead Fuse Box",
           doneLine: "Bureau slammed a master cutoff switch! A sticker says: 'Override held by rail yard switchman.' Ask RAILBIRD at Westside Railyard.",
+          doneCards: [
+            { speaker: "Metro Ticket Hall", portrait: "archive", text: "The brass fuse tray is stone cold. A crisp yellow Bureau seal covers the lever: 'QUIET HOURS ORDER 01-A.'" },
+            { speaker: "Metro Ticket Hall", portrait: "archive", text: "Someone scribbled in grease pencil on the back of the tag: 'Override held by switchman RAILBIRD at Westside Railyard.'" },
+          ],
+          remindCards: [
+            { speaker: "CONDUCTOR M.", text: "Still cold down here. Push inside METRO Station right behind me and check the Fuse Box." },
+            { speaker: "CONDUCTOR M.", text: "Look for a glowing switchboard against the back wall. Bureau never remembers to peel off their own stickers." },
+          ],
         },
         {
           type: "npc", npc: "RAILBIRD",
           hint: "Ask RAILBIRD (Westside Railyard)",
           prompt: "Get override code from RAILBIRD",
           doneLine: "RAILBIRD: Those Quiet Hours clowns locked our whole loop! Take the override code—flip the Ticket Breaker inside METRO.",
+          doneCards: [
+            { speaker: "RAILBIRD", text: "Hold up—you're with 00.00 FM? Good! Those clipboard clowns rolled through Westside Railyard acting like they own the switches." },
+            { speaker: "RAILBIRD", text: "They made me sign a 'midnight hush receipt' and handed me the override code so nobody'd touch Relay 01 before sunrise." },
+            { speaker: "RAILBIRD", text: "Code's 0-4-1-2. Head straight back inside METRO and flip the Ticket Breaker on the left wall." },
+          ],
+          afterCards: [
+            { speaker: "RAILBIRD", text: "Already gave you the override, slick: 0-4-1-2." },
+            { speaker: "RAILBIRD", text: "Get back to METRO Station and slam that Ticket Breaker on the left wall before the next ghost train rolls through!" },
+          ],
+          remindCards: [
+            { speaker: "CONDUCTOR M.", text: "So the Bureau routed the override to Westside Railyard. Find RAILBIRD standing near the tracks west of here." },
+            { speaker: "CONDUCTOR M.", text: "He hates Quiet Hours more than I hate delayed service. Tell him Relay 01 needs to wake up." },
+          ],
         },
         {
           type: "switch", interiorId: "metro", x: 180, y: 168, art: "breaker", label: "Ticket Breaker",
           hint: "Flip Ticket Breaker (METRO)",
           prompt: "Flip Ticket Hall breaker",
           doneLine: "The Ticket Breaker restored power. Tune Relay 01 at Subway Grate.",
+          doneCards: [
+            { speaker: "Metro Ticket Hall", portrait: "archive", text: "You punch in 0-4-1-2. With a heavy metallic clunk, the Ticket Breaker snaps straight into green!" },
+            { speaker: "Metro Ticket Hall", portrait: "archive", text: "Warm amber lamps buzz alive down the tunnel, and Relay 01 at Subway Grate wakes up with a bassy kick. Head outside!" },
+          ],
+          remindCards: [
+            { speaker: "CONDUCTOR M.", text: "You have RAILBIRD's code! Get inside METRO and throw the Ticket Breaker on the left wall." },
+            { speaker: "CONDUCTOR M.", text: "Don't worry about blowing a fuse—I've been running these tracks on hope since 2019." },
+          ],
         },
         {
           type: "turnIn", npc: "CONDUCTOR M.",
@@ -928,20 +966,55 @@
       door: { x: 920, y: 2492, label: "WASH & SPIN" },
       itemName: "Vintage Tube", itemColor: "#ff85bc",
       startLine: "Oh honey, the Bureau choked Relay 02's warm tube! Peek at their Limiter inside Wash & Spin—let's see who's running off with my glow.",
+      startCards: [
+        { speaker: "TUMBLE", text: "Oh sugar, they didn't just mute Relay 02—they mugged my laundromat mid-rinse!" },
+        { speaker: "TUMBLE", text: "That sneaky Clerk Vale pried out our Vintage Tube and jammed a noisy gray Bureau Limiter box onto the shelf inside Wash & Spin." },
+        { speaker: "TUMBLE", text: "Duck inside Wash & Spin and read whatever smug little receipt Vale taped to it, okay?" },
+      ],
       activeLine: "Inspect the Bureau Limiter inside Wash & Spin, then beat CLERK VALE in the Bureau Car Race to take back the Vintage Tube.",
       turnInLine: "You actually smoked Vale in his own lane?! Plug her in and tune Relay 02, sugar!",
+      turnInCards: [
+        { speaker: "TUMBLE", text: "Wait—you actually dusted Clerk Vale on Overpass Highway and made him drop my Vintage Tube?! Bless your tires!" },
+        { speaker: "TUMBLE", text: "Pop it into the warm glow right there and tune Relay 02. Wash & Spin is about to harmonize again!" },
+      ],
       steps: [
         {
           type: "item", interiorId: "wash", x: 548, y: 162, art: "limiter", label: "Bureau Limiter",
           hint: "Inspect Bureau Limiter (WASH & SPIN)",
           prompt: "Inspect Bureau Limiter",
           doneLine: "Its manifest puts CLERK VALE on Overpass Hwy hauling the real Vintage Tube. Beat him in a race!",
+          doneCards: [
+            { speaker: "Wash & Spin", portrait: "archive", text: "A cold steel limiter hums on the dryer shelf, bolted over the missing tube socket." },
+            { speaker: "Wash & Spin", portrait: "archive", text: "Inside the clip sits a transfer slip: 'CONFISCATED WARM TUBE — ESCORT: CLERK VALE, OVERPASS HWY.' He's parked right there waiting to brag." },
+          ],
+          remindCards: [
+            { speaker: "TUMBLE", text: "Go inside Wash & Spin right behind me, honey. The Bureau Limiter is bolted to the back wall." },
+            { speaker: "TUMBLE", text: "See where Clerk Vale hauled my Vintage Tube—then we get loud." },
+          ],
         },
         {
           type: "challenge", kind: "car-race", x: 1150, y: 2865, label: "Bureau Car Race",
+          rivalNpc: { name: "CLERK VALE", portrait: "vale", color: "#ffbd59", coat: "#2c2836", sprite: "jammer", vehicle: "car" },
           hint: "Race CLERK VALE (Overpass Hwy)",
-          prompt: "Start Bureau Car Race",
+          prompt: "Confront CLERK VALE",
+          preRaceCards: [
+            { speaker: "CLERK VALE", portrait: "vale", text: "Prepare for paperwork—and make it double! You didn't seriously track me down to Overpass Highway?" },
+            { speaker: "CLERK VALE", portrait: "vale", text: "Form 404 classifies warm vacuum tubes as illegal late-night comfort. It's riding shotgun straight to Bureau impound!" },
+            { speaker: "CLERK VALE", portrait: "vale", doneLabel: "RACE!", text: "Beat my amber sedan through every gate if your little cruiser can handle real municipal horsepower. Engines hot—catch me if you dare!" },
+          ],
+          winCards: [
+            { speaker: "CLERK VALE", portrait: "vale", text: "Gah! My bumper! My pristine clipboard! That was NOT compliant lane etiquette!" },
+            { speaker: "CLERK VALE", portrait: "vale", text: "Keep your stupid glowing tube crate—the Dead Air Bureau is filing an appeal at warp speed!!", fx: "flee" },
+          ],
+          loseCards: [
+            { speaker: "CLERK VALE", portrait: "vale", text: "Denied! Form 9-A: Parallel Parking and Signal Pursuit—FAILED!" },
+            { speaker: "CLERK VALE", portrait: "vale", text: "Come talk to me when you're ready to eat municipal dust again. Tube stays locked!" },
+          ],
           doneLine: "Vale dropped the Vintage Tube at the finish. Collect it and take it to TUMBLE.",
+          remindCards: [
+            { speaker: "TUMBLE", text: "Vale's parked south on Overpass Highway in that tacky amber Bureau sedan, honey." },
+            { speaker: "TUMBLE", text: "Walk right up to him, let him monologue, and race him off the block for my Vintage Tube!" },
+          ],
         },
         {
           type: "turnIn", npc: "TUMBLE",
@@ -955,26 +1028,64 @@
       door: { x: 4252, y: 2492, label: "24H DINER" },
       itemName: "Sub-Amp Coil", itemColor: "#f5b17c",
       startLine: "Relay 03's Sub-Amp Coil grew legs on a Bureau manifest. Shipping Slip's sitting inside the 24H Diner. Grab it before I drop another mug.",
+      startCards: [
+        { speaker: "LATE SHIFT", text: "Rough night. Around 1 AM, Dead Air folks ordered decaf, didn't tip, and walked off with Relay 03's Sub-Amp Coil." },
+        { speaker: "LATE SHIFT", text: "Without that coil, the coffee shop jukebox sounds like a sad fax machine." },
+        { speaker: "LATE SHIFT", text: "Their soggy Shipping Slip is still lying on the back counter inside the 24H Diner. Read where they dumped it." },
+      ],
       activeLine: "Grab the Shipping Slip inside the 24H Diner, alert MARINER at Central Pier, and run the harbor buoys to haul up the coil.",
       turnInLine: "Damp, salty, and booming. My favorite kind of soup. Tune Relay 03.",
+      turnInCards: [
+        { speaker: "LATE SHIFT", text: "Damp, salty, and humming like a freight train. Honestly, best delivery I've had all week." },
+        { speaker: "LATE SHIFT", text: "I'll towel it off beside the espresso wand—go tune Relay 03 and shake the mugs off the rack." },
+      ],
       steps: [
         {
           type: "item", interiorId: "diner", x: 595, y: 145, art: "paper", label: "Shipping Slip",
           hint: "Read Shipping Slip (24H DINER)",
           prompt: "Read Bureau Shipping Slip",
           doneLine: "Bureau agents dumped Relay 03's Sub-Amp Coil off Central Pier! Alert MARINER to borrow his launch.",
+          doneCards: [
+            { speaker: "24H Diner", portrait: "archive", text: "A grease-stained Bureau manifest rests beside the napkin dispenser. Two words are circled in red ink: 'DEEP DROP.'" },
+            { speaker: "24H Diner", portrait: "archive", text: "Coordinates point straight off Central Pier into Grand Harbor. Go alert MARINER on the pier to borrow a harbor launch!" },
+          ],
+          remindCards: [
+            { speaker: "LATE SHIFT", text: "Slip's inside the 24H Diner right behind me. Back counter, next to the syrup." },
+            { speaker: "LATE SHIFT", text: "Grab a look before the fry cook uses it as a coaster." },
+          ],
         },
         {
           type: "npc", npc: "MARINER",
           hint: "Alert MARINER (Central Pier)",
           prompt: "Alert MARINER about the dumped coil",
           doneLine: "MARINER: Follow the buoy gates around the islands to reach the coil. Ease off the throttle before tight turns.",
+          doneCards: [
+            { speaker: "MARINER", text: "Hah! I wondered what splashed off Central Pier before the fog rolled in. Bureau tossed heavy iron in my lane." },
+            { speaker: "MARINER", text: "Coil's tied to a bright floating chain out past the harbor buoys, waiting to be dragged back ashore." },
+            { speaker: "MARINER", text: "Use the pier marker right here to borrow my Harbor Launch. Thread every buoy gate cleanly and watch tight turns!" },
+          ],
+          afterCards: [
+            { speaker: "MARINER", text: "Harbor Launch is still fueled at Central Pier!" },
+            { speaker: "MARINER", text: "Thread every buoy gate around the islands to haul up that Sub-Amp Coil, then drop it with LATE SHIFT." },
+          ],
+          remindCards: [
+            { speaker: "LATE SHIFT", text: "So they chucked it off Central Pier? Go talk to MARINER down at the harbor." },
+            { speaker: "LATE SHIFT", text: "He'll lend you a launch so you don't have to swim in wet sneakers." },
+          ],
         },
         {
           type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Harbor Run",
           hint: "Start the Harbor Run at Central Pier",
           prompt: "Start Harbor Run",
           doneLine: "Sub-Amp Coil salvaged! Head north through Meridian Arch to LATE SHIFT at the 24H Diner.",
+          doneCards: [
+            { speaker: "Central Pier", portrait: "archive", text: "You snag the final buoy line and winch up Relay 03's copper Sub-Amp Coil—barnacle-free and still heavy with low end!" },
+            { speaker: "Central Pier", portrait: "archive", text: "Haul it north through Meridian Arch back to LATE SHIFT at the 24H Diner." },
+          ],
+          remindCards: [
+            { speaker: "LATE SHIFT", text: "Launch is waiting right at Central Pier. Run those harbor buoys and fish up my Sub-Amp Coil." },
+            { speaker: "LATE SHIFT", text: "Don't drop it in the deep part—my coffee budget won't cover a second one." },
+          ],
         },
         {
           type: "turnIn", npc: "LATE SHIFT",
@@ -988,26 +1099,64 @@
       door: { x: 4308, y: 1250, label: "SKY ARCADE" },
       itemName: "", itemColor: "#91e9ed",
       startLine: "Total soft-lock! Bureau slapped a rotating cipher onto Relay 04—check the Sync Terminal inside Sky Arcade, Player One!",
+      startCards: [
+        { speaker: "PIX", text: "Total soft-lock! Bureau hackers flashed a 3-tone rotating cipher straight onto Relay 04!" },
+        { speaker: "PIX", text: "Without the handshake key, our arpeggiator is stuck on error-beeps. Zero glitter, maximum cringe." },
+        { speaker: "PIX", text: "Log into the Sync Terminal inside Sky Arcade right next to me and scan the lockout trace!" },
+      ],
       activeLine: "Check Sky Arcade's Sync Terminal, ask ASTRONOMER where the cipher rides, then record the Night Bus.",
       turnInLine: "Cipher SPEEDRUN complete! Zero static—tune Relay 04 and drop that arp!",
+      turnInCards: [
+        { speaker: "PIX", text: "NO WAY—you actually sniped all three moving bus tones off the Bureau loop?! World record speedrun!" },
+        { speaker: "PIX", text: "Loading the clean key now—jump onto Relay 04 and crank those sparkly 16th-note arps!" },
+      ],
       steps: [
         {
           type: "item", interiorId: "arcade", x: 544, y: 162, art: "terminal", label: "Sync Terminal",
           hint: "Inspect Sync Terminal (SKY ARCADE)",
           prompt: "Inspect jammed Sync Terminal",
           doneLine: "Locked behind a 3-tone Bureau cipher! Ask ASTRONOMER at Starlight Observatory—their scope tracks Bureau transmissions.",
+          doneCards: [
+            { speaker: "Sky Arcade", portrait: "archive", text: "Pixels ripple across the CRT: 'ROTATING KEY — BROADCAST VIA MOBILE RELAY UNIT. NEXT HOP: EASTBOUND.'" },
+            { speaker: "Sky Arcade", portrait: "archive", text: "The Bureau's key is literally moving across town. Ask ASTRONOMER up at Starlight Observatory—their dish sees every moving ping!" },
+          ],
+          remindCards: [
+            { speaker: "PIX", text: "Head into Sky Arcade! The jammed Sync Terminal is blinking against the back wall." },
+            { speaker: "PIX", text: "Let's figure out where that sneaky rotating cipher is hiding!" },
+          ],
         },
         {
           type: "npc", npc: "ASTRONOMER",
           hint: "Ask ASTRONOMER (Observatory)",
           prompt: "Trace Bureau cipher with ASTRONOMER",
           doneLine: "ASTRONOMER: The night bus sends one part of the code at each stop. Record all three parts in Copper Night Market.",
+          doneCards: [
+            { speaker: "ASTRONOMER", text: "Aha! Our roof scope caught that Bureau ping drifting eastward—it's bolted straight to the roof of the Night Bus." },
+            { speaker: "ASTRONOMER", text: "Every time the bus pauses at a Copper Night Market stop, it broadcasts one of the three cipher tones." },
+            { speaker: "ASTRONOMER", text: "Head to the Night Bus stop in Copper Night Market, wait inside its signal ring at all three stops, and capture the full key!" },
+          ],
+          afterCards: [
+            { speaker: "ASTRONOMER", text: "Still tracking the Night Bus along Copper Night Market." },
+            { speaker: "ASTRONOMER", text: "Stand inside its glowing signal ring at all three stops until each cipher fragment locks in!" },
+          ],
+          remindCards: [
+            { speaker: "PIX", text: "That cipher is mobile! Check in with ASTRONOMER up at Starlight Observatory—their scope spots Bureau signals across the whole skyline." },
+            { speaker: "PIX", text: "Bonus points if you spot a shooting star on the way." },
+          ],
         },
         {
           type: "challenge", kind: "bus", x: 8020, y: 1560, label: "Night Bus Signal",
           hint: "Track the night bus at Copper Night Market",
           prompt: "Start Night Bus Signal",
           doneLine: "Cipher decoded! Take the hijack key straight back to PIX at Sky Arcade.",
+          doneCards: [
+            { speaker: "Copper Night Market", portrait: "archive", text: "Tone three locks in cleanly! All three fragments snap together into a sparkling Relay 04 hijack key." },
+            { speaker: "Copper Night Market", portrait: "archive", text: "Sprint it back to PIX outside Sky Arcade before the Bureau swaps the schedule!" },
+          ],
+          remindCards: [
+            { speaker: "PIX", text: "Bus stop beacon is east in Copper Night Market! Wait in the Night Bus ring across all three stops." },
+            { speaker: "PIX", text: "Capture the key and bring that crispy arp back online!" },
+          ],
         },
         {
           type: "turnIn", npc: "PIX",
@@ -1021,26 +1170,74 @@
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
       itemName: "", itemColor: "#91adff",
       startLine: "Clerk Vale's jammer suppresses Relay 05 behind Quiet Hours posters. Visit Clara at Saltpine Club; she has counter-stickers prepared.",
+      startCards: [
+        { speaker: "CLERK 09", text: "Do not be misled by the silence on Clocktower Ridge. Clerk Vale has blanketed the city in Quiet Hours compliance posters." },
+        { speaker: "CLERK 09", text: "Each poster serves as a passive relay drain suppressing Relay 05. It is exceedingly tedious." },
+        { speaker: "CLERK 09", text: "Travel southwest to Saltpine Reserve and meet Clara at the Club Gazebo. She printed crisp counter-stickers." },
+      ],
       activeLine: "Get counter-stickers from Clara at Saltpine Reserve, tag three Quiet Hours posters, then challenge CLERK VALE in Copper Night Market.",
       turnInLine: "The static has cleared entirely. Excellent work. Tune Relay 05 to restore the lead.",
+      turnInCards: [
+        { speaker: "CLERK 09", text: "The static has dissipated entirely, and Clerk Vale's clipboard has retreated east. Most satisfactory." },
+        { speaker: "CLERK 09", text: "Relay 05 is now powered. Step forward and restore our lead melody." },
+      ],
       steps: [
         {
           type: "npc", npc: "Clara",
           hint: "Visit Clara (Saltpine Reserve)",
           prompt: "Get counter-stickers from Clara",
           doneLine: "Clara: Fresh 00.00 FM stickers! Start with our Club Gazebo poster right here, then tag two more to draw Clerk Vale out!",
+          doneCards: [
+            { speaker: "Clara", text: "Finally! The whole Saltpine neighborhood's been grumbling ever since the Bureau taped those awful Quiet Hours flyers over our music board." },
+            { speaker: "Clara", text: "I stayed up late screen-printing holographic 00.00 FM counter-stickers. Waterproof, loud, and impossible to peel cleanly!" },
+            { speaker: "Clara", text: "Slap one over our Club Gazebo poster first, then tag two more across the city. Vale will HAVE to show his face!" },
+          ],
+          afterCards: [
+            { speaker: "Clara", text: "Got plenty more stickers if you need 'em! Rip and tag three Quiet Hours posters total." },
+            { speaker: "Clara", text: "Once the neighborhood wakes up, Clerk Vale is sure to sprint straight into Copper Night Market!" },
+          ],
+          remindCards: [
+            { speaker: "CLERK 09", text: "You must visit Clara at Saltpine Reserve southwest of the main avenues. She holds the counter-stickers." },
+            { speaker: "CLERK 09", text: "We cannot silence Clerk Vale with polite correspondence alone." },
+          ],
         },
         {
           type: "posters", count: 3,
           hint: "Tag Quiet Hours posters",
           prompt: "Tag 3 Quiet Hours posters",
           doneLine: "Three posters tagged. Listeners know where to tune in. Find CLERK VALE in Copper Night Market.",
+          doneCards: [
+            { speaker: "00.00 FM Signal", portrait: "dj", text: "BOOM! Three Quiet Hours posters ripped down and gleaming with fresh 00.00 FM vinyl!" },
+            { speaker: "00.00 FM Signal", portrait: "dj", text: "Listeners are flooding the dial—and a furious Clerk Vale just set up his portable jammer in Copper Night Market. Go confront him!" },
+          ],
+          remindCards: [
+            { speaker: "CLERK 09", text: "You possess the stickers. Now cover three Bureau Quiet Hours posters across the city." },
+            { speaker: "CLERK 09", text: "Once listeners rally, Clerk Vale will emerge in Copper Night Market." },
+          ],
         },
         {
           type: "challenge", kind: "skirmish", x: 8080, y: 1530, label: "Signal Skirmish",
+          rivalNpc: { name: "CLERK VALE", portrait: "vale", color: "#ffbd59", coat: "#2c2836", sprite: "jammer", vehicle: "jammer" },
           hint: "Face CLERK VALE (Copper Market)",
-          prompt: "Challenge CLERK VALE",
+          prompt: "Confront CLERK VALE",
+          preRaceCards: [
+            { speaker: "CLERK VALE", portrait: "vale", text: "To protect the city from noise devastation—and enforce decibels under 42!" },
+            { speaker: "CLERK VALE", portrait: "vale", text: "You defaced three notarized Quiet Hours posters! Do you have ANY idea how long those laminators took to warm up?!" },
+            { speaker: "CLERK VALE", portrait: "vale", doneLabel: "BATTLE!", text: "No getaway car this time—beat my portable Bureau jammer note-for-note right here in Copper Night Market!" },
+          ],
+          winCards: [
+            { speaker: "CLERK VALE", portrait: "vale", text: "Agh! My jammer shorted out! Too much unlicensed funk! Stop harmonizing like that!" },
+            { speaker: "CLERK VALE", portrait: "vale", text: "Market relay is yours—just wait until Inspector Mute hears about this!!", fx: "flee" },
+          ],
+          loseCards: [
+            { speaker: "CLERK VALE", portrait: "vale", text: "Denied! Form 12-B mandates clean echo accuracy before we unmute Copper Market!" },
+            { speaker: "CLERK VALE", portrait: "vale", text: "Step back up whenever you're brave enough for a rematch." },
+          ],
           doneLine: "Vale switched off the market jammer. Tell CLERK 09 on Clocktower Ridge.",
+          remindCards: [
+            { speaker: "CLERK 09", text: "Clerk Vale has deployed a portable jammer in Copper Night Market. Do not let him intimidate you with forms." },
+            { speaker: "CLERK 09", text: "Defeat his Signal Skirmish and return to Clocktower Ridge." },
+          ],
         },
         {
           type: "turnIn", npc: "CLERK 09",
@@ -1586,26 +1783,78 @@
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Valve Bell", itemColor: "#ffd166",
     startLine: "OUTRAGE! SIREN-4 pilfered our Valve Bell and vanished into the west fog! Ask Ranger Pike up at Ironcrag Foothills—his lookout sees the whole bay!",
+    startCards: [
+      { speaker: "HORNBLOWER", text: "OUTRAGE!! A brass calamity of the highest register! That Bureau harbor sweep SIREN-4 unbolted our prized Valve Bell!" },
+      { speaker: "HORNBLOWER", text: "She roared off into the western fog chanting something about 'Quiet Seas Compliance.' Without that bell, Relay 06 cannot sound a single note!" },
+      { speaker: "HORNBLOWER", text: "Sail north and hike up to Ranger Pike at Ironcrag Foothills. His high-ridge lookout sees every wake across the bay!" },
+    ],
     activeLine: "Spot SIREN-4 via Ranger Pike (Ironcrag Foothills), head south through Saltpine Reserve to Captain Fizz (Driftwood Cove), then beat her in the Atoll Boat Race.",
     turnInLine: "MAGNIFICENT!! That bell rings fortissimo clear across the channel! Tune Relay 06 and unleash the brass!",
+    turnInCards: [
+      { speaker: "HORNBLOWER", text: "MAGNIFICENT!! You out-sailed SIREN-4 herself and rescued the conservatory's golden throat!" },
+      { speaker: "HORNBLOWER", text: "Bolted right back in place! Tune Relay 06 and let the brass roar FORTISSIMO across Grand Harbor!" },
+    ],
     steps: [
       {
         type: "npc", npc: "Ranger Pike",
         hint: "Ask Ranger Pike (Ironcrag Foothills)",
         prompt: "Ask Ranger Pike where SIREN-4 went",
         doneLine: "Ranger Pike: Spotted her cutter rounding the cove! Head south through Saltpine Reserve to Driftwood Cove and warn Captain Fizz.",
+        doneCards: [
+          { speaker: "Ranger Pike", text: "Yep—caught that amber Bureau cutter through the glass just past sunset. Towed a shiny brass bell right behind her stern." },
+          { speaker: "Ranger Pike", text: "She ducked south behind the pines toward Driftwood Cove. Take the forest trail through Saltpine Reserve and warn Captain Fizz!" },
+        ],
+        afterCards: [
+          { speaker: "Ranger Pike", text: "Still got my eyes on the south cove. Go find Captain Fizz down on Driftwood Beach!" },
+          { speaker: "Ranger Pike", text: "Tell him SIREN-4 dragged Brass Bell Isle's golden bell right across his channel." },
+        ],
+        remindCards: [
+          { speaker: "HORNBLOWER", text: "Do not dawdle—my lip trembles for lack of brass! Find Ranger Pike at Ironcrag Foothills." },
+          { speaker: "HORNBLOWER", text: "His overlook spots every Bureau wake across the entire bay!" },
+        ],
       },
       {
         type: "npc", npc: "Captain Fizz",
         hint: "Warn Captain Fizz (Driftwood Cove)",
         prompt: "Ask Captain Fizz about SIREN-4's course",
         doneLine: "Captain Fizz: She's racing past West Lantern Atoll! Head up to West Cargo Pier, launch, and intercept that Valve Bell!",
+        doneCards: [
+          { speaker: "Captain Fizz", text: "Blistering barnacles! That amber pest SIREN-4 zipped past my beach chair splashing warm soda everywhere!" },
+          { speaker: "Captain Fizz", text: "She tied up at West Cargo Pier right north of the cove, bragging she'll race anybody who tries to take that Valve Bell back!" },
+          { speaker: "Captain Fizz", text: "Run north to West Cargo Pier and confront her right beside her patrol cutter. Show her how pirates handle rough water!" },
+        ],
+        afterCards: [
+          { speaker: "Captain Fizz", text: "Still hear SIREN-4's loud amber boat humming north at West Cargo Pier!" },
+          { speaker: "Captain Fizz", text: "Go challenge her right on the dock and bring HORNBLOWER's Valve Bell back home!" },
+        ],
+        remindCards: [
+          { speaker: "HORNBLOWER", text: "Pike spotted her heading south! March through Saltpine Reserve to Captain Fizz on Driftwood Cove!" },
+          { speaker: "HORNBLOWER", text: "No captain lets Bureau pirates swipe a conservatory bell under his very nose!" },
+        ],
       },
       {
         type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Atoll Boat Race",
+        rivalNpc: { name: "SIREN-4", portrait: "siren", color: "#8ec5ff", coat: "#243044", sprite: "sweep", vehicle: "boat" },
         hint: "Race SIREN-4 (West Cargo Pier)",
-        prompt: "Start Atoll Boat Race",
+        prompt: "Confront SIREN-4",
+        preRaceCards: [
+          { speaker: "SIREN-4", portrait: "siren", text: "Well, well, well! Look what drifted in off the seaweed trail. Come to beg for your noisy little bell?" },
+          { speaker: "SIREN-4", portrait: "siren", text: "Dead Air Harbor Patrol impounded this Valve Bell under Maritime Ordinance 88: Absolute Silence on the High Seas!" },
+          { speaker: "SIREN-4", portrait: "siren", doneLabel: "RACE!", text: "Beat my amber patrol cutter around West Lantern Atoll—if your tub can even hold a straight line. Eat my wake, pirate!" },
+        ],
+        winCards: [
+          { speaker: "SIREN-4", portrait: "siren", text: "MAYDAY! Out-sailed by a harbor dinghy?! My epaulets are completely soaked!" },
+          { speaker: "SIREN-4", portrait: "siren", text: "Keep your clamorous brass bell—SIREN-4 is blasting back to HQ before the tide turns!!", fx: "flee" },
+        ],
+        loseCards: [
+          { speaker: "SIREN-4", portrait: "siren", text: "Haha! Slower than a barnacle on Sunday! Maritime silence prevails!" },
+          { speaker: "SIREN-4", portrait: "siren", text: "I'll be idling right here whenever you want another soaking. Valve Bell stays impounded!" },
+        ],
         doneLine: "Valve Bell recovered. Keep the launch and sail to HORNBLOWER on Brass Bell Isle.",
+        remindCards: [
+          { speaker: "HORNBLOWER", text: "She mocks us from West Cargo Pier! March straight up to SIREN-4 beside her amber cutter!" },
+          { speaker: "HORNBLOWER", text: "Out-sail that Bureau pest around West Lantern Atoll and reclaim our Valve Bell!" },
+        ],
       },
       {
         type: "turnIn", npc: "HORNBLOWER",

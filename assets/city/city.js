@@ -79,7 +79,10 @@
     state.quests[q.stem] = "active";
     state.questProgress[q.stem] = skipPosters ? 1 : 0;
     saveState(); syncDeckUI();
-    showDialogue(q.npc, skipPosters ? first.doneLine : q.startLine);
+    if (skipPosters && first.doneCards) showConversation(first.doneCards);
+    else if (skipPosters) showDialogue(q.npc, first.doneLine);
+    else if (q.startCards?.length) showConversation(q.startCards);
+    else showDialogue(q.npc, q.startLine);
   }
 
   function questTargetsDoor(doorInteriorId) {
@@ -110,7 +113,7 @@
     out.sort((x, y) => (x.step.type === "turnIn" ? -1 : 1) - (y.step.type === "turnIn" ? -1 : 1));
     return out;
   }
-  function advanceQuest(q, fxX, fxY) {
+  function advanceQuest(q, fxX, fxY, skipDialogue = false) {
     const curIdx = state.questProgress[q.stem] || 0;
     const doneStep = q.steps[curIdx];
     const nextIdx = Math.min(q.steps.length - 1, curIdx + 1);
@@ -120,7 +123,10 @@
     saveState(); syncDeckUI();
     audio.fx(doneStep.type === "switch" ? "poweron" : "item");
     if (typeof fxX === "number") burstSparks(fxX, fxY, q.itemColor, 26);
-    if (doneStep.doneLine) {
+    if (skipDialogue) return;
+    if (doneStep.doneCards?.length) {
+      showConversation(doneStep.doneCards);
+    } else if (doneStep.doneLine) {
       const colon = doneStep.doneLine.indexOf(": ");
       if (doneStep.type === "npc" && colon > 0) {
         showDialogue(doneStep.doneLine.slice(0, colon), doneStep.doneLine.slice(colon + 2));
@@ -138,6 +144,22 @@
   const capturedCount = () => STEM_DISTRICTS.filter((d) => state.captured[d.stem]).length;
   const tapeCount = () => FIELD_TAPES.filter((t) => state.tapes[t.id]).length;
   const posterCount = () => bureau.POSTERS.filter((p) => !!state.posters[p.id]).length;
+
+  // City beat pulsing stays still when silent or muted, scaling from 0 to 1 as relays go live.
+  function musicPulseScale() {
+    if (!audio.running || audio.muted || audio.volume <= 0.001) return 0;
+    const live = STEM_DISTRICTS.filter((d) => state.captured[d.stem] && !state.mutedStems[d.stem]).length;
+    if (live <= 0) return 0;
+    return Math.min(1, live / STEM_DISTRICTS.length);
+  }
+  function nearConnectedRelay(x, y) {
+    if (state.broadcasted) return true;
+    for (const d of STEM_DISTRICTS) {
+      if (!state.captured[d.stem] || state.mutedStems[d.stem]) continue;
+      if (Math.hypot(x - d.booth.x, y - d.booth.y) <= d.fadeRadius) return true;
+    }
+    return false;
+  }
 
   let prologueIdx = -1;
   let prologueTarget = null;
@@ -224,6 +246,51 @@
     return list[idx];
   }
 
+  function speakActor(actor) {
+    if (!actor) return;
+    const id = actor.name || "anon";
+    if (state.broadcasted && (actor.finaleLines || actor.finaleLine)) {
+      showDialogue(actor.name, nextLine(`${id}:finale`, actor.finaleLines, actor.finaleLine));
+      return;
+    }
+    if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted && (actor.readyLines || actor.readyLine)) {
+      showDialogue(actor.name, nextLine(`${id}:ready`, actor.readyLines, actor.readyLine));
+      return;
+    }
+    const q = questForNpc(actor.name);
+    if (q) {
+      const st = state.quests[q.stem] || "idle";
+      if (st === "idle") {
+        if (q.startCards?.length) showConversation(q.startCards);
+        else showDialogue(actor.name, q.startLine);
+        return;
+      }
+      if (st === "active") {
+        const a = activeStep(q);
+        if (a?.step.remindCards?.length) showConversation(a.step.remindCards);
+        else showDialogue(actor.name, a ? `Next step (${a.idx + 1}/${a.total}): ${a.step.hint}.` : q.activeLine);
+        return;
+      }
+      if (st === "hasItem") {
+        if (q.turnInCards?.length) showConversation(q.turnInCards);
+        else showDialogue(actor.name, q.turnInLine);
+        return;
+      }
+    }
+    // Secondary quest NPCs repeat helpful stage-aware reminders until that quest is powered!
+    for (const quest of QUESTS) {
+      if (state.quests[quest.stem] !== "active" && state.quests[quest.stem] !== "hasItem") continue;
+      const idxNow = state.questProgress[quest.stem] || 0;
+      for (let i = 0; i <= idxNow && i < quest.steps.length; i++) {
+        const stp = quest.steps[i];
+        if (stp.type === "npc" && stp.npc === actor.name && stp.afterCards?.length) {
+          showConversation(stp.afterCards);
+          return;
+        }
+      }
+    }
+    showDialogue(actor.name, nextLine(`${id}:base`, actor.lines, actor.line));
+  }
   function pickDialogue(actor) {
     if (!actor) return "";
     const id = actor.name || "anon";
@@ -269,6 +336,7 @@
   const wakes = [];       // boat foam rings
   const tireGlows = [];   // twin angled car burnout ribbons
   const carGhosts = [];   // faded custom-sprite dash afterimages
+  const bureauFlee = [];  // retreating Bureau vehicles after defeated races/skirmishes
   let carGhostTimer = 0;
   const scarf = Array.from({ length: 10 }, () => ({ x: SPAWN.x, y: SPAWN.y - 12 }));
   const playerTrail = [];
@@ -442,13 +510,16 @@
     const npc = NPCS.find((n) => n.name.toUpperCase() === s);
     return { color: npc?.color || "#8ee6a8", role: "CITY SIGNAL" };
   }
-  function dismissDialogue() {
-    if (mode === "prologue") { advancePrologue(); return; }
-    dialogueTimer = 0;
-    $("dialogue").hidden = true;
+  let dialogueQueue = [];
+  let dialogueIdx = 0;
+  let dialogueOnDone = null;
+  let dialogueManual = false;
+  function setDialogueHint(text) {
+    const hint = document.querySelector(".dialogue-hint");
+    if (hint) hint.textContent = text;
   }
-  function showDialogue(speaker, text, explicitPortrait) {
-    dialogueTimer = 6.2;
+  function renderDialogueCard(speaker, text, explicitPortrait, manual, hintText) {
+    dialogueTimer = manual ? 9999 : 6.2;
     const el = $("dialogue");
     const pid = explicitPortrait || portraitIdFor(speaker);
     const meta = dialogueMeta(speaker, pid);
@@ -462,10 +533,71 @@
     $("dialogue-speaker").textContent = speaker;
     $("dialogue-role").textContent = meta.role;
     $("dialogue-text").textContent = text;
-    // Restart countdown bar & smooth entry animation without per-frame JS work
+    if (hintText) setDialogueHint(hintText);
+    const barWrap = document.querySelector(".dialogue-timer");
+    if (barWrap) barWrap.hidden = !!manual;
     const bar = $("dialogue-timer-bar");
-    if (bar) { bar.classList.remove("run"); void bar.offsetWidth; bar.classList.add("run"); }
+    if (bar && !manual) { bar.classList.remove("run"); void bar.offsetWidth; bar.classList.add("run"); }
     el.hidden = false;
+  }
+  function showConversation(cards, onDone = null) {
+    const list = (cards || []).filter((c) => c && c.text);
+    if (!list.length) { if (onDone) onDone(); return; }
+    dialogueQueue = list;
+    dialogueIdx = 0;
+    dialogueOnDone = onDone;
+    dialogueManual = true;
+    const c = list[0];
+    const hint = list.length > 1
+      ? `1/${list.length} · E / CLICK · NEXT`
+      : `E / CLICK · ${c.doneLabel || "CLOSE"}`;
+    if (c.fx === "horn") audio.fx("horn");
+    renderDialogueCard(c.speaker, c.text, c.portrait, true, hint);
+  }
+  function advanceDialogue() {
+    if (mode === "prologue") { advancePrologue(); return; }
+    if (dialogueQueue.length) {
+      dialogueIdx++;
+      if (dialogueIdx < dialogueQueue.length) {
+        audio.fx("toggle");
+        const c = dialogueQueue[dialogueIdx];
+        const last = dialogueIdx === dialogueQueue.length - 1;
+        const hint = last
+          ? `${dialogueIdx + 1}/${dialogueQueue.length} · E / CLICK · ${c.doneLabel || "CLOSE"}`
+          : `${dialogueIdx + 1}/${dialogueQueue.length} · E / CLICK · NEXT`;
+        if (c.fx === "horn") audio.fx("horn");
+        renderDialogueCard(c.speaker, c.text, c.portrait, true, hint);
+        return;
+      }
+      const cb = dialogueOnDone;
+      dialogueQueue = []; dialogueIdx = 0; dialogueOnDone = null; dialogueManual = false;
+      dialogueTimer = 0;
+      $("dialogue").hidden = true;
+      setDialogueHint("ESC / CLICK · DISMISS");
+      if (cb) cb();
+      return;
+    }
+    dismissDialogue(true);
+  }
+  function dismissDialogue(skipCallback = true) {
+    if (mode === "prologue") { advancePrologue(); return; }
+    dialogueQueue = []; dialogueIdx = 0; dialogueManual = false;
+    if (skipCallback) dialogueOnDone = null;
+    dialogueTimer = 0;
+    setDialogueHint("ESC / CLICK · DISMISS");
+    $("dialogue").hidden = true;
+  }
+  function showDialogue(speaker, text, explicitPortrait) {
+    dialogueQueue = []; dialogueIdx = 0; dialogueOnDone = null; dialogueManual = false;
+    renderDialogueCard(speaker, text, explicitPortrait, false, "ESC / CLICK · DISMISS");
+  }
+  function spawnBureauFlee(kind, x, y, angle) {
+    bureauFlee.push({
+      kind, x, y, angle,
+      sprite: kind === "boat" ? "sweep" : "jammer",
+      speed: 220, life: 2.3, max: 2.3, puffTimer: 0,
+    });
+    if (kind === "car") audio.fx("horn");
   }
 
   function buildDeck() {
@@ -901,13 +1033,16 @@
         const isQuestStep = activeStep(skirmish.quest)?.idx === skirmish.index;
         if (isQuestStep) {
           removeMarketPatrol();
-          advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y);
+          spawnBureauFlee("car", skirmish.step.x + 18, skirmish.step.y + 8, 0.08);
+          advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y, true);
         }
         else showToast(`CLERK VALE routed · ${r} (${Math.round(acc * 100)}%)`, 3.2);
-        showDialogue("CLERK VALE", "Ugh, fine! Market jammer's off—sign the clipboard later. Inspector Mute still owns the Spire, you know.", "vale");
+        if (skirmish.step.winCards?.length) showConversation(skirmish.step.winCards);
+        else showDialogue("CLERK VALE", "Ugh, fine! Market jammer's off—sign the clipboard later. Inspector Mute still owns the Spire, you know.", "vale");
       } else {
         audio.fx("jam");
-        showDialogue("CLERK VALE", `Only ${Math.round(acc * 100)}%? Sorry, pal—Form 12-B says Copper Market stays quiet till you actually echo back.`, "vale");
+        if (skirmish.step.loseCards?.length) showConversation(skirmish.step.loseCards);
+        else showDialogue("CLERK VALE", `Only ${Math.round(acc * 100)}%? Sorry, pal—Form 12-B says Copper Market stays quiet till you actually echo back.`, "vale");
       }
       return;
     }
@@ -999,20 +1134,20 @@
     g.beginPath(); g.arc(tx, ty, 8.5, 0, Math.PI * 2);
     g.fillStyle = state.broadcasted ? "#ff85bc" : "#f9f0db"; g.fill();
 
-    g.fillStyle = "#bdb2cc"; g.font = "12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+    g.fillStyle = "#bdb2cc"; g.font = "12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     g.fillText("00.00 FM · PIRATE RADIO CITY", 70, 80);
     g.fillText(`${BPM} BPM · ${state.shimmer ? "SIDE C SHIMMER" : "SIDE B MINOR"}`, 392, 80);
-    g.fillStyle = "#f9f0db"; g.font = "44px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; g.fillText("Midnight Broadcast", 70, 524);
+    g.fillStyle = "#f9f0db"; g.font = "44px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; g.fillText("Midnight Broadcast", 70, 524);
 
     let bx = 70;
     for (const d of STEM_DISTRICTS) {
       const cap = !!state.captured[d.stem];
       g.fillStyle = cap ? d.color : "rgba(255,255,255,0.1)"; g.fillRect(bx, 550, 74, 6);
-      g.fillStyle = cap ? "#f9f0db" : "#786d8a"; g.font = "10.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      g.fillStyle = cap ? "#f9f0db" : "#786d8a"; g.font = "10.5px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       g.fillText(`${d.label}${cap && state.ranks[d.stem] ? " " + state.ranks[d.stem] : ""}`, bx, 576);
       bx += 86;
     }
-    g.fillStyle = "#bdb2cc"; g.font = "11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+    g.fillStyle = "#bdb2cc"; g.font = "11px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     g.fillText(`RELAYS: ${capturedCount()}/${STEM_DISTRICTS.length}  ·  FIELD TAPES: ${tapeCount()}/${FIELD_TAPES.length}  ·  ${state.broadcasted ? "ON AIR" : "TUNING"}`, 70, 610);
     $("sleeve-drop").hidden = !state.broadcasted;
     $("sleeve-clash").hidden = !state.broadcasted;
@@ -1205,6 +1340,38 @@
     if (!driving && player.z < 23) {
       motion.vehicleContact(entity, player.r, playerBoat, 26, 13, playerBoat.angle);
     }
+    // Moving NPCs (pedestrians) are solid and bounce the player/car like traffic!
+    if (driving || player.z < 28) {
+      const entityR = driving ? 20 : player.r;
+      const minD = entityR + 13;
+      for (const p of PEDESTRIANS) {
+        const px = p.x + (p.bumpOx || 0), py = p.y + (p.bumpOy || 0);
+        const dx = entity.x - px, dy = entity.y - py;
+        const d = Math.hypot(dx, dy);
+        if (d >= minD) continue;
+        const nx = d > 0.01 ? dx / d : (p.dir ? -p.dir : 1);
+        const ny = d > 0.01 ? dy / d : 0;
+        const overlap = minD - d;
+        entity.x += nx * overlap;
+        entity.y += ny * overlap;
+        p.bumpOx = (p.bumpOx || 0) - nx * 8;
+        p.bumpOy = (p.bumpOy || 0) - ny * 8;
+        p.bumpTimer = 0.55;
+        if (player.bumpCooldown > 0) continue;
+        player.bumpCooldown = 0.4;
+        player.dashTime = 0;
+        if (!reduceMotion) camShake = driving ? 0.35 : 0.25;
+        audio.fx("bump");
+        burstSparks((entity.x + px) * 0.5, (entity.y + py) * 0.5 - player.z, p.color || "#ffd86b", 7);
+        if (driving) {
+          entity.speed *= -0.35;
+        } else {
+          player.bumpVx = nx * 210 + (p.dir || 0) * 65;
+          player.bumpVy = ny * 210;
+        }
+        showToast(driving ? "Watch the crosswalk!" : "Oop—excuse me!", 1.5);
+      }
+    }
     resolveCircleCollisions(entity, driving ? 20 : player.r);
   }
 
@@ -1341,7 +1508,11 @@
       placeChallengePlayer(step);
     }
     if (!completed) {
-      showToast(failedMsg || "Run ended. Select the marker to try again.", 3.6);
+      if (failedMsg && step.loseCards?.length) {
+        showConversation(step.loseCards);
+      } else {
+        showToast(failedMsg || "Run ended. Talk to the rival or marker to try again.", 3.6);
+      }
       return;
     }
 
@@ -1351,18 +1522,24 @@
     const best = !Number.isFinite(previous) || score < previous;
     if (best) state.challengeBest[scoreKey] = score;
     const result = `${score.toFixed(1)} s`;
+    if (run.kind === "car-race") spawnBureauFlee("car", player.x + 42, player.y + 8, 0);
+    if (run.kind === "boat-race") spawnBureauFlee("boat", player.x + 56, player.y + 18, 0.25);
     if (isQuestStep && run.kind === "car-race") {
       state.tubeAtFinish = true;
       saveState();
       syncDeckUI();
       audio.fx("unlock");
-    } else if (isQuestStep) advanceQuest(quest, player.x, player.y);
-    else {
+      if (step.winCards?.length) showConversation(step.winCards);
+    } else if (isQuestStep) {
+      advanceQuest(quest, player.x, player.y, !!step.winCards?.length);
+      if (step.winCards?.length) showConversation(step.winCards);
+    } else {
       saveState();
       audio.fx("item");
+      if (step.winCards?.length) showConversation(step.winCards);
     }
     const message = isQuestStep ? step.doneLine : best ? "New best." : "Practice complete.";
-    showToast(`${result} · ${message}`, 6.0);
+    showToast(`${result} · ${message}`, 5.2);
   }
 
   function updateChallengeHud() {
@@ -1574,7 +1751,10 @@
       const distance = Math.hypot(player.x - step.x, player.y - step.y);
       const active = activeStep(quest)?.idx === index;
       if (distance > 78 || (!active && questFirst) || (active === questFirst && distance >= bestDistance)) continue;
-      closestChallenge = { type: "challenge", target: entry, key: "E", text: active ? step.prompt : `Practice ${step.label}` };
+      closestChallenge = {
+        type: "challenge", target: entry, key: "E",
+        text: step.rivalNpc ? (active ? step.prompt : `Rematch ${step.rivalNpc.name}`) : (active ? step.prompt : `Practice ${step.label}`),
+      };
       bestDistance = distance;
       questFirst = active;
     }
@@ -1683,7 +1863,12 @@
     if (mode !== "roam" || !nearby) return;
     mapDirty = true;
     if (nearby.type === "challenge") {
-      startChallenge(nearby.target);
+      const entry = nearby.target;
+      if (entry.step.preRaceCards?.length) {
+        showConversation(entry.step.preRaceCards, () => startChallenge(entry));
+      } else {
+        startChallenge(entry);
+      }
     } else if (nearby.type === "arcade") {
       mode = "arcade";
       keys.clear();
@@ -1792,7 +1977,7 @@
       if ((state.quests[q.stem] || "idle") === "idle") {
         beginQuest(q);
       } else {
-        showDialogue(q.npc, pickDialogue(NPCS.find((npc) => npc.name === q.npc)));
+        speakActor(NPCS.find((npc) => npc.name === q.npc));
       }
       audio.fx("toggle");
     } else if (nearby.type === "booth") startTuning(nearby.target);
@@ -1810,7 +1995,8 @@
       if (hits.length) {
         const hit = hits[0];
         if (hit.step.type === "turnIn") {
-          showDialogue(n.name, hit.quest.turnInLine);
+          if (hit.quest.turnInCards?.length) showConversation(hit.quest.turnInCards);
+          else showDialogue(n.name, hit.quest.turnInLine);
           powerOnRelay(hit.quest);
         } else {
           advanceQuest(hit.quest, n.x, n.y);
@@ -1823,7 +2009,7 @@
         beginQuest(ownQ);
       } else {
         audio.fx("toggle");
-        showDialogue(n.name, pickDialogue(n));
+        speakActor(n);
       }
     } else if (nearby.type === "cat") {
       catPurr = 1.8; audio.fx("cat");
@@ -1918,15 +2104,23 @@
 
     for (const p of PEDESTRIANS) {
       const len = Math.hypot(p.x1 - p.x0, p.y1 - p.y0) || 1;
-      const prevT = p.t;
-      p.t += (p.speed / len) * dt;
-      if (p.t > 2) p.t -= 2;
-      const u = p.t <= 1 ? p.t : 2 - p.t;
-      p.dir = p.t <= 1 ? 1 : -1;
-      p.x = p.x0 + (p.x1 - p.x0) * u;
-      p.y = p.y0 + (p.y1 - p.y0) * u;
-      p.walk = (p.walk || 0) + dt * 7;
-      void prevT;
+      if (p.bumpTimer > 0) {
+        p.bumpTimer = Math.max(0, p.bumpTimer - dt);
+      } else {
+        p.t += (p.speed / len) * dt;
+        if (p.t > 2) p.t -= 2;
+        const u = p.t <= 1 ? p.t : 2 - p.t;
+        p.dir = p.t <= 1 ? 1 : -1;
+        p.x = p.x0 + (p.x1 - p.x0) * u;
+        p.y = p.y0 + (p.y1 - p.y0) * u;
+        p.walk = (p.walk || 0) + dt * 7;
+      }
+      if (p.bumpOx || p.bumpOy) {
+        const damp = Math.exp(-dt * 8);
+        p.bumpOx = (p.bumpOx || 0) * damp;
+        p.bumpOy = (p.bumpOy || 0) * damp;
+        if (Math.hypot(p.bumpOx, p.bumpOy) < 0.2) { p.bumpOx = 0; p.bumpOy = 0; }
+      }
     }
 
     if (train.active) {
@@ -1991,8 +2185,23 @@
       bt.oy = (bt.oy || 0) + bt.vy * dt;
     }
 
+    for (let i = bureauFlee.length - 1; i >= 0; i--) {
+      const f = bureauFlee[i];
+      f.life -= dt;
+      f.speed += 180 * dt;
+      f.x += Math.cos(f.angle) * f.speed * dt;
+      f.y += Math.sin(f.angle) * f.speed * dt;
+      f.puffTimer -= dt;
+      if (f.puffTimer <= 0) {
+        f.puffTimer = 0.08;
+        if (f.kind === "boat") wakes.push({ x: f.x - Math.cos(f.angle) * 26, y: f.y - Math.sin(f.angle) * 26, r: 9, life: 0.65, max: 0.65 });
+        else burstSparks(f.x - Math.cos(f.angle) * 24, f.y - Math.sin(f.angle) * 24, "#ffbd59", 3);
+      }
+      if (f.life <= 0) bureauFlee.splice(i, 1);
+    }
+
     if (toastTimer > 0 && (toastTimer -= dt) <= 0) $("toast").hidden = true;
-    if (dialogueTimer > 0 && (dialogueTimer -= dt) <= 0) $("dialogue").hidden = true;
+    if (!dialogueManual && dialogueTimer > 0 && (dialogueTimer -= dt) <= 0) $("dialogue").hidden = true;
     if (finalePulse > 0) finalePulse = Math.max(0, finalePulse - dt * 0.6);
     if (catPurr > 0) catPurr = Math.max(0, catPurr - dt);
 
@@ -2348,7 +2557,9 @@
   }
 
   function render() {
-    const kick = audio.stemMeters.kick;
+    const pulseScale = musicPulseScale();
+    const beatActive = pulseScale > 0;
+    const kick = audio.stemMeters.kick * pulseScale;
     const now = performance.now() / 1000;
     const beatPhase = audio.clockInfo().beatPhase;
 
@@ -2402,7 +2613,7 @@
       const light = live ? "#7af6dc" : "#ffae5b";
       ctx.fillStyle = "#16132c";
       ctx.fillRect(8, -5, 137, 20);
-      ctx.font = "bold 11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
+      ctx.font = "bold 11px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
       ctx.fillStyle = light;
       ctx.fillText(live ? "07  /  ON AIR" : "07  /  STANDBY", 77, 9);
       for (const side of [-23, 176]) {
@@ -2411,7 +2622,7 @@
           ctx.fillStyle = "#171428"; ctx.fillRect(side - 6, y - 4, 13, 18);
           ctx.fillStyle = "#594351"; ctx.fillRect(side - 4, y - 7, 9, 12);
           ctx.fillStyle = light; ctx.fillRect(side - 4, y - 9, 9, 4);
-          ctx.globalAlpha = live && !reduceMotion ? 0.52 + 0.35 * Math.cos(i - beatPhase * 6.283) : 0.45;
+          ctx.globalAlpha = live && beatActive && !reduceMotion ? 0.52 + 0.35 * pulseScale * Math.cos(i - beatPhase * 6.283) : 0.45;
           ctx.drawImage(gfx.getGlow(light),side - 31,y - 38,62,62);
           ctx.globalAlpha = 1;
         }
@@ -2459,7 +2670,7 @@
         }
         ctx.restore();
         if (vehicle !== "boat" && !isUnderBridge(playerBoat.x, playerBoat.y) && Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < 160) {
-          ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#79d8f0"; ctx.textAlign = "center";
+          ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#79d8f0"; ctx.textAlign = "center";
           ctx.fillText("LAUNCH", playerBoat.x, playerBoat.y - 22);
         }
       }
@@ -2531,11 +2742,11 @@
     if (DANCEFLOOR && maxX > DANCEFLOOR.x && minX < DANCEFLOOR.x + DANCEFLOOR.w && maxY > DANCEFLOOR.y && minY < DANCEFLOOR.y + DANCEFLOOR.h) {
       const dfCols = 9, dfRows = 5, tw = DANCEFLOOR.w / dfCols, th = DANCEFLOOR.h / dfRows;
       const palette = ["#ff85bc", "#91e9ed", "#d4ee91", "#ffd166", "#91adff"];
-      const beatIdx = Math.floor(audio.clockInfo().beat * 2);
+      const beatIdx = beatActive && !reduceMotion ? Math.floor(audio.clockInfo().beat * 2) : 0;
       ctx.fillStyle = "#110d20"; ctx.fillRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
       for (let r = 0; r < dfRows; r++) {
         for (let c = 0; c < dfCols; c++) {
-          const lit = ((r + c + beatIdx) % 3 === 0) || (kick > 0.45 && (r * dfCols + c) % 4 === 0);
+          const lit = beatActive && (((r + c + beatIdx) % 3 === 0) || (kick > 0.45 && (r * dfCols + c) % 4 === 0));
           ctx.fillStyle = lit ? palette[(c + r + beatIdx) % palette.length] : "#1d1834";
           ctx.globalAlpha = lit ? (0.45 + kick * 0.4) : 0.72;
           ctx.fillRect(DANCEFLOOR.x + c * tw + 2, DANCEFLOOR.y + r * th + 2, tw - 4, th - 4);
@@ -2553,7 +2764,7 @@
       ctx.fillRect(stop.x - 26, stop.y - 44, 52, 2);
       ctx.fillRect(stop.x - 18, stop.y - 14, 4, 16);
       ctx.fillRect(stop.x + 14, stop.y - 14, 4, 16);
-      ctx.font = "bold 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.font = "bold 10px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("FERRY", stop.x, stop.y - 24);
     }
@@ -2619,10 +2830,10 @@
       // Rounded M emblem disc + crisp METRO marquee
       ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(-13, -30, 7, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#141022";
-      ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.textAlign = "center"; ctx.fillText("M", -13, -27);
       ctx.fillStyle = "#fff5de";
-      ctx.font = "700 7.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.font = "700 7.5px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillText("METRO", 9, -27.5);
       ctx.restore();
     }
@@ -2632,12 +2843,12 @@
       const powered = isRelayPowered(d.stem);
       if (cap) {
         ctx.save(); ctx.beginPath(); ctx.moveTo(d.booth.x, d.booth.y); ctx.lineTo(TOWER.x, TOWER.y);
-        ctx.strokeStyle = gfx.rgba(d.color, 0.22 + audio.stemMeters[d.stem] * 0.22); ctx.lineWidth = 2;
-        ctx.setLineDash([8, 14]); ctx.lineDashOffset = -now * 30; ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = gfx.rgba(d.color, 0.22 + audio.stemMeters[d.stem] * pulseScale * 0.22); ctx.lineWidth = 2;
+        ctx.setLineDash([8, 14]); ctx.lineDashOffset = beatActive && !reduceMotion ? -now * 30 * pulseScale : 0; ctx.stroke(); ctx.restore();
       }
       if (d.booth.x + 120 < minX || d.booth.x - 120 > maxX || d.booth.y + 120 < minY || d.booth.y - 120 > maxY) continue;
-      const lvl = powered ? audio.stemMeters[d.stem] : 0;
-      const pulseR = d.booth.r + (powered ? Math.sin(now * 3 + d.index) * 3.5 + lvl * 9 : 0);
+      const lvl = powered ? audio.stemMeters[d.stem] * pulseScale : 0;
+      const pulseR = d.booth.r + (powered && beatActive && !reduceMotion ? Math.sin(now * 3 + d.index) * 3.5 * pulseScale + lvl * 9 : 0);
       ctx.beginPath(); ctx.arc(d.booth.x, d.booth.y, pulseR, 0, Math.PI * 2);
       ctx.fillStyle = powered ? gfx.rgba(d.color, cap ? 0.16 : 0.1 + lvl * 0.12) : "rgba(40,36,56,0.22)";
       ctx.fill();
@@ -2649,7 +2860,7 @@
         ctx.fillRect(d.booth.x - 16 + ((now * 89 + d.index * 13) % 28), d.booth.y - 42, 7, 2);
         ctx.fillRect(d.booth.x - 10 + ((now * 53 + d.index * 19) % 22), d.booth.y - 26, 9, 2);
       }
-      ctx.font = "700 11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
+      ctx.font = "700 11px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
       ctx.fillStyle = powered ? d.color : "#ffbd59";
       const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · QUIET HOURS`;
       ctx.fillText(label, d.booth.x, d.booth.y - d.booth.r - 12);
@@ -2666,7 +2877,7 @@
       ctx.strokeRect(q.door.x - 20, q.door.y - 12, 40, 14);
       if (needed) {
         const bob = Math.sin(now * 5) * 4;
-        ctx.fillStyle = q.itemColor; ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+        ctx.fillStyle = q.itemColor; ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.textAlign = "center"; ctx.fillText("▼", q.door.x, q.door.y - 18 + bob);
       }
     }
@@ -2682,14 +2893,75 @@
     for (const entry of challengeEntries) {
       if (challenge) break;
       const { step } = entry;
-      if (step.x + 105 < minX || step.x - 105 > maxX || step.y + 45 < minY || step.y - 100 > maxY ||
+      if (step.x + 140 < minX || step.x - 140 > maxX || step.y + 70 < minY || step.y - 110 > maxY ||
           !canStartChallenge(entry)) continue;
-      ctx.drawImage(CityArt.landmark("radio", entry.quest.itemColor), step.x - 39, step.y - 76, 78, 88);
-      ctx.font = "bold 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
-      ctx.strokeStyle = "#1b1528"; ctx.lineWidth = 3;
-      ctx.strokeText(step.label, step.x, step.y + 27);
-      ctx.fillStyle = entry.quest.itemColor;
-      ctx.fillText(step.label, step.x, step.y + 27);
+      if (step.rivalNpc) {
+        const rv = step.rivalNpc;
+        const bobR = Math.sin(now * 3.4) * 1.4;
+        if (rv.vehicle === "car") {
+          ctx.save(); ctx.translate(step.x + 42, step.y + 10);
+          ctx.drawImage(CityArt.vehicle("jammer", "#ffbd59"), -34, -20, 68, 40);
+          ctx.restore();
+        } else if (rv.vehicle === "boat") {
+          const by = step.y + 20 + Math.sin(now * 2.2) * 2.5;
+          ctx.save(); ctx.translate(step.x + 64, by);
+          ctx.drawImage(CityArt.vehicle("sweep", "#ffbd59"), -34, -20, 68, 40);
+          ctx.restore();
+        } else if (rv.vehicle === "jammer") {
+          // Compact Bureau field jammer box beside CLERK VALE (no random record player!)
+          ctx.fillStyle = "#191326"; ctx.fillRect(step.x + 18, step.y - 24, 24, 26);
+          ctx.strokeStyle = "#ffbd59"; ctx.lineWidth = 2; ctx.strokeRect(step.x + 18, step.y - 24, 24, 26);
+          ctx.fillStyle = "#ffbd59"; ctx.fillRect(step.x + 29, step.y - 44, 2, 20);
+          ctx.fillStyle = Math.sin(now * 8) > 0 ? "#ff5d8f" : "#ffbd59";
+          ctx.beginPath(); ctx.arc(step.x + 30, step.y - 45, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        drawStandingCharacter(step.x, step.y, {
+          coat: rv.coat, accent: rv.color, hair: "#1a1826", headphones: false,
+          bob: bobR, walk: 0, dir: step.x > player.x ? -1 : 1,
+        });
+        const qb = Math.sin(now * 5) * 3;
+        ctx.fillStyle = "#17142a";
+        ctx.beginPath(); ctx.arc(step.x, step.y - 59 + qb, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ffbd59"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "#ffbd59";
+        ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("!", step.x, step.y - 55 + qb);
+        ctx.font = "700 10px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+        ctx.strokeStyle = "#1b1528"; ctx.lineWidth = 3;
+        ctx.strokeText(rv.name, step.x, step.y + 18);
+        ctx.fillStyle = "#ffbd59";
+        ctx.fillText(rv.name, step.x, step.y + 18);
+      } else if (step.kind === "bus") {
+        // Sleek Night Bus signal stop pole
+        ctx.fillStyle = "#1e2238"; ctx.fillRect(step.x - 3, step.y - 48, 6, 48);
+        ctx.fillStyle = "#17142a"; ctx.fillRect(step.x - 16, step.y - 68, 32, 24);
+        ctx.strokeStyle = "#91e9ed"; ctx.lineWidth = 2; ctx.strokeRect(step.x - 16, step.y - 68, 32, 24);
+        ctx.fillStyle = "#91e9ed"; ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("BUS", step.x, step.y - 53);
+        ctx.strokeStyle = "#1b1528"; ctx.lineWidth = 3;
+        ctx.strokeText(step.label, step.x, step.y + 18);
+        ctx.fillStyle = entry.quest.itemColor;
+        ctx.fillText(step.label, step.x, step.y + 18);
+      } else {
+        // Harbor Run mooring buoy beacon (no floating radio box!)
+        const bb = Math.sin(now * 2.6) * 2.5;
+        ctx.fillStyle = "#1c1830"; ctx.fillRect(step.x - 12, step.y - 6 + bb, 24, 14);
+        ctx.fillStyle = entry.quest.itemColor; ctx.fillRect(step.x - 9, step.y - 16 + bb, 18, 12);
+        ctx.fillStyle = "#fcf1d7"; ctx.fillRect(step.x - 4, step.y - 28 + bb, 8, 12);
+        ctx.fillStyle = "#ffbd59"; ctx.beginPath(); ctx.arc(step.x, step.y - 31 + bb, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "700 10px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
+        ctx.strokeStyle = "#1b1528"; ctx.lineWidth = 3;
+        ctx.strokeText(step.label, step.x, step.y + 22);
+        ctx.fillStyle = entry.quest.itemColor;
+        ctx.fillText(step.label, step.x, step.y + 22);
+      }
+    }
+    for (const f of bureauFlee) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.6));
+      ctx.translate(f.x, f.y); ctx.rotate(f.angle);
+      ctx.drawImage(CityArt.vehicle(f.sprite, "#ffbd59"), -34, -20, 68, 40);
+      ctx.restore();
     }
 
     // Active outdoor quest landmark beacons.
@@ -2705,7 +2977,7 @@
       ctx.fillStyle = q.itemColor;
       ctx.beginPath(); ctx.arc(sx, sy + bob, 9, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 2; ctx.stroke();
-      ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
       ctx.fillText(a.step.label.toUpperCase(), sx, sy - 20 + bob);
     }
@@ -2776,7 +3048,7 @@
       ctx.drawImage(carSprite, -38, -24, 76, 48);
       ctx.restore();
       if (vehicle !== "car" && Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 160) {
-        ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
+        ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
         ctx.fillText("CRUISER", playerCar.x, playerCar.y - 20);
       }
     }
@@ -2794,7 +3066,7 @@
       ctx.drawImage(CityArt.vehicle(c.kind,c.color),-width/2,-14,width,28);
       ctx.restore();
       if (c.braking) {
-        ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+        ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.fillStyle = "#ffd86b"; ctx.textAlign = "center";
         ctx.fillText("!", c.x, c.y - 18);
       }
@@ -2972,10 +3244,12 @@
       } else if (item.type === "tree") {
         drawLayeredTree(o, now, kick);
       } else if (item.type === "npc") {
-        const bob = Math.sin(beatPhase * Math.PI * 2) * 1.6;
+        const grooving = !reduceMotion && beatActive && nearConnectedRelay(o.x, o.y);
+        const bob = grooving ? -Math.abs(Math.sin(beatPhase * Math.PI * 2)) * (2.6 + kick * 1.8) : 0;
+        const tilt = grooving ? Math.sin(beatPhase * Math.PI) * 0.06 : 0;
         drawStandingCharacter(o.x, o.y, {
           coat: o.coat, accent: o.color, hair: "#1e162e", headphones: true,
-          bob, walk: 0, dir: o.x > player.x ? -1 : 1,
+          bob, tilt, walk: 0, dir: o.x > player.x ? -1 : 1,
         });
         const npcHits = activeNpcSteps(o.name);
         const ownQ = questForNpc(o.name);
@@ -2989,17 +3263,22 @@
           ctx.beginPath(); ctx.arc(o.x, o.y - 57 + qb, 10, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = mc; ctx.lineWidth = 2; ctx.stroke();
           ctx.fillStyle = mc;
-          ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
+          ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(isTurnIn ? "★" : isClue ? "▸" : "!", o.x, o.y - 53 + qb);
         } else if (Math.hypot(player.x - o.x, player.y - o.y) < 155) {
-          ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
+          ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
           ctx.fillStyle = state.broadcasted ? "#ffe2a8" : o.color;
           ctx.fillText(o.name, o.x, o.y - 53 + bob);
         }
       } else if (item.type === "ped") {
-        drawStandingCharacter(o.x, o.y, {
+        const px = o.x + (o.bumpOx || 0), py = o.y + (o.bumpOy || 0);
+        const pedGroove = !reduceMotion && beatActive && nearConnectedRelay(px, py);
+        const walkBob = o.bumpTimer > 0 ? 0 : Math.abs(Math.sin(o.walk)) * -1.8;
+        const beatBob = pedGroove ? -Math.abs(Math.sin(beatPhase * Math.PI * 2)) * (1.8 + kick * 1.6) : 0;
+        drawStandingCharacter(px, py, {
           coat: o.coat, accent: o.color, hair: "#171124", headphones: false,
-          bob: Math.abs(Math.sin(o.walk)) * -1.8, walk: o.walk, dir: o.dir || 1,
+          bob: walkBob + beatBob, tilt: pedGroove ? Math.sin(beatPhase * Math.PI) * 0.05 : 0,
+          walk: o.bumpTimer > 0 ? 0 : o.walk, dir: o.dir || 1,
           umbrella: !!o.umb,
         });
       } else if (item.type === "cat") {
@@ -3025,7 +3304,7 @@
         ctx.fill();
       }
       if (near) {
-        ctx.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+        ctx.font = "700 10px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.textAlign = "center";
         ctx.strokeStyle = "#21182c";
         ctx.lineWidth = 4;
@@ -3050,7 +3329,7 @@
       const shS = 1 - Math.max(0, bob) * 0.04;
       ctx.drawImage(gfx.getBlobShadow(), ft.x - 14 * shS, ft.y + 8, 28 * shS, 12 * shS);
       drawMiniCassette(ft.x, ft.y + bob, ft.color, 0.95);
-      ctx.font = "700 8px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
+      ctx.font = "700 8px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
       ctx.fillText(ft.stem.toUpperCase(), ft.x, ft.y - 14 + bob);
     }
 
@@ -3138,7 +3417,7 @@
       for (const d of STEM_DISTRICTS) {
         const rad = (state.captured[d.stem] ? 170 : 125) * bScale;
         if (d.booth.x + rad < minX || d.booth.x - rad > maxX || d.booth.y + rad < minY || d.booth.y - rad > maxY) continue;
-        ctx.globalAlpha = ((state.captured[d.stem] ? 0.25 : 0.16) + audio.stemMeters[d.stem] * 0.12) * bMul;
+        ctx.globalAlpha = ((state.captured[d.stem] ? 0.25 : 0.16) + audio.stemMeters[d.stem] * pulseScale * 0.12) * bMul;
         ctx.drawImage(gfx.getGlow(d.color), d.booth.x - rad, d.booth.y - rad, rad * 2, rad * 2);
       }
       const tr = (state.broadcasted ? 225 : 130 + capturedCount() * 14) * bScale;
@@ -3207,7 +3486,7 @@
           ctx.fillStyle = blink ? "#ffe08a" : "#704228";
           ctx.beginPath(); ctx.arc(eb.barrierX + 7, by, 4, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.font = "700 10px 'Arial Rounded MT Bold', ui-rounded, sans-serif";
+        ctx.font = "700 10px 'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#1c162b";
         ctx.fillRect(eb.barrierX - 38, eb.y - 30, 90, 18);
@@ -3295,6 +3574,7 @@
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     if (opt.shadow !== false) ctx.drawImage(gfx.getBlobShadow(),-19,-6,38,16);
+    if (opt.tilt) ctx.rotate(opt.tilt);
     if(opt.dir<0) ctx.scale(-1,1);
     ctx.drawImage(sprite,-20,-48+Math.round(opt.bob || 0),40,52);
     ctx.restore();
@@ -3328,7 +3608,7 @@
     ctx.globalAlpha = 1;
 
     const moving = Math.hypot(player.vx, player.vy) > 16;
-    const bob = moving ? Math.abs(Math.sin(player.walkPhase)) * -2.8 : Math.sin(beatPhase * Math.PI * 2) * 1.4;
+    const bob = moving ? Math.abs(Math.sin(player.walkPhase)) * -2.8 : Math.sin(beatPhase * Math.PI * 2) * 1.4 * musicPulseScale();
     const facingX = Math.cos(player.facing) >= 0 ? 1 : -1;
     const lean = moving ? Math.max(-0.1, Math.min(0.1, player.vx / 2600)) : 0;
 
@@ -3385,7 +3665,7 @@
       ctx.fillStyle = "#2b1d12"; ctx.fillRect(-3, -14, 1.8, 2); ctx.fillRect(1.2, -14, 1.8, 2);
     }
     if (catPurr > 0 || state.broadcasted) {
-      ctx.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ffbd80"; ctx.textAlign = "center";
+      ctx.font = "700 10px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ffbd80"; ctx.textAlign = "center";
       ctx.fillText(state.broadcasted ? "♪" : "♥", 0, -26 - Math.sin(now * 5) * 3);
     }
     ctx.restore();
@@ -3504,7 +3784,7 @@
     // Gilded brass frequency marquee plaque
     ctx.fillStyle = "#1e1226"; ctx.fillRect(-62, -108, 124, 19);
     ctx.strokeStyle = live ? "#88ffdf" : "#f5c47a"; ctx.lineWidth = 1.4; ctx.strokeRect(-62, -108, 124, 19);
-    ctx.font = "bold 10.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+    ctx.font = "bold 10.5px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     ctx.fillStyle = live ? "#88ffdf" : "#ffdc99";
     ctx.textAlign = "center";
     ctx.fillText(live ? "★ ON AIR · 00.00 ★" : `00.00 FM · ${capturedCount()}/6`, 0, -95);
@@ -3743,7 +4023,7 @@
     const moving = Math.hypot(inPlayer.vx, inPlayer.vy) > 12;
     drawStandingCharacter(inPlayer.x, inPlayer.y, {
       coat: "#f9f0db", accent: state.shimmer ? "#91e9ed" : "#ff85bc", hair: "#1a142d", headphones: true,
-      bob: moving ? Math.abs(Math.sin(inPlayer.walkPhase)) * -2 : Math.sin(beatPhase * Math.PI * 2) * 1.2,
+      bob: moving ? Math.abs(Math.sin(inPlayer.walkPhase)) * -2 : Math.sin(beatPhase * Math.PI * 2) * 1.2 * musicPulseScale(),
       walk: moving ? inPlayer.walkPhase : 0,
       back: Math.sin(inPlayer.facing) < -0.6,
       dir: Math.cos(inPlayer.facing) >= 0 ? 1 : -1,
@@ -3771,7 +4051,7 @@
       const sx = (t.x - cam.x) * zoom + vw / 2, sy = (t.y - cam.y) * zoom + vh / 2;
       if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) {
         if (!objective && waypoint && Math.hypot(player.x - t.x, player.y - t.y) > 70) {
-          ctx.font = "bold 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+          ctx.font = "bold 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
           ctx.textAlign = "center";
           ctx.fillStyle = t.c;
           ctx.fillText("▼", sx, sy - 28);
@@ -4288,7 +4568,7 @@
     showToast("City reset. Talk to the people near each relay.", 3.2);
   });
   $("tuner-exit").addEventListener("click", closeTuning);
-  $("dialogue").addEventListener("click", dismissDialogue);
+  $("dialogue").addEventListener("click", advanceDialogue);
   $("challenge-restart").addEventListener("click", restartChallenge);
   $("challenge-exit").addEventListener("click", () => finishChallenge());
 
@@ -4336,6 +4616,12 @@
       if (e.repeat) return;
       if (k === "escape") endPrologue();
       else if (k === "e" || k === " " || k === "enter") advancePrologue();
+      return;
+    }
+    if (!$("dialogue").hidden && dialogueManual) {
+      if (e.repeat) return;
+      if (k === "escape") dismissDialogue(true);
+      else if (k === "e" || k === " " || k === "enter") advanceDialogue();
       return;
     }
     if (mode === "tune") { if (e.repeat) return; if (k === "escape") closeTuning(); else if (k in LANE_KEYS) tuner.pressLane(LANE_KEYS[k]); return; }

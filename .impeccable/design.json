@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T22:26:00Z",
+  "title": "Design System: Aarya Singh — Daylight Notebook & Midnight Broadcast",
+  "extensions": {
+    "colorMeta": {
+      "terracotta-primary": {
+        "role": "primary",
+        "displayName": "Terracotta Primary",
+        "canonical": "#95432d",
+        "tonalRamp": ["#2d120b", "#481f14", "#632b1c", "#7c3522", "#95432d", "#b8644c", "#d9927c", "#f3d1c5"]
+      },
+      "terracotta-deep": {
+        "role": "primary",
+        "displayName": "Terracotta Deep",
+        "canonical": "#7c3522",
+        "tonalRamp": ["#260f09", "#3c1a11", "#542418", "#682c1d", "#7c3522", "#9d5039", "#c27d67", "#e8c4b8"]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#f8f6f0",
+        "tonalRamp": ["#22211e", "#3d3b35", "#5a574f", "#7a766c", "#9d988c", "#c3bfb4", "#e3dfd5", "#f8f6f0"]
+      },
+      "slate-ink": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#242b31",
+        "tonalRamp": ["#111518", "#1b2025", "#242b31", "#3a444d", "#55616b", "#7c8892", "#b3bcc3", "#e7eaec"]
+      },
+      "broadcast-night": {
+        "role": "neutral",
+        "displayName": "Broadcast Night",
+        "canonical": "#17142a",
+        "tonalRamp": ["#0c0a17", "#17142a", "#211c33", "#31294a", "#4a3e6b", "#6e618f", "#a59bc0", "#e2deec"]
+      },
+      "broadcast-pink": {
+        "role": "primary",
+        "displayName": "Broadcast Pink",
+        "canonical": "#ff85bc",
+        "tonalRamp": ["#3a1126", "#5e1c3d", "#872959", "#b53f79", "#e0629e", "#ff85bc", "#ffb8d7", "#ffe4f0"]
+      },
+      "broadcast-lime": {
+        "role": "secondary",
+        "displayName": "Signal Lime",
+        "canonical": "#d4ee91",
+        "tonalRamp": ["#212b0b", "#394815", "#546822", "#758f34", "#99b74c", "#bad96d", "#d4ee91", "#eef7d3"]
+      },
+      "broadcast-peach": {
+        "role": "secondary",
+        "displayName": "Warm Peach",
+        "canonical": "#f5b17c",
+        "tonalRamp": ["#381d0a", "#5c3013", "#84471e", "#ac6332", "#d4854d", "#f5b17c", "#facda9", "#fdeadd"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero titles on Daylight pages and Midnight Mixtape." },
+      "headline": { "displayName": "Headline", "purpose": "Section headings and modal titles." },
+      "title": { "displayName": "Title", "purpose": "Project titles, record titles, and hero lead." },
+      "body": { "displayName": "Body", "purpose": "User-selected Plus Jakarta Sans prose at 65-75ch." },
+      "label": { "displayName": "Label / Mono", "purpose": "Dates, metrics, chips, keycaps, and tabular data (>=11px)." },
+      "city-game": { "displayName": "City Game UI", "purpose": "Bubbly self-hosted Fredoka font isolated to Pirate Radio City." }
+    },
+    "shadows": [
+      { "name": "cover-hover-lift", "value": "0 10px 24px rgba(36, 43, 49, 0.14)", "purpose": "Hover elevation for daylight project covers (flat at rest)." },
+      { "name": "deck-float", "value": "0 18px 40px rgba(7, 5, 16, 0.5)", "purpose": "Mixtape stereo cassette deck shell." },
+      { "name": "overlay-modal", "value": "0 14px 30px rgba(0, 0, 0, 0.5)", "purpose": "City dialogs, tuner card, and postcard sleeve." },
+      { "name": "hud-float", "value": "0 6px 18px rgba(0, 0, 0, 0.35)", "purpose": "Floating HUD pills and quest tracker in City." }
+    ],
+    "motion": [
+      { "name": "ease-editorial", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Subtle lift and tilt easing on daylight project covers." },
+      { "name": "ease-tactile", "value": "ease", "purpose": "Fast 100-140ms hover/press transitions on controls." }
+    ],
+    "breakpoints": [
+      { "name": "mobile-mixtape", "value": "460px" },
+      { "name": "mobile-site", "value": "650px" },
+      { "name": "mobile-city", "value": "680px" },
+      { "name": "hero-stack", "value": "740px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Daylight Text Link",
+      "kind": "nav",
+      "description": "Primary inline and action link on warm paper.",
+      "html": "<a class=\"ds-day-link\" href=\"#\">Read research paper</a>",
+      "css": ".ds-day-link { color: #95432d; font: 500 14px/1.4 \"Plus Jakarta Sans\", sans-serif; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; transition: color 0.14s ease, text-decoration-thickness 0.14s ease; } .ds-day-link:hover { color: #7c3522; text-decoration-thickness: 2px; } .ds-day-link:focus-visible { outline: 2px solid #95432d; outline-offset: 4px; border-radius: 2px; }"
+    },
+    {
+      "name": "Broadcast Primary Button",
+      "kind": "button",
+      "refersTo": "button-broadcast-primary",
+      "description": "Primary action inside Midnight Mixtape.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Drop the needle</button>",
+      "css": ".ds-btn-primary { cursor: pointer; background: #ff85bc; color: #17142a; border: 1px solid #ff85bc; border-radius: 9px; padding: 12px 19px; font: 600 15px/1.2 \"Bricolage Grotesque\", sans-serif; transition: background 0.14s ease, transform 0.1s ease; } .ds-btn-primary:hover { background: #ffb8d7; border-color: #ffb8d7; } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid #d4ee91; outline-offset: 3px; }"
+    },
+    {
+      "name": "Broadcast Secondary Button",
+      "kind": "button",
+      "refersTo": "button-broadcast-secondary",
+      "description": "Secondary tactile control on dark-plum surfaces.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Preview drop</button>",
+      "css": ".ds-btn-secondary { cursor: pointer; background: #27213d; color: #f9f0db; border: 1px solid #7d6f8f; border-radius: 9px; padding: 10px 14px; font: 500 13.5px/1.2 \"Plus Jakarta Sans\", sans-serif; transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease; } .ds-btn-secondary:hover { border-color: #ff85bc; background: #31284a; } .ds-btn-secondary:active { transform: translateY(1px); } .ds-btn-secondary:focus-visible { outline: 2px solid #d4ee91; outline-offset: 3px; }"
+    },
+    {
+      "name": "Record Choice Row",
+      "kind": "card",
+      "refersTo": "card-record-row",
+      "description": "Selectable record row inside the seamless Mixtape deck.",
+      "html": "<button class=\"ds-record\" aria-pressed=\"true\" type=\"button\"><span class=\"ds-record-art\"><span></span></span><span class=\"ds-record-text\"><b>Neon Window</b><small>Bubblegum electropop · 96 BPM</small></span><span class=\"ds-record-grade\">NEW</span></button>",
+      "css": ".ds-record { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 10px; border: 1.5px solid #ff85bc; border-radius: 10px; background: #2f223d; color: #f9f0db; cursor: pointer; } .ds-record-art { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: #ff85bc; } .ds-record-art::before { content: \"\"; width: 29px; height: 29px; border: 1.5px solid #211b32; border-radius: 50%; box-shadow: inset 0 0 0 3px #ff85bc, inset 0 0 0 4.5px #211b32, inset 0 0 0 7px #ff85bc, inset 0 0 0 8.5px #211b32; grid-area: 1/1; } .ds-record-art span { grid-area: 1/1; width: 10px; height: 10px; border-radius: 50%; background: #ff85bc; border: 1px solid #211b32; } .ds-record-text b { display: block; font: 600 15px/1.2 \"Bricolage Grotesque\", sans-serif; } .ds-record-text small { display: block; font: 400 11px/1.45 \"IBM Plex Mono\", monospace; color: #c3b8d1; } .ds-record-grade { font: 600 11px/1 \"IBM Plex Mono\", monospace; color: #d4ee91; }"
+    },
+    {
+      "name": "City HUD Chip",
+      "kind": "chip",
+      "refersTo": "chip-city-hud",
+      "description": "Compact pill indicator floating over the Pirate Radio City canvas.",
+      "html": "<span class=\"ds-hud-chip\"><i class=\"ds-hud-dot\"></i>00.00 FM Plaza</span>",
+      "css": ".ds-hud-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: rgba(25, 17, 36, 0.94); border: 1px solid #91735e; border-radius: 999px; color: #f9f0db; font: 700 11px/1.2 ui-rounded, system-ui, sans-serif; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Keyboard Keycap",
+      "kind": "custom",
+      "description": "Softly lifted keycap with uniform border (no thick bottom accent).",
+      "html": "<kbd class=\"ds-kbd\">D</kbd>",
+      "css": ".ds-kbd { display: inline-block; border: 1px solid #7d6f8f; border-radius: 6px; padding: 3px 8px; background: #29233d; color: #f9f0db; font: 600 12px/1 \"IBM Plex Mono\", monospace; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Daylight Notebook & Midnight Broadcast",
+    "overview": "This site operates as two intentional, connected worlds built with zero clutter and distinctive sans-serif warmth. By daylight, the research portfolio reads like a crisp technical notebook: warm archival paper (#f8f6f0), slate ink (#242b31), terracotta punctuation (#95432d), and horizontal hairline rules that organize research, essays, and quantitative work without card boxes or decorative noise. Every display headline is set in Bricolage Grotesque for subtle editorial quirk and optical tension, paired with Plus Jakarta Sans for calm, legible reading and IBM Plex Mono strictly for measurements, labels, dates, and tabular data.\n\nAfter hours — reached through the hidden terracotta period after the name — the palette shifts into a deep plum broadcast studio (#17142a) lit by cream ink (#f9f0db), cassette pink (#ff85bc), signal lime (#d4ee91), periwinkle (#91adff), and warm peach (#f5b17c). Midnight Mixtape shares the exact same self-hosted Bricolage Grotesque + Plus Jakarta Sans + IBM Plex Mono type system so the two worlds feel authored by the same hand. Pirate Radio City inherits the dark-plum broadcast palette and switches typography solely to its bubbly rounded game stack (ui-rounded) so the playable HD-2D city feels playful and distinct without losing HUD clarity.\n\nConfirmed visual rejections across all three surfaces: no kicker/eyebrow labels stacked above headings, no nested card boxes inside cards, no hard offset zero-blur shadows, no zero-offset colored glow halos, no one-sided thick accent stripes on rounded boxes, no decorative repeating-gradient stripes or dark radial halos, and no functional or UI text below 11px.",
+    "keyCharacteristics": [
+      "Warm archival light palette with automatic slate dark mode on daylight pages; rich dark-plum broadcast palette on Mixtape and City.",
+      "Expressive geometric-humanist sans pairing (Bricolage Grotesque display + Plus Jakarta Sans body + IBM Plex Mono data) shared by Daylight and Mixtape; bubbly rounded stack isolated to City.",
+      "Flat-by-default daylight layout structured by hairline rules; clean offset-blurred neutral shadows strictly for floating decks, modals, and HUD panels after hours.",
+      "Self-hosted variable WOFF2 fonts (assets/fonts/) with zero external CDN dependencies and font-display: swap.",
+      "Strict 11px functional text floor (12px for body-level secondary notes) and full keyboard focus visibility across every control."
+    ],
+    "rules": [
+      { "name": "The Rare Accent Rule", "body": "Terracotta on daylight pages and pink/lime on broadcast pages punctuate links, scores, primary actions, and active states — never large background washes.", "section": "colors" },
+      { "name": "The Honest Dark-Mode Rule", "body": "Daylight pages respect prefers-color-scheme: dark with warm slate tokens rather than inverting colors; Mixtape and City explicitly lock color-scheme: dark.", "section": "colors" },
+      { "name": "The 11px Floor Rule", "body": "Every interactive label, chip, keycap, footer line, and secondary caption renders at >=11px; body-level notes and help lists render at >=12px.", "section": "typography" },
+      { "name": "The No-Kicker Rule", "body": "Headings carry their own weight. Contextual tags (After hours / record shop, 00.00 FM / Field recording, Recording complete) sit below the heading as supporting text, never stacked above it.", "section": "typography" },
+      { "name": "The Tracking Ceiling Rule", "body": "Negative display letter-spacing stops at -0.03em (never tighter than -0.04em), and headings use text-wrap: balance.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Daylight surfaces rest without drop shadows; structure comes from horizontal rules and spacing rhythm.", "section": "elevation" },
+      { "name": "The No-Glow Rule", "body": "Colored zero-offset box-shadow and text-shadow halos are prohibited on both light and dark pages. Active state reads through border color, surface tint, and high-contrast ink.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use Bricolage Grotesque for display/headings, Plus Jakarta Sans for body copy, and IBM Plex Mono for dates, metrics, keycaps, and tabular numbers on Daylight and Mixtape pages.",
+      "Do reserve ui-rounded exclusively for Pirate Radio City's playable HUD and dialogue UI.",
+      "Do keep all functional UI text at >=11px and all body-level notes/help items at >=12px.",
+      "Do place contextual descriptors (After hours / record shop, 00.00 FM / Field recording) below headings rather than above them.",
+      "Do separate daylight sections with 1px horizontal rules and keep elevation flat except on hover.",
+      "Do theme browser defaults (::selection, caret-color, :focus-visible, text-underline-offset, tabular-nums) from the active palette."
+    ],
+    "donts": [
+      "Don't stack kickers/eyebrows above h1–h3 headings anywhere on the site.",
+      "Don't nest bordered card containers inside other bordered cards (e.g., .panel inside .deck).",
+      "Don't apply zero-offset colored glows (box-shadow: 0 0 8px ..., colored blurred text-shadow) or hard zero-blur offset shadows (5px 6px 0).",
+      "Don't pair thick one-sided accent borders or inset stripes with rounded card corners (.quest-chip, .dialogue, .challenge-hud, kbd, .tape-label).",
+      "Don't use decorative repeating-linear-gradient / repeating-radial-gradient stripes or radial-gradient halos on dark backgrounds.",
+      "Don't pair hairline 1px borders with huge 60px diffuse drop shadows repeated across modal/card sets."
+    ]
+  }
+}
