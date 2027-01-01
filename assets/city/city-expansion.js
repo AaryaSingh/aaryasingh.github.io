@@ -134,6 +134,22 @@ window.expandPirateCity = function expandPirateCity(world) {
   for (const [i, sign] of ["SOUP", "NOODLES", "TEA", "CASSETTES", "REPAIRS", "RECORDS"].entries()) {
     building(9630 + (i % 3) * 555, i < 3 ? 2260 : 2760, 205, 110, i < 3 ? "ramen" : "vinyl", market, sign);
   }
+  // Fill Copper Night Market's open north (south of ridge cliff y=1904!) & south blocks with a gleaming skyscraper skyline!
+  for (const [bx, by, bw, bh, kind, col, sign, hgt] of [
+    [9560, 1916, 310, 148, "skyscraper", "#ffc284", "COPPER ONE", 142],
+    [9990, 1916, 280, 148, "skyscraper", "#f59ab1", "LANTERN HQ", 128],
+    [10410, 1916, 340, 148, "skyscraper", "#91e9ed", "SPICE TOWER", 150],
+    [10890, 1916, 260, 148, "skyscraper", "#c2a8ff", "KILN PLAZA", 122],
+    [11220, 1916, 230, 148, "tower", "#ffc284", "TEA LOFTS", 86],
+    [9560, 3490, 320, 220, "skyscraper", "#ff85bc", "AMBER SPIRE", 148],
+    [9970, 3510, 300, 210, "skyscraper", "#ffc284", "MARKET CTR", 134],
+    [10360, 3540, 290, 190, "skyscraper", "#91adff", "BRASS LOFT", 120],
+    [11145, 3505, 295, 215, "skyscraper", "#81ded8", "EAST CROWN", 140],
+  ]) building(bx, by, bw, bh, kind, col, sign, hgt);
+  for (const [lx, ly, c] of [
+    [9930, 2068, "#ffc284"], [10345, 2068, "#f59ab1"], [10820, 2068, "#91e9ed"],
+    [9930, 3760, "#ff85bc"], [10320, 3760, "#ffc284"], [11095, 3760, "#81ded8"],
+  ]) LAMPS.push({ x: lx, y: ly, c });
   for (const [i, x] of [9710, 9950, 10200, 10580, 10830, 11195].entries()) {
     PROPS.push({ kind: "market-stall", x, y: 2575 + (i % 2) * 10,
       c: ["#ad4d68", "#44958b", "#b97346"][i % 3] });
@@ -332,6 +348,9 @@ window.expandPirateCity = function expandPirateCity(world) {
     return { interiorId: id, door, itemColor: color };
   }
 
+  // --- SALTPINE RESERVE: upper/middle-class coastal residential neighborhood ---
+  const saltClub = building(-480, 5110, 270, 158, "tower", "#8fd4d0", "SALTPINE CLUB", 64);
+
   const doors = [
     room("east-archive", "Record Archive", exchange, market, [
       { kind: "board", x: 210, y: 22, w: 240, h: 28, c: market, label: "LOCAL RELEASES" },
@@ -390,6 +409,12 @@ window.expandPirateCity = function expandPirateCity(world) {
       { x: 256, y: 284, upgrade: "boat", tab: "tier", art: "propeller", label: "Harbor Launch Tiers", note: "Select any unlocked hull tier. Higher tiers add twin props, hydrofoils, and twin jets." },
       { x: 404, y: 284, upgrade: "boat", tab: "look", art: "spray", label: "Paint & Hull Art", note: "Customize hull colors and deck liveries. Connect more relays for fancier designs!" },
     ]),
+    room("saltpine-club", "Saltpine Clubhouse", saltClub, "#8fd4d0", [
+      { kind: "board", x: 176, y: 22, w: 308, h: 28, c: "#8fd4d0", label: "SALTPINE NEIGHBORHOOD BOARD" },
+      { kind: "turntable", x: 96, y: 124, w: 160, h: 46, c: "#a5d995" },
+      { kind: "crate", x: 398, y: 122, w: 174, h: 50, c: "#3f5f56", label: "PORCH VINYL" },
+      { kind: "bench", x: 214, y: 238, w: 232, h: 32, c: "#6a4c3e" },
+    ], { x: 330, y: 288, art: "paper", label: "Read HOA fine notices", note: "Fourteen 'Quiet Hours' fines issued on one block in a week. Clara stamped '00.00 FM' across the back of every single envelope." }),
   ];
 
   const ferryStops = [
@@ -401,23 +426,46 @@ window.expandPirateCity = function expandPirateCity(world) {
     { id: "ferry-lantern", name: "Far Lantern", x: 6810, y: 7750, color: lantern },
   ];
 
+  for (const [bx, by, bw, bh, kind, col, sign, hgt] of [
+    [-1460, 4560, 260, 152, "apartment", "#a8c7a0", "CEDAR VILLA", 56],
+    [-520, 4520, 270, 156, "bodega", "#f0c49a", "COVE HOUSE", 54],
+    [-1480, 5140, 280, 160, "apartment", "#c7b6e8", "PINE MANOR", 60],
+    [-1470, 5860, 270, 156, "apartment", "#f2b6a0", "TERRACE HOME", 56],
+    [-480, 5840, 265, 152, "bodega", "#e6d68a", "SALT COTTAGE", 52],
+    [-1390, 6460, 260, 148, "apartment", "#9edcf2", "DUNE LODGE", 52],
+  ]) building(bx, by, bw, bh, kind, col, sign, hgt);
+  site("saltpine-gazebo", "Saltpine Gazebo", -820, 5600, "#a5d995",
+    "Neighbors meet under this gazebo whenever the Bureau posts another Quiet Hours fine.", "chimes");
+  person("Clara", -630, 5580, "#a5d995",
+    "Welcome to Saltpine Reserve! Quiet folks live here, sure—doesn't mean we want the Bureau silencing our porch radios.");
+  for (const [lx, ly, c] of [
+    [-935, 5495, "#ffe5a3"], [-705, 5495, "#ffe5a3"], [-935, 5705, "#ffe5a3"], [-705, 5705, "#ffe5a3"],
+    [-900, 4740, "#ffe5a3"], [-735, 4740, "#ffe5a3"], [-900, 6160, "#ffe5a3"], [-735, 6160, "#ffe5a3"],
+    [-490, 6575, "#f7e6c4"], [60, 6670, "#f7e6c4"],
+  ]) LAMPS.push({ x: lx, y: ly, c });
+  for (const [bx, by] of [[-935, 5575], [-715, 5650], [-1280, 4765], [-380, 4725], [-1260, 6060], [-360, 6040]]) {
+    BENCHES.push({ x: bx, y: by, orient: "h" });
+  }
+  STRING_LIGHTS.push(
+    { x1: -935, y1: 5470, x2: -705, y2: 5470, c: "#ffe5a3" },
+    { x1: -935, y1: 5690, x2: -705, y2: 5690, c: "#a5d995" }
+  );
+
   const westSpitTrees = [
-    [-1560, 4520, 26, "pine"], [-990, 4580, 24, "pine"],
-    [-1540, 5180, 27, "pine"], [-980, 5260, 25, "teal"],
-    [-1490, 5940, 26, "teal"], [-990, 5920, 24, "gold"],
-    [-1390, 6500, 25, "gold"], [-840, 6940, 24, "sakura"],
-    [-260, 6940, 26, "gold"], [140, 6900, 24, "sakura"],
-    [-420, 6450, 24, "gold"], [60, 6460, 23, "sakura"],
+    [-1580, 4440, 27, "pine"], [-1120, 4590, 24, "sakura"], [-140, 4470, 25, "pine"], [-110, 4740, 23, "gold"],
+    [-1590, 5040, 28, "pine"], [-1120, 5190, 24, "teal"], [-110, 5140, 25, "pine"], [-110, 5480, 24, "sakura"],
+    [-1580, 5780, 27, "teal"], [-1115, 5920, 24, "gold"], [-110, 5880, 25, "pine"], [-100, 6150, 24, "teal"],
+    [-1550, 6390, 26, "pine"], [-1060, 6540, 24, "sakura"], [-1380, 6860, 27, "pine"], [-1080, 7090, 25, "pine"],
+    [-580, 7100, 26, "gold"], [-180, 7060, 24, "pine"], [80, 7090, 23, "gold"],
+    [-420, 6290, 24, "gold"], [80, 6410, 23, "sakura"],
   ];
   for (const [x, y, r, kind] of westSpitTrees) TREES.push({ x, y, r, kind });
 
   const districtById = new Map(DISTRICTS.map((entry) => [entry.id, entry]));
   const outerHarbor = { id: "outer-harbor", name: "Outer Harbor", color: "#81ded8" };
   function edgeDistrict(x, y) {
-    if (y >= 4200 && y <= 7150 && x >= -1720 && x <= 560 && (x <= -820 || y >= 6240)) {
-      return y < 5600
-        ? { id: "west-foothills", name: "Ironcrag Foothills", color: "#89b88e" }
-        : { id: "driftwood-causeway", name: "Driftwood Causeway", color: "#5ce1d6" };
+    if (y >= 4200 && y <= 7420 && x >= -1760 && x <= 210) {
+      return { id: "saltpine-reserve", name: "Saltpine Reserve", color: "#89b88e" };
     }
     if (y >= 6200) return outerHarbor;
     if (x < -1700) return { id: "ironcrag", name: "Ironcrag Peaks", color: "#b7c9d9" };

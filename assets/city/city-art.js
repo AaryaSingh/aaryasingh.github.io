@@ -148,6 +148,90 @@
   }
 
   function building(b) {
+    if (b.kind === "skyscraper") {
+      const w=Math.round(b.w/2), h=Math.round(b.h/2), wall=Math.max(48,Math.round(b.hgt/2));
+      const padTop=34, base=h+wall, mid=Math.floor(w/2);
+      const {canvas,g,rect,oval,line,rnd,light}=painter(w+36,base+padTop+18,b.x*17+b.y);
+      g.translate(12,padTop);
+      const accent=b.accent||"#91e9ed";
+      const glassDark="#141d33", glassMid="#1f3152", glassHi="#355582";
+      // Deep drop shadow grounding the skyscraper base
+      rect(7,wall+6,w+5,h+2,"#0a091cb0");
+      // Main glass curtain-wall shaft
+      rect(0,h,w,wall,ink);
+      rect(1,h,w-2,wall-2,glassDark);
+      // Subtle vertical steel curtain mullions & sky reflection diagonal streaks
+      for(let x=2;x<w-2;x+=7) {
+        rect(x,h+1,5,wall-3,(x%14===2)?glassMid:glassDark);
+        rect(x,h+1,1,wall-3,"#5e82ad55");
+      }
+      for(let i=0;i<5;i++){
+        const sx=6+rnd(Math.max(8,w-24));
+        for(let y=h+2;y<base-12;y+=3) rect(sx+Math.floor((y-h)*0.22),y,3,2,"#86b8e024");
+      }
+      // Illuminated office window bands + dark moody floors
+      for(let y=h+5;y<base-18;y+=6){
+        const bandLit=rnd(5)>0;
+        for(let x=4;x<w-8;x+=8){
+          const lit=bandLit && rnd(4)>0;
+          const col=lit?(rnd(6)===0?accent:rnd(3)===0?"#ffefc2":"#7ec8e8"):"#101728";
+          rect(x,y,5,3,col);
+          if(lit && rnd(4)===0) light(x+2,y+1,9,accent+"44");
+        }
+      }
+      // Double-height glowing lobby & glass entrance canopy at ground level
+      rect(0,base-16,w,16,ink);
+      rect(1,base-15,w-2,14,"#1c2742");
+      for(let x=4;x<w-6;x+=10){
+        rect(x,base-12,7,11,"#2f4c6e");
+        rect(x+1,base-11,5,6,"#ffe7b8");
+      }
+      rect(mid-11,base-14,22,14,ink);
+      rect(mid-9,base-12,18,12,accent);
+      rect(mid-7,base-10,14,10,"#fff6dd");
+      rect(mid,base-12,1,12,ink);
+      rect(mid-14,base-15,28,2,ink); rect(mid-13,base-14,26,1,accent);
+      light(mid,base-4,24,accent+"66");
+      // Vertical neon trim ribs along corners
+      rect(0,h,2,wall,accent); rect(w-2,h,2,wall,accent);
+      // Setback glass crown roof terrace
+      rect(-2,0,w+4,h+2,ink);
+      rect(0,1,w,h-1,"#1e2944");
+      rect(2,3,w-4,h-5,glassMid);
+      rect(-2,h-2,w+4,3,ink); rect(-1,h-1,w+2,1,accent);
+      rect(-2,0,w+4,2,accent);
+      // Recessed mechanical penthouse + illuminated skylight OR rooftop helipad
+      const pw=Math.max(20,Math.floor(w*0.58)), ph=Math.max(12,Math.floor(h*0.46));
+      const px=Math.floor((w-pw)/2), py=Math.floor((h-ph)/2);
+      rect(px-1,py-1,pw+2,ph+2,ink); rect(px,py,pw,ph,"#172138");
+      rect(px+2,py+2,pw-4,ph-4,"#273859");
+      for(let x=px+5;x<px+pw-6;x+=8) rect(x,py+4,4,ph-8,glassHi);
+      if (w >= 96 && h >= 58) {
+        // Stylized rooftop helipad circle with soft H mark
+        const hx=px+pw+Math.min(18,Math.floor((w-px-pw)/2));
+        if (hx+12<w) {
+          const hy=Math.floor(h/2);
+          oval(hx,hy,9,9,ink); oval(hx,hy,8,8,"#2b344d");
+          rect(hx-3,hy-3,1,7,cream); rect(hx+2,hy-3,1,7,cream); rect(hx-3,hy,6,1,cream);
+        }
+      }
+      // Tall twin rooftop communication spire & aviation beacon
+      const sx=Math.floor(w*0.24), sx2=w-sx;
+      line(sx,py,sx,-24,ink,3); line(sx,py,sx,-24,"#9fb3cc",1);
+      rect(sx-5,-15,11,1,accent); rect(sx-3,-9,7,1,gold);
+      oval(sx,-25,2,2,"#ff5d8f"); light(sx,-25,11,"#ff5d8f88");
+      line(sx2,py+3,sx2,-12,ink,2); line(sx2,py+3,sx2,-12,"#86a2c2",1);
+      rect(sx2-1,-13,2,2,accent);
+      // Glowing rooftop skyscraper sign plaque
+      if (b.sign) {
+        const sw=Math.min(w-8,b.sign.length*5+14);
+        rect(mid-sw/2,h-12,sw,11,ink); rect(mid-sw/2+1,h-11,sw-2,9,accent);
+        rect(mid-sw/2+2,h-10,sw-4,7,"#12192e");
+        g.font="bold 7px monospace";g.textAlign="center";g.fillStyle=cream;
+        g.fillText(b.sign,mid,h-4,sw-5);
+      }
+      return {canvas,drawX:b.x-24,drawY:b.y+b.h-2*(base+padTop)};
+    }
     const w=Math.round(b.w/2), h=Math.round(b.h/2), wall=Math.max(17,Math.round(b.hgt/2));
     const {canvas,g,rect,oval,line,rnd,light}=painter(w+36,h+wall+56,b.x*17+b.y);
     g.translate(12,22);

@@ -20,6 +20,7 @@ window.CityBureau = (() => {
     { id: "p_ridge", x: 6160, y: 345, label: "Terrace Pillar", dist: "North Highlands" },
     { id: "p_brass", x: 4725, y: 5475, label: "Bell Isle Post", dist: "Brass Bell Isle" },
     { id: "p_cove", x: 1120, y: 6820, label: "Shell Stage Post", dist: "Driftwood Cove" },
+    { id: "p_saltpine", x: -985, y: 5590, label: "Club Gazebo Post", dist: "Saltpine Reserve" },
   ];
 
   // 2 roaming Bureau patrol units (honk [H] nearby to lure them off their route for 4.5s!)

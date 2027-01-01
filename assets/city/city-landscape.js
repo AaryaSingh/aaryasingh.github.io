@@ -126,7 +126,7 @@ window.CityLandscape = (() => {
         h.y + h.h >= v.y && h.y <= v.y + v.h)
       .map((v) => [v.x + v.w / 2, h.y + h.h / 2, v.w, h.h]));
 
-    const waterfront = terrain.southBank.filter(([x]) => x >= -1150 && x <= 13430)
+    const waterfront = terrain.southBank.filter(([x]) => x >= 200 && x <= 13430)
       .map(([x, y]) => [x, y - 58]);
 
     return { paths, stops, junctions, waterfront };
@@ -204,10 +204,10 @@ window.CityLandscape = (() => {
   }
 
   function mountains(ctx, terrain, bounds) {
-    const { x, y, size, canalY } = bounds;
-    if (x > -1580 || y > canalY) return;
+    const { x, y, size, maxY = 8400 } = bounds;
+    if (x > -1580 || y > maxY) return;
     ctx.save();
-    const top = Math.floor((y - 220) / 40) * 40, foot = Math.min(canalY + 15, y + size + 220);
+    const top = Math.floor((y - 220) / 40) * 40, foot = Math.min(maxY + 15, y + size + 220);
     const lip = [];
     for (let yy = top; yy < foot; yy += 40) lip.push([terrain.mountainFaceX(yy), yy]);
     lip.push([terrain.mountainFaceX(foot), foot]);

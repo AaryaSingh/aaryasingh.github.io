@@ -314,7 +314,7 @@
   let dialogueTimer = 0;
   let toastTimer = 0;
   let mapDirty = true, mapX, mapY, mapHeading, lastMapFrame = -Infinity;
-  if (state.questProgress.lead >= 2) removeMarketPatrol();
+  if (state.questProgress.lead >= 3) removeMarketPatrol();
   let minimapOpen = true;
   let waypoint = null;
   let atlasZoom = false;
@@ -2687,7 +2687,7 @@
     }
     if (pierVisible) renderables.push({ type: "gantry", y: gy });
     for (const b of BUILDINGS) {
-      if (b.x + b.w + 54 < minX || b.x - 54 > maxX || b.y + b.h + b.hgt + 54 < minY || b.y - b.hgt - 54 > maxY) continue;
+      if (b.x + b.w + 54 < minX || b.x - 54 > maxX || b.y + b.h + b.hgt + 54 < minY || b.y - b.hgt - 96 > maxY) continue;
       renderables.push({ type: "bldg", y: b.y + b.h, obj: b });
     }
     if (TOWER.x + 240 > minX && TOWER.x - 240 < maxX && TOWER.y + 110 > minY && TOWER.y - 660 < maxY) {
@@ -2757,6 +2757,10 @@
           ctx.beginPath(); ctx.arc(vx, vy, 24, now * 2.2, now * 2.2 + 1.2); ctx.strokeStyle = "rgba(249,240,219,0.55)"; ctx.stroke();
         } else if (o.kind === "tower" && Math.sin(now * 4 + o.x) > 0.25) {
           ctx.fillStyle = "#ff5d8f"; ctx.beginPath(); ctx.arc(o.x + 28, o.y + 24 - o.hgt, 3.4, 0, Math.PI * 2); ctx.fill();
+        } else if (o.kind === "skyscraper" && Math.sin(now * 3.5 + o.x * 0.01) > 0.1) {
+          const sx = o.x - 24 + 2 * (12 + Math.floor(Math.round(o.w / 2) * 0.24));
+          const baseY = o.y + o.h - 2 * Math.max(48, Math.round(o.hgt / 2)) - o.h - 50;
+          ctx.fillStyle = "#ff5d8f"; ctx.beginPath(); ctx.arc(sx, baseY, 4.2, 0, Math.PI * 2); ctx.fill();
         }
       } else if (item.type === "bus") {
         challenges.drawBus(ctx, o);

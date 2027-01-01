@@ -654,9 +654,7 @@
         }
       }
 
-      landscape.mountains(g, terrain, { x: x0, y: y0, size: CHUNK, canalY: CANAL_Y });
-
-      // The lake and boardwalk meet the falls at the foot of the cliffs.
+      // Lake and falls sit right at the foot of the continuous western mountain range.
       if (LAKE && x0 + CHUNK > LAKE.x - 80 && x0 < LAKE.x + LAKE.w + 80 && y0 + CHUNK > LAKE.y - 80 && y0 < LAKE.y + LAKE.h + 80) {
         const lcx = LAKE.x + LAKE.w / 2, lcy = LAKE.y + LAKE.h / 2;
         const shorePoly = terrain.lakeWater.points;
@@ -1032,40 +1030,47 @@
           g.fillRect(PIER.x, PIER.y, PIER.w, PIER.h);
           g.strokeStyle = "#8a685e"; g.lineWidth = 3; g.strokeRect(PIER.x + 1, PIER.y + 1, PIER.w - 2, PIER.h - 2);
         }
-        // Organic L-shaped coastal peninsula linking Ironcrag Foothills to Driftwood Cove!
-        const spit = terrain.westIsthmus;
-        if (spit && x0 < spit.maxX + 90 && x0 + CHUNK > spit.minX - 90 && y0 < spit.maxY + 90 && y0 + CHUNK > spit.minY - 90) {
+        // Smooth organic coastal district "Saltpine Reserve" + Driftwood Cove dune transition!
+        const sp = terrain.saltpine, spPoly = terrain.westIsthmus.points;
+        const inSp = sp && x0 < sp.x + sp.w + 180 && x0 + CHUNK > sp.x - 40 && y0 < sp.y + sp.h + 100 && y0 + CHUNK > sp.y - 40;
+        const traceSaltpineOcean = (ctx) => {
+          ctx.beginPath();
+          let down = false;
+          for (const [px, py] of spPoly) {
+            const onSea = px > -1820 && py > terrain.southShoreY(px) - 8 && !(px > 180 && py > 6100 && py < 7370);
+            if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
+            else down = false;
+          }
+        };
+        if (inSp) {
           g.save();
-          tracePoly(g, spit.points);
-          g.lineJoin = "round";
-          g.strokeStyle = "rgba(86, 206, 208, 0.36)"; g.lineWidth = 64; g.stroke();
-          g.strokeStyle = "#c2f2ee"; g.lineWidth = 24; g.stroke();
-          const spitGrad = g.createLinearGradient(0, 4200, 0, 6860);
-          spitGrad.addColorStop(0, "#3d5044");
-          spitGrad.addColorStop(0.45, "#747d64");
-          spitGrad.addColorStop(0.75, "#c5a673");
-          spitGrad.addColorStop(1, "#e0b878");
-          g.fillStyle = spitGrad; g.fill();
+          // Outer turquoise ocean halo & foam strictly along exposed east/south sea edge
+          g.lineJoin = "round"; g.lineCap = "round";
+          traceSaltpineOcean(g);
+          g.strokeStyle = "rgba(86, 206, 208, 0.34)"; g.lineWidth = 76; g.stroke();
+          g.strokeStyle = "#c2f2ee"; g.lineWidth = 28; g.stroke();
+          // Solid matte coastal-pine turf with soft feathered north edge into Ironcrag Foothills
+          tracePoly(g, spPoly);
+          const nGrad = g.createLinearGradient(0, 4040, 0, 4340);
+          nGrad.addColorStop(0, "rgba(47, 71, 63, 0)");
+          nGrad.addColorStop(1, "rgba(47, 71, 63, 1)");
+          g.fillStyle = nGrad; g.fill();
           g.save(); g.clip();
-          for (let i = 0; i < 110; i++) {
-            const sx = spit.minX + Math.floor(hash(i * 37 + x0) * (spit.maxX - spit.minX));
-            const sy = spit.minY + Math.floor(hash(i * 53 + y0) * (spit.maxY - spit.minY));
-            if (sx < x0 - 10 || sx > x0 + CHUNK + 10 || sy < y0 - 10 || sy > y0 + CHUNK + 10) continue;
-            const sandy = sy > 5950;
-            g.fillStyle = sandy ? (i % 4 === 0 ? "#fff4dc" : "#c79a5e") : (i % 3 === 0 ? "#697e60" : "#2d3c34");
-            g.fillRect(sx, sy, i % 5 === 0 ? 8 : 4, 3);
-          }
-          // Winding coastal footpath linking Foothills -> Driftwood Cove west beach
-          if (terrain.westTrail) {
-            landscape.path(g, terrain.westTrail);
-            g.lineCap = "round"; g.lineJoin = "round";
-            g.strokeStyle = "rgba(130, 96, 66, 0.65)"; g.lineWidth = 52; g.stroke();
-            g.strokeStyle = "rgba(218, 190, 142, 0.5)"; g.lineWidth = 4; g.setLineDash([12, 16]); g.stroke();
-            g.setLineDash([]);
-          }
+          g.fillStyle = "#2f473f";
+          g.fillRect(sp.x - 10, 4338, sp.w + 40, sp.h + 100);
+          // Subtle thin sandy rim strictly along ocean-facing east/south curves
+          traceSaltpineOcean(g);
+          g.strokeStyle = "#d9ba84"; g.lineWidth = 26; g.stroke();
           g.restore();
-          tracePoly(g, spit.points);
-          g.strokeStyle = "#f2dfb8"; g.lineWidth = 4; g.stroke();
+          // Matte moss/pine tufts across Saltpine Reserve
+          for (let i = 0; i < 120; i++) {
+            const gx = sp.x + Math.floor(hash(i * 37 + x0) * (sp.w - 20));
+            const gy = sp.y + Math.floor(hash(i * 53 + y0) * (sp.h - 20));
+            if (gx < x0 - 10 || gx > x0 + CHUNK + 10 || gy < y0 - 10 || gy > y0 + CHUNK + 10) continue;
+            if (gx > 220 && gy > 6020) continue;
+            g.fillStyle = i % 7 === 0 ? "#4d6b57" : i % 3 === 0 ? "#385449" : "#253a33";
+            g.fillRect(gx, gy, i % 5 === 0 ? 10 : 5, 3);
+          }
           g.restore();
         }
         for (const [idx, isl] of (ISLANDS || [ISLAND]).entries()) {
@@ -1075,27 +1080,61 @@
             const foamPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
             const landPoly = terrain.islandShapes.get(isl.id).points;
             if (isl.id === "driftwood") {
-              // Sunny organic sandy lagoon island (no sharp rectangle!)
-              tracePoly(g, haloPoly); g.fillStyle = "rgba(86, 206, 208, 0.4)"; g.fill();
+              // Sunny organic sandy lagoon island joining Saltpine Reserve cleanly!
+              tracePoly(g, haloPoly); g.fillStyle = "rgba(86, 206, 208, 0.36)"; g.fill();
               tracePoly(g, foamPoly); g.fillStyle = "#c2f2ee"; g.fill();
               tracePoly(g, landPoly); g.fillStyle = "#e0b878"; g.fill();
               g.save(); g.clip();
+              // Smooth seamless pine -> olive -> dune -> sand border transition (no crescent seam!)
+              const dGrad = g.createLinearGradient(170, 0, 720, 0);
+              dGrad.addColorStop(0, "#2f473f");
+              dGrad.addColorStop(0.26, "#4c6345");
+              dGrad.addColorStop(0.52, "#87905a");
+              dGrad.addColorStop(0.78, "#c9ad72");
+              dGrad.addColorStop(1, "rgba(224, 184, 120, 0)");
+              g.fillStyle = dGrad;
+              g.fillRect(150, 6000, 600, 1520);
+              const borderCols = ["#2f473f", "#4c6345", "#768254", "#ab9763", "#c9ad72"];
+              for (let i = 0; i < 190; i++) {
+                const bx = 120 + hash(i * 41 + 19) * 560;
+                const by = 6020 + hash(i * 67 + 23) * 1460;
+                if (bx < x0 - 95 || bx > x0 + CHUNK + 95 || by < y0 - 95 || by > y0 + CHUNK + 95) continue;
+                const t = Math.max(0, Math.min(1, (bx - 160) / 480 + (hash(i * 13) - 0.5) * 0.3));
+                const band = Math.min(borderCols.length - 1, Math.floor(t * borderCols.length));
+                const rx = 28 + hash(i * 29 + 7) * 56;
+                const ry = 18 + hash(i * 53 + 11) * 34;
+                g.fillStyle = borderCols[band];
+                g.globalAlpha = band === 0 ? 0.58 : 0.45;
+                g.beginPath(); g.ellipse(bx, by, rx, ry, (hash(i * 17) - 0.5) * 0.6, 0, Math.PI * 2); g.fill();
+              }
+              g.globalAlpha = 1;
               for (let i = 0; i < 420; i++) {
                 const sx = isl.x + 12 + Math.floor(hash(i * 19 + isl.x) * (isl.w - 24));
                 const sy = isl.y + 12 + Math.floor(hash(i * 31 + isl.y) * (isl.h - 24));
+                if (sx < 400 && hash(i * 11) > 0.35) continue;
                 g.fillStyle = i % 9 === 0 ? "#fff4dc" : i % 5 === 0 ? "#f2cfa0" : "#c79a5e";
                 g.fillRect(sx, sy, i % 5 === 0 ? 10 : 4, 2);
               }
               g.fillStyle = "#a87954";
-              g.fillRect(isl.x + 70, isl.y + isl.h / 2 - 26, isl.w - 140, 52);
-              g.fillRect(isl.x + isl.w / 2 - 28, isl.y + 50, 56, isl.h - 100);
+              g.fillRect(isl.x + 190, isl.y + isl.h / 2 - 26, isl.w - 280, 52);
+              g.fillRect(isl.x + isl.w / 2 - 28, isl.y + 60, 56, isl.h - 120);
               g.strokeStyle = "#f7e6c4"; g.lineWidth = 2;
-              g.strokeRect(isl.x + 70, isl.y + isl.h / 2 - 26, isl.w - 140, 52);
+              g.strokeRect(isl.x + 190, isl.y + isl.h / 2 - 26, isl.w - 280, 52);
               g.fillStyle = "rgba(255,133,188,0.2)";
               g.beginPath(); g.arc(1210, 6810, 92, 0, Math.PI * 2); g.fill();
               g.strokeStyle = "#ff85bc"; g.lineWidth = 3; g.stroke();
               g.restore();
-              tracePoly(g, landPoly); g.strokeStyle = "#f7e6c4"; g.lineWidth = 4; g.stroke();
+              // Paint thin sea-rim along ocean-exposed sand edges only (keeps west dune transition seamless!)
+              g.save();
+              tracePoly(g, landPoly);
+              g.strokeStyle = "#f7e6c4"; g.lineWidth = 4;
+              g.beginPath();
+              for (const [px, py] of landPoly) {
+                if (px > 420) g.lineTo(px, py);
+                else g.moveTo(px, py);
+              }
+              g.stroke();
+              g.restore();
             } else {
               // Organic rock ledges, surf foam and themed island ground!
               tracePoly(g, haloPoly); g.fillStyle = "rgba(96, 178, 178, 0.28)"; g.fill();
@@ -1139,6 +1178,30 @@
         }
       }
 
+      // Paved Saltpine Reserve residential avenue + garden roundabout drawn ABOVE dune transition!
+      if (terrain.westTrail && terrain.saltpine && x0 < 620 && x0 + CHUNK > -1060 && y0 < 6920 && y0 + CHUNK > 3040) {
+        g.save();
+        g.lineCap = "round"; g.lineJoin = "round";
+        const asphalt = g.createPattern(this.patterns.asphalt, "repeat") || "#211c30";
+        for (const [w, col] of [[78, "#414052"], [70, "#7c7985"], [58, asphalt]]) {
+          landscape.path(g, terrain.westTrail);
+          g.strokeStyle = col; g.lineWidth = w; g.stroke();
+        }
+        landscape.path(g, terrain.westTrail);
+        g.strokeStyle = "#e2cf8b66"; g.lineWidth = 2.5; g.setLineDash([16, 20]); g.stroke(); g.setLineDash([]);
+        if (terrain.saltpinePlaza) {
+          const pl = terrain.saltpinePlaza;
+          g.fillStyle = "#414052"; g.beginPath(); g.arc(pl.x, pl.y, pl.r + 10, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#7c7985"; g.beginPath(); g.arc(pl.x, pl.y, pl.r + 6, 0, Math.PI * 2); g.fill();
+          g.fillStyle = asphalt; g.beginPath(); g.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#3c5e4b"; g.beginPath(); g.arc(pl.x, pl.y, pl.r * 0.48, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "#d9ba84"; g.lineWidth = 3; g.stroke();
+          // Cozy radial stone pavers around the Saltpine Gazebo garden ring
+          g.strokeStyle = "rgba(249,240,219,0.22)"; g.lineWidth = 2;
+          g.beginPath(); g.arc(pl.x, pl.y, pl.r * 0.48 - 10, 0, Math.PI * 2); g.stroke();
+        }
+        g.restore();
+      }
       // Scattered petals and a diagonal shadow anchor each tree to the paving.
       for (const tr of this.W.TREES) {
         if(tr.x < x0-110 || tr.x > x0+CHUNK+80 || tr.y < y0-64 || tr.y > y0+CHUNK+60) continue;
@@ -1184,6 +1247,9 @@
         }
         g.restore();
       }
+      // Continuous western Ironcrag Peaks mountain range spanning the entire map height (including up north!)
+      landscape.mountains(g, terrain, { x: x0, y: y0, size: CHUNK, maxY: this.W.WORLD.h + 240 });
+
       // Closed East Highway Bridge extending OVERPASS HWY seamlessly across the SE ocean edge!
       const eb = terrain.eastBridge;
       if (eb && x0 < eb.x + eb.w + 20 && x0 + CHUNK > eb.x - 20 && y0 < eb.y + eb.h + 36 && y0 + CHUNK > eb.y - 24) {

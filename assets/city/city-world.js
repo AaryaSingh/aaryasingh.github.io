@@ -172,19 +172,19 @@
     { x: 775, y: 1120, w: 195, h: 115, roof: "#1b2b27", wall: "#12201d", accent: "#d4ee91", hgt: 40, kind: "subway", sign: "METRO" },
     { x: 1245, y: 1120, w: 185, h: 118, roof: "#241e3b", wall: "#1b1530", accent: "#d4ee91", hgt: 48, kind: "bodega", sign: "24H" },
     { x: 1265, y: 1380, w: 165, h: 115, roof: "#221c39", wall: "#18132c", accent: "#f5b17c", hgt: 44, kind: "ramen", sign: "SOBA" },
-    { x: 1875, y: 1135, w: 300, h: 230, roof: "#231e3d", wall: "#1b1531", accent: "#ff85bc", hgt: 68, kind: "tower" },
+    { x: 1875, y: 1135, w: 300, h: 230, roof: "#231e3d", wall: "#1b1531", accent: "#ff85bc", hgt: 132, kind: "skyscraper", sign: "HORIZON" },
     { x: 2245, y: 1135, w: 300, h: 230, roof: "#201c39", wall: "#18142e", accent: "#91adff", hgt: 62, kind: "apartment" },
     { x: 1875, y: 1410, w: 290, h: 120, roof: "#251c3c", wall: "#1b132f", accent: "#f5b17c", hgt: 46, kind: "bodega", sign: "CAFE" },
     { x: 2245, y: 1410, w: 290, h: 120, roof: "#211c3a", wall: "#18132e", accent: "#d4ee91", hgt: 46, kind: "ramen", sign: "RAMEN" },
 
     // --- NE Sky Arcade District ---
-    { x: 3045, y: 1135, w: 300, h: 230, roof: "#1c243a", wall: "#13192b", accent: "#91e9ed", hgt: 68, kind: "tower" },
+    { x: 3045, y: 1135, w: 300, h: 230, roof: "#1c243a", wall: "#13192b", accent: "#91e9ed", hgt: 136, kind: "skyscraper", sign: "STRATA" },
     { x: 3415, y: 1135, w: 300, h: 230, roof: "#231d3c", wall: "#1a142f", accent: "#ff85bc", hgt: 62, kind: "apartment" },
     { x: 3045, y: 1410, w: 290, h: 120, roof: "#241d3a", wall: "#1a142d", accent: "#f5b17c", hgt: 46, kind: "bodega", sign: "TEA" },
     { x: 3415, y: 1410, w: 290, h: 120, roof: "#1a2638", wall: "#111a29", accent: "#91e9ed", hgt: 48, kind: "arcade", sign: "SYNTH" },
     { x: 4185, y: 1120, w: 245, h: 118, roof: "#19263a", wall: "#111b2b", accent: "#91e9ed", hgt: 48, kind: "arcade", sign: "ARCADE" },
     { x: 4630, y: 1120, w: 205, h: 118, roof: "#231d3b", wall: "#1a142f", accent: "#c2a8ff", hgt: 52, kind: "ramen", sign: "BOBA" },
-    { x: 4930, y: 1120, w: 250, h: 230, roof: "#1f1b38", wall: "#16122c", accent: "#91e9ed", hgt: 64, kind: "tower" },
+    { x: 4930, y: 1120, w: 250, h: 230, roof: "#1f1b38", wall: "#16122c", accent: "#91e9ed", hgt: 124, kind: "skyscraper" },
     { x: 4195, y: 1380, w: 185, h: 115, roof: "#1c243a", wall: "#12182b", accent: "#91e9ed", hgt: 44, kind: "bodega", sign: "GAMES" },
 
     // --- Mid-West: Railyard Containers & Bodega Strip ---
@@ -193,14 +193,14 @@
     { x: 410, y: 1990, w: 140, h: 52, roof: "#382f22", wall: "#261f16", accent: "#e8c47c", hgt: 32, kind: "container" },
     { x: 1210, y: 1745, w: 220, h: 185, roof: "#241d3b", wall: "#1a142d", accent: "#ff85bc", hgt: 60, kind: "apartment" },
     { x: 1465, y: 1745, w: 205, h: 185, roof: "#271d36", wall: "#1c1329", accent: "#ffbd80", hgt: 56, kind: "ramen", sign: "NOODLES" },
-    { x: 1210, y: 1995, w: 460, h: 170, roof: "#211a36", wall: "#171128", accent: "#d4ee91", hgt: 52, kind: "tower" },
+    { x: 1210, y: 1995, w: 460, h: 170, roof: "#211a36", wall: "#171128", accent: "#d4ee91", hgt: 112, kind: "skyscraper" },
     { x: 1845, y: 1745, w: 165, h: 105, roof: "#2b1c34", wall: "#1f1227", accent: "#ffbd80", hgt: 46, kind: "bodega", sign: "BODEGA" },
     { x: 2030, y: 1745, w: 145, h: 105, roof: "#231c38", wall: "#19132b", accent: "#ff85bc", hgt: 50, kind: "ramen", sign: "IZAKAYA" },
     { x: 1855, y: 2055, w: 145, h: 98, roof: "#251c36", wall: "#1b132a", accent: "#f5b17c", hgt: 42, kind: "apartment" },
 
     // --- Mid-East: Echo Park Neighbors & Amphitheater ---
     { x: 3930, y: 1745, w: 220, h: 185, roof: "#231d3a", wall: "#19132d", accent: "#8ee6a8", hgt: 58, kind: "apartment" },
-    { x: 4185, y: 1745, w: 220, h: 185, roof: "#221f3d", wall: "#181530", accent: "#91e9ed", hgt: 66, kind: "tower" },
+    { x: 4185, y: 1745, w: 220, h: 185, roof: "#221f3d", wall: "#181530", accent: "#91e9ed", hgt: 126, kind: "skyscraper" },
     { x: 3930, y: 1995, w: 475, h: 170, roof: "#1f1c36", wall: "#161329", accent: "#c2a8ff", hgt: 52, kind: "apartment" },
 
     // --- SW: 24h Laundromat & Lantern Alley ---
@@ -208,19 +208,19 @@
     { x: 800, y: 2360, w: 228, h: 120, roof: "#2c1c40", wall: "#201230", accent: "#ff85bc", hgt: 48, kind: "laundromat", sign: "WASH" },
     { x: 1260, y: 2360, w: 190, h: 120, roof: "#291b36", wall: "#1d1228", accent: "#ffbd80", hgt: 46, kind: "ramen", sign: "LANTERN" },
     { x: 805, y: 2690, w: 220, h: 95, roof: "#231a37", wall: "#191229", accent: "#91adff", hgt: 42, kind: "apartment" },
-    { x: 1860, y: 2360, w: 340, h: 195, roof: "#211b36", wall: "#17122a", accent: "#d4ee91", hgt: 64, kind: "tower" },
+    { x: 1860, y: 2360, w: 340, h: 195, roof: "#211b36", wall: "#17122a", accent: "#d4ee91", hgt: 138, kind: "skyscraper", sign: "METRO PLAZA" },
     { x: 2265, y: 2360, w: 340, h: 195, roof: "#251c39", wall: "#1b132c", accent: "#ff85bc", hgt: 56, kind: "apartment" },
     { x: 1860, y: 2610, w: 340, h: 165, roof: "#221c38", wall: "#18132c", accent: "#91adff", hgt: 50, kind: "apartment" },
     { x: 2265, y: 2610, w: 340, h: 165, roof: "#211d3a", wall: "#17142e", accent: "#91e9ed", hgt: 48, kind: "bodega", sign: "TAPES" },
 
     // --- SE: Overpass Diner & Garage ---
-    { x: 2995, y: 2360, w: 340, h: 195, roof: "#241c38", wall: "#1a132c", accent: "#f5b17c", hgt: 64, kind: "tower" },
+    { x: 2995, y: 2360, w: 340, h: 195, roof: "#241c38", wall: "#1a132c", accent: "#f5b17c", hgt: 142, kind: "skyscraper", sign: "CENTRAL HQ" },
     { x: 3400, y: 2360, w: 340, h: 195, roof: "#201b36", wall: "#161229", accent: "#91e9ed", hgt: 56, kind: "apartment" },
     { x: 2995, y: 2610, w: 340, h: 165, roof: "#221d38", wall: "#18142b", accent: "#f5b17c", hgt: 50, kind: "bodega", sign: "RECORDS" },
     { x: 3400, y: 2610, w: 340, h: 165, roof: "#251c38", wall: "#1b132b", accent: "#8ee6a8", hgt: 48, kind: "apartment" },
     { x: 4135, y: 2360, w: 235, h: 120, roof: "#2f1f34", wall: "#211425", accent: "#f5b17c", hgt: 48, kind: "diner", sign: "DINER" },
     { x: 4585, y: 2360, w: 210, h: 120, roof: "#251d37", wall: "#1b1429", accent: "#f5b17c", hgt: 50, kind: "apartment" },
-    { x: 4935, y: 2360, w: 255, h: 210, roof: "#221c38", wall: "#18132b", accent: "#c2a8ff", hgt: 62, kind: "tower" },
+    { x: 4935, y: 2360, w: 255, h: 210, roof: "#221c38", wall: "#18132b", accent: "#c2a8ff", hgt: 122, kind: "skyscraper" },
     { x: 4585, y: 2675, w: 205, h: 105, roof: "#231c36", wall: "#191329", accent: "#91adff", hgt: 44, kind: "apartment" },
 
     // --- Outer Skyline Walls ---
@@ -228,7 +228,7 @@
     { x: 40, y: 1740, w: 155, h: 420, roof: "#1c1630", wall: "#140f24", accent: "#e8c47c", hgt: 60, kind: "tower" },
     { x: 40, y: 2360, w: 155, h: 420, roof: "#1b162f", wall: "#130f23", accent: "#ff85bc", hgt: 64, kind: "apartment" },
     { x: 5405, y: 1120, w: 155, h: 380, roof: "#1b162f", wall: "#130f23", accent: "#91e9ed", hgt: 64, kind: "apartment" },
-    { x: 5405, y: 1740, w: 155, h: 420, roof: "#1c1630", wall: "#140f24", accent: "#c2a8ff", hgt: 60, kind: "tower" },
+    { x: 5405, y: 1740, w: 155, h: 420, roof: "#1c1630", wall: "#140f24", accent: "#c2a8ff", hgt: 120, kind: "skyscraper" },
     { x: 5405, y: 2360, w: 155, h: 420, roof: "#1b162f", wall: "#130f23", accent: "#f5b17c", hgt: 64, kind: "apartment" },
   ];
 
@@ -786,15 +786,15 @@
       stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
       itemName: "", itemColor: "#91adff",
-      startLine: "Vale's jammer blocks Relay 05 with Quiet Hours posters! Head down the western foothills peninsula to Sunny at Driftwood Cove—she's printing our counter-stickers.",
-      activeLine: "Get counter-stickers from Sunny at Driftwood Cove, tag three Quiet Hours posters, then challenge CLERK VALE in Copper Night Market.",
+      startLine: "Vale's jammer blocks Relay 05 with Quiet Hours posters! Visit Clara at Saltpine Club—the Bureau fined her whole block, and she's printing counter-stickers.",
+      activeLine: "Get counter-stickers from Clara at Saltpine Reserve, tag three Quiet Hours posters, then challenge CLERK VALE in Copper Night Market.",
       turnInLine: "The static finally cleared! Tune Relay 05 to drop the lead.",
       steps: [
         {
-          type: "npc", npc: "Sunny",
-          hint: "Visit Sunny (Driftwood Cove)",
-          prompt: "Get counter-stickers from Sunny",
-          doneLine: "Sunny: Fresh 00.00 FM stickers! Start with the Shell Stage poster here, then tag two more to draw Clerk Vale out!",
+          type: "npc", npc: "Clara",
+          hint: "Visit Clara (Saltpine Reserve)",
+          prompt: "Get counter-stickers from Clara",
+          doneLine: "Clara: Fresh 00.00 FM stickers! Start with our Club Gazebo poster right here, then tag two more to draw Clerk Vale out!",
         },
         {
           type: "posters", count: 3,
@@ -1063,17 +1063,17 @@
     { x: 1330, y: 3730, w: 390, h: 160, roof: "#1e2638", wall: "#141b29", accent: "#79d8f0", hgt: 48, kind: "ramen", sign: "OYSTER" },
 
     // East Neon Midtown (x: 7440..9060, y: 2220..3880 — clear of MIDTOWN 7928..8032 & SUNSET 8580..8684!)
-    { x: 7460, y: 2250, w: 390, h: 170, roof: "#231c3d", wall: "#191330", accent: "#c2a8ff", hgt: 72, kind: "tower", sign: "CLUB" },
+    { x: 7460, y: 2250, w: 390, h: 170, roof: "#231c3d", wall: "#191330", accent: "#c2a8ff", hgt: 136, kind: "skyscraper", sign: "CLUB" },
     { x: 7460, y: 2460, w: 390, h: 145, roof: "#1c263b", wall: "#121a2c", accent: "#91e9ed", hgt: 56, kind: "arcade", sign: "NEON" },
-    { x: 8100, y: 2250, w: 400, h: 175, roof: "#211d3c", wall: "#17142e", accent: "#ff85bc", hgt: 78, kind: "tower", sign: "APEX" },
+    { x: 8100, y: 2250, w: 400, h: 175, roof: "#211d3c", wall: "#17142e", accent: "#ff85bc", hgt: 152, kind: "skyscraper", sign: "APEX" },
     { x: 8100, y: 2470, w: 400, h: 145, roof: "#241d3a", wall: "#1a142d", accent: "#f5b17c", hgt: 54, kind: "ramen", sign: "SUSHI" },
     { x: 8740, y: 2260, w: 300, h: 320, roof: "#201c3a", wall: "#16132d", accent: "#b38eff", hgt: 68, kind: "apartment" },
     { x: 7460, y: 2860, w: 390, h: 185, roof: "#1a2838", wall: "#111c29", accent: "#8ee6a8", hgt: 58, kind: "apartment" },
-    { x: 7460, y: 3090, w: 390, h: 160, roof: "#261c3d", wall: "#1c1330", accent: "#c2a8ff", hgt: 74, kind: "tower", sign: "PULSE" },
-    { x: 8100, y: 2860, w: 400, h: 190, roof: "#221e3e", wall: "#181531", accent: "#91adff", hgt: 76, kind: "tower", sign: "TOWER" },
+    { x: 7460, y: 3090, w: 390, h: 160, roof: "#261c3d", wall: "#1c1330", accent: "#c2a8ff", hgt: 140, kind: "skyscraper", sign: "PULSE" },
+    { x: 8100, y: 2860, w: 400, h: 190, roof: "#221e3e", wall: "#181531", accent: "#91adff", hgt: 148, kind: "skyscraper", sign: "TOWER" },
     { x: 8100, y: 3095, w: 400, h: 155, roof: "#261c38", wall: "#1c132b", accent: "#ff85bc", hgt: 50, kind: "bodega", sign: "BAR" },
-    { x: 8740, y: 2870, w: 300, h: 340, roof: "#1e223a", wall: "#15182c", accent: "#91e9ed", hgt: 66, kind: "tower" },
-    { x: 7460, y: 3490, w: 390, h: 195, roof: "#251d3d", wall: "#1b142f", accent: "#c2a8ff", hgt: 70, kind: "tower", sign: "ECHO" },
+    { x: 8740, y: 2870, w: 300, h: 340, roof: "#1e223a", wall: "#15182c", accent: "#91e9ed", hgt: 126, kind: "skyscraper" },
+    { x: 7460, y: 3490, w: 390, h: 195, roof: "#251d3d", wall: "#1b142f", accent: "#c2a8ff", hgt: 128, kind: "skyscraper", sign: "ECHO" },
     { x: 7460, y: 3730, w: 390, h: 160, roof: "#1f2438", wall: "#161a2b", accent: "#80f0d8", hgt: 52, kind: "bodega", sign: "CAFE" },
     { x: 8100, y: 3490, w: 400, h: 195, roof: "#231d3c", wall: "#19142e", accent: "#f5b17c", hgt: 66, kind: "apartment" },
     { x: 8100, y: 3730, w: 400, h: 160, roof: "#1b2438", wall: "#12192b", accent: "#91e9ed", hgt: 54, kind: "vinyl", sign: "DUB" },
@@ -1280,14 +1280,14 @@
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Valve Bell", itemColor: "#ffd166",
     startLine: "SIREN-4 took the Valve Bell and vanished into the west fog! Ask Ranger Pike at Ironcrag Foothills—his lookout ridge overlooks the whole western bay.",
-    activeLine: "Spot SIREN-4 via Ranger Pike (Ironcrag Foothills), follow the western peninsula to Captain Fizz (Driftwood Cove), then beat her in the Atoll Boat Race.",
+    activeLine: "Spot SIREN-4 via Ranger Pike (Ironcrag Foothills), head south through Saltpine Reserve to Captain Fizz (Driftwood Cove), then beat her in the Atoll Boat Race.",
     turnInLine: "That bell rings clear across the harbor! Tune Relay 06 to drop the brass.",
     steps: [
       {
         type: "npc", npc: "Ranger Pike",
         hint: "Ask Ranger Pike (Ironcrag Foothills)",
         prompt: "Ask Ranger Pike where SIREN-4 went",
-        doneLine: "Ranger Pike: Spotted her cutter rounding the western spit! Follow the coastal peninsula south to Driftwood Cove and warn Captain Fizz.",
+        doneLine: "Ranger Pike: Spotted her cutter rounding the cove! Head south through Saltpine Reserve to Driftwood Cove and warn Captain Fizz.",
       },
       {
         type: "npc", npc: "Captain Fizz",
@@ -1442,38 +1442,21 @@
     return DISTRICTS[0];
   }
 
-  // Shared deterministic organic coastline & island polygon helpers (reused by city-graphics.js & city-map.js!)
+  // Shared deterministic rounded organic coastline helper (no 90° box corners on islands!)
   function organicIslandPoly(x, y, w, h, seed = 1, pad = 18, amp = 26) {
-    const pts = [];
     const rx = x - pad, ry = y - pad, rw = w + pad * 2, rh = h + pad * 2;
-    const stepsX = Math.max(6, Math.round(rw / 130));
-    const stepsY = Math.max(5, Math.round(rh / 130));
-    const wave = (t, ph) =>
-      Math.max(0, 0.52 + 0.3 * Math.sin(t * Math.PI * 3.0 + ph) + 0.18 * Math.sin(t * Math.PI * 7.0 + ph * 1.9)) * amp;
-    const cornerR = Math.min(82, Math.min(rw, rh) * 0.2);
-    // Top edge (left -> right)
-    for (let i = 0; i <= stepsX; i++) {
-      const t = i / stepsX;
-      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
-      pts.push([rx + t * rw, ry - wave(t, seed + 1.1) + pull]);
-    }
-    // Right edge (top -> bottom)
-    for (let i = 1; i <= stepsY; i++) {
-      const t = i / stepsY;
-      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
-      pts.push([rx + rw + wave(t, seed + 2.7) - pull, ry + t * rh]);
-    }
-    // Bottom edge (right -> left)
-    for (let i = 1; i <= stepsX; i++) {
-      const t = 1 - i / stepsX;
-      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
-      pts.push([rx + t * rw, ry + rh + wave(t, seed + 4.3) - pull]);
-    }
-    // Left edge (bottom -> top)
-    for (let i = 1; i < stepsY; i++) {
-      const t = 1 - i / stepsY;
-      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
-      pts.push([rx - wave(t, seed + 6.1) + pull, ry + t * rh]);
+    const cx = rx + rw / 2, cy = ry + rh / 2;
+    const ax = rw * 0.52, ay = rh * 0.52;
+    const count = Math.max(32, Math.round((rw + rh) / 96));
+    const n = 3.2; // smooth superellipse rounds every corner naturally with zero 90° angles!
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 2 / n);
+      const sy = Math.sign(sa) * Math.pow(Math.abs(sa), 2 / n);
+      const wobble = 1 + (Math.sin(a * 3 + seed * 1.3) * 0.036 + Math.sin(a * 5 + seed * 2.1) * 0.018) * (amp / 22);
+      pts.push([cx + sx * ax * wobble, cy + sy * ay * wobble]);
     }
     return pts;
   }

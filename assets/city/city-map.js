@@ -33,7 +33,6 @@ window.CityMap = class CityMap {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(tint.canvas, tint.x, tint.y, tint.w, tint.h);
     ctx.restore();
-    landscape.mountains(ctx, terrain, { x: minX, y: minY, size: maxShoreY - minY, canalY: CANAL_Y });
     const { organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
 
     // Warm sandy Grand Harbor beach band behind the shoreline, matching live chunks
@@ -66,25 +65,34 @@ window.CityMap = class CityMap {
       const bridge = terrain.lakeBridge;
       ctx.fillStyle = "#9a765f"; ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
     }
-    // Organic L-shaped land bridge connecting Ironcrag Foothills to Driftwood Cove!
-    if (terrain.westIsthmus) {
-      const grad = ctx.createLinearGradient(0, 4200, 0, 6900);
-      grad.addColorStop(0, "#4a6150");
-      grad.addColorStop(0.55, "#87906c");
-      grad.addColorStop(1, "#e0b878");
-      tracePoly(ctx, terrain.westIsthmus.points);
+    // Smooth organic coastal district "Saltpine Reserve" seamlessly joining Ironcrag Foothills & Driftwood Cove!
+    const spPoly = terrain.westIsthmus.points;
+    if (terrain.saltpine) {
+      const traceSaltpineOcean = () => {
+        ctx.beginPath();
+        let down = false;
+        for (const [px, py] of spPoly) {
+          const onSea = px > -1820 && py > terrain.southShoreY(px) - 8 && !(px > 180 && py > 6100 && py < 7370);
+          if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
+          else down = false;
+        }
+      };
       ctx.save();
-      ctx.lineWidth = 52; ctx.strokeStyle = "rgba(86,206,208,0.4)"; ctx.stroke();
-      ctx.fillStyle = grad; ctx.fill();
-      ctx.lineWidth = 18; ctx.strokeStyle = "#f2dfb8"; ctx.stroke();
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      traceSaltpineOcean();
+      ctx.strokeStyle = "rgba(86,206,208,0.34)"; ctx.lineWidth = 84; ctx.stroke();
+      tracePoly(ctx, spPoly);
+      const nGrad = ctx.createLinearGradient(0, 4040, 0, 4340);
+      nGrad.addColorStop(0, "rgba(47, 71, 63, 0)");
+      nGrad.addColorStop(1, "rgba(47, 71, 63, 1)");
+      ctx.fillStyle = nGrad; ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = "#2f473f";
+      ctx.fillRect(terrain.saltpine.x - 10, 4338, terrain.saltpine.w + 40, terrain.saltpine.h + 100);
+      traceSaltpineOcean();
+      ctx.strokeStyle = "#d9ba84"; ctx.lineWidth = 32; ctx.stroke();
       ctx.restore();
-      if (terrain.westTrail) {
-        ctx.save();
-        ctx.lineCap = "round"; ctx.lineJoin = "round";
-        landscape.path(ctx, terrain.westTrail);
-        ctx.strokeStyle = "#a8835c"; ctx.lineWidth = 44; ctx.stroke();
-        ctx.restore();
-      }
+      ctx.restore();
     }
     // Organic biome-colored harbor islands matching live world polygons!
     for (const [idx, island] of ISLANDS.entries()) {
@@ -92,14 +100,44 @@ window.CityMap = class CityMap {
       const halo = organicIslandPoly(island.x, island.y, island.w, island.h, seed, 52, 30);
       const poly = terrain.islandShapes.get(island.id).points;
       if (island.id === "driftwood") {
-        tracePoly(ctx, halo); ctx.fillStyle = "rgba(86,206,208,0.45)"; ctx.fill();
+        tracePoly(ctx, halo); ctx.fillStyle = "rgba(86,206,208,0.4)"; ctx.fill();
         tracePoly(ctx, poly); ctx.fillStyle = "#e0b878"; ctx.fill();
         ctx.save(); ctx.clip();
+        // Smooth seamless pine -> olive -> dune -> sand transition across the border (no crescent line!)
+        const dGrad = ctx.createLinearGradient(170, 0, 720, 0);
+        dGrad.addColorStop(0, "#2f473f");
+        dGrad.addColorStop(0.26, "#4c6345");
+        dGrad.addColorStop(0.52, "#87905a");
+        dGrad.addColorStop(0.78, "#c9ad72");
+        dGrad.addColorStop(1, "rgba(224, 184, 120, 0)");
+        ctx.fillStyle = dGrad;
+        ctx.fillRect(150, 6000, 600, 1520);
+        const borderCols = ["#2f473f", "#4c6345", "#768254", "#ab9763", "#c9ad72"];
+        for (let i = 0; i < 95; i++) {
+          const s1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+          const s2 = Math.abs(Math.sin(i * 78.233) * 19341.123) % 1;
+          const s3 = Math.abs(Math.sin(i * 39.425) * 28473.9) % 1;
+          const bx = 120 + s1 * 560;
+          const by = 6020 + s2 * 1460;
+          const t = Math.max(0, Math.min(1, (bx - 160) / 480 + (s3 - 0.5) * 0.28));
+          const band = Math.min(borderCols.length - 1, Math.floor(t * borderCols.length));
+          ctx.fillStyle = borderCols[band];
+          ctx.globalAlpha = band === 0 ? 0.55 : 0.45;
+          ctx.beginPath(); ctx.ellipse(bx, by, 44 + s3 * 52, 26 + s1 * 34, (s2 - 0.5) * 0.6, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
         ctx.fillStyle = "#b08158";
-        ctx.fillRect(island.x + 70, island.y + island.h / 2 - 26, island.w - 140, 52);
-        ctx.fillRect(island.x + island.w / 2 - 28, island.y + 50, 56, island.h - 100);
+        ctx.fillRect(island.x + 190, island.y + island.h / 2 - 26, island.w - 280, 52);
+        ctx.fillRect(island.x + island.w / 2 - 28, island.y + 60, 56, island.h - 120);
         ctx.restore();
-        ctx.strokeStyle = "#f7e6c4";
+        ctx.save();
+        ctx.strokeStyle = "#f7e6c4"; ctx.lineWidth = 20; ctx.beginPath();
+        for (const [px, py] of poly) {
+          if (px > 430) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+        continue;
       } else {
         tracePoly(ctx, poly);
         ctx.fillStyle = island.id === "needle" ? "#5c3539" : island.id === "far-lantern" ? "#6e5a3b" : island.id === "brass_isle" ? "#6a5534" : island.id === "west_isle" ? "#3f5f4e" : island.id === "east_isle" ? "#2b5e58" : "#2f5f4c";
@@ -107,6 +145,21 @@ window.CityMap = class CityMap {
         ctx.strokeStyle = island.id === "needle" ? "#ffb185" : island.id === "far-lantern" ? "#f9d477" : island.id === "brass_isle" ? "#ffd166" : island.id === "west_isle" ? "#ffcf87" : island.id === "east_isle" ? "#80f0d8" : "#b6de8b";
       }
       tracePoly(ctx, poly); ctx.lineWidth = 22; ctx.stroke();
+    }
+    // Paved Saltpine Reserve residential lane & garden roundabout drawn cleanly over dune border!
+    if (terrain.westTrail) {
+      ctx.save();
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      landscape.path(ctx, terrain.westTrail);
+      ctx.strokeStyle = "#96919a"; ctx.lineWidth = 64; ctx.stroke();
+      if (terrain.saltpinePlaza) {
+        const pl = terrain.saltpinePlaza;
+        ctx.fillStyle = "#96919a";
+        ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#3c5e4b";
+        ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r * 0.48, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
     for (const p of PLAZAS) {
@@ -149,12 +202,21 @@ window.CityMap = class CityMap {
     ctx.fillRect(MOUNTAIN_X, RIDGE_Y, WORLD.w - MOUNTAIN_X, RIDGE_H);
     ctx.fillStyle = "#a49996";
     for (const stair of STAIRS) ctx.fillRect(stair.x, stair.y, stair.w, stair.h);
-    ctx.fillStyle = "#252536";
     for (const b of BUILDINGS) {
-      ctx.fillRect(b.x, b.y, b.w, b.h);
-      ctx.fillStyle = "#555168";
-      ctx.fillRect(b.x, b.y, b.w, 15);
-      ctx.fillStyle = "#252536";
+      if (b.kind === "skyscraper") {
+        ctx.fillStyle = "#1c2640";
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = b.accent || "#91e9ed";
+        ctx.fillRect(b.x, b.y, b.w, 18);
+        ctx.strokeStyle = "#92b8d8aa";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(b.x + 12, b.y + 22, b.w - 24, b.h - 32);
+      } else {
+        ctx.fillStyle = "#252536";
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = "#555168";
+        ctx.fillRect(b.x, b.y, b.w, 15);
+      }
     }
 
     ctx.save();
@@ -165,6 +227,9 @@ window.CityMap = class CityMap {
     ctx.strokeStyle = "#246377"; ctx.lineWidth = 110; ctx.stroke();
     ctx.strokeStyle = "#9ec1b8"; ctx.lineWidth = 17; ctx.stroke();
     ctx.restore();
+    // Continuous western Ironcrag Peaks mountain range spanning the entire map height (north to south!)
+    landscape.mountains(ctx, terrain, { x: minX, y: minY, size: spanH, maxY: WORLD.h + 240 });
+
     // Draw the closed east highway bridge over the ocean edge on Atlas & minimap!
     if (terrain.eastBridge) {
       const eb = terrain.eastBridge;
@@ -234,6 +299,7 @@ window.CityMap = class CityMap {
       }
       ctx.font = 'bold 16px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("North Highlands", 4640, 740, "#bfcad5");
+      label("Saltpine Reserve", -820, 7040, "#d4ead2", 140);
       label("West Cargo", 1190, 2890, "#f0a46d");
       label("East Midtown", 7940, 2980, "#bfcad5");
     }
