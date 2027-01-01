@@ -680,7 +680,7 @@
           type: "switch", interiorId: "metro", x: 180, y: 168, label: "Ticket Breaker",
           hint: "Flip Ticket Breaker (METRO)",
           prompt: "Flip Ticket Hall breaker",
-          doneLine: "Main conduit restored! Report back to CONDUCTOR M. at Relay 01.",
+          doneLine: "The Ticket Breaker restored power. Tune Relay 01 at Subway Grate.",
         },
         {
           type: "turnIn", npc: "CONDUCTOR M.",
@@ -707,7 +707,7 @@
           type: "challenge", kind: "car-race", x: 1150, y: 2865, label: "Bureau Car Race",
           hint: "Race CLERK VALE (Overpass Hwy)",
           prompt: "Start Bureau Car Race",
-          doneLine: "You beat CLERK VALE and snatched the Vintage Tube from his drop crate! Bring it straight back to TUMBLE.",
+          doneLine: "Vale dropped the Vintage Tube at the finish. Collect it and take it to TUMBLE.",
         },
         {
           type: "turnIn", npc: "TUMBLE",
@@ -734,7 +734,7 @@
           type: "npc", npc: "MARINER",
           hint: "Alert MARINER (Central Pier)",
           prompt: "Alert MARINER about the dumped coil",
-          doneLine: "MARINER: Bureau sweep boats are eyeing that buoy line. Hit every gate on the beat to haul up the coil first!",
+          doneLine: "MARINER: Pass through the gates in order to reach the coil. Cross on the beat for a bonus.",
         },
         {
           type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Harbor Run",
@@ -767,7 +767,7 @@
           type: "npc", npc: "ASTRONOMER",
           hint: "Ask ASTRONOMER (Observatory)",
           prompt: "Trace Bureau cipher with ASTRONOMER",
-          doneLine: "ASTRONOMER: Spotted it! The Bureau bounces that cipher off the decoy Night Bus in Copper Night Market. Record 3 stops!",
+          doneLine: "ASTRONOMER: The night bus sends one part of the code at each stop. Record all three parts in Copper Night Market.",
         },
         {
           type: "challenge", kind: "bus", x: 8020, y: 1560, label: "Night Bus Signal",
@@ -786,21 +786,21 @@
       stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
       itemName: "", itemColor: "#91adff",
-      startLine: "Relay 05 isn't broken—Dead Air Bureau's Quiet Hours posters and patrol scanners are drowning it out! Tear down 3 Bureau posters.",
-      activeLine: "Tag over 3 Quiet Hours posters across the city, then defeat CLERK VALE in a Signal Skirmish in Copper Night Market.",
+      startLine: "Vale's jammer blocks Relay 05. Cover three Quiet Hours posters with our station stickers. Tell people where to listen when you clear the signal.",
+      activeLine: "Tag three Quiet Hours posters. Then challenge CLERK VALE in Copper Night Market to shut off the jammer.",
       turnInLine: "The static finally cleared! Tune Relay 05 to drop the lead.",
       steps: [
         {
           type: "posters", count: 3,
           hint: "Tag Quiet Hours posters",
           prompt: "Tag 3 Quiet Hours posters",
-          doneLine: "Three Bureau posters ripped down and the crowd is waking up! Face CLERK VALE in Copper Night Market.",
+          doneLine: "Three posters tagged. Listeners know where to tune in. Find CLERK VALE in Copper Night Market.",
         },
         {
           type: "challenge", kind: "skirmish", x: 8080, y: 1530, label: "Signal Skirmish",
           hint: "Face CLERK VALE (Copper Market)",
           prompt: "Challenge CLERK VALE",
-          doneLine: "CLERK VALE retreated from Copper Night Market! Report back to CLERK 09 on Clocktower Ridge.",
+          doneLine: "Vale switched off the market jammer. Tell CLERK 09 on Clocktower Ridge.",
         },
         {
           type: "turnIn", npc: "CLERK 09",
@@ -1273,7 +1273,7 @@
     stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Valve Bell", itemColor: "#ffd166",
-    startLine: "Dead Air Bureau hauled Relay 06's Valve Bell onto a tug for West Lantern Atoll. Ask DOCKMASTER at West Cargo Docks which channel it took.",
+    startLine: "The Bureau took the Valve Bell from Relay 06. It guides the boats home when fog hides the shore. Ask DOCKMASTER which route the Bureau took.",
     activeLine: "Ask DOCKMASTER at West Cargo Docks, then race SIREN-4 from West Pier to recover the Valve Bell.",
     turnInLine: "That bell rings clear across the harbor! Tune Relay 06 to drop the brass.",
     steps: [
@@ -1287,11 +1287,11 @@
         type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Atoll Boat Race",
         hint: "Race SIREN-4 (West Cargo Pier)",
         prompt: "Start Atoll Boat Race",
-        doneLine: "You beat SIREN-4 and hauled the Valve Bell right off her cutter! Bring it straight back to HORNBLOWER on Brass Bell Isle.",
+        doneLine: "Valve Bell recovered. Keep the launch and sail to HORNBLOWER on Brass Bell Isle.",
       },
       {
         type: "turnIn", npc: "HORNBLOWER",
-        hint: "Return Valve Bell → HORNBLOWER (Brass Isle)",
+        hint: "Sail to HORNBLOWER (Brass Bell Isle)",
         prompt: "Give Valve Bell to HORNBLOWER",
       },
     ],

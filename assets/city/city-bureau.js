@@ -108,9 +108,9 @@ window.CityBureau = (() => {
     },
     {
       id: "quiet-hq", source: "derived", x: 500, y: 270,
-      title: "Dead Air Bureau", where: "00.00 FM Spire Finale", color: "#ff85bc",
-      summary: "Inspector Mute swapped all six switches to silence the city. Bring all 6 relays online to break the jam at the Spire!",
-      hint: "Connect at least 4 clues to unmask who ordered the outage.",
+      title: "Evidence for the Broadcast", where: "00.00 FM Spire", color: "#ff85bc",
+      summary: "The test cut records the shutdown order. The harbor ledger shows where the switches went. Air both records from the spire.",
+      hint: "Find the Harbor Ledger at East Breakwater and the Test Cut on Needle Island.",
     },
   ];
 
@@ -119,7 +119,6 @@ window.CityBureau = (() => {
     ["copper-exchange", "east-archive"],
     ["quay-ledger", "east-dispatch"],
     ["quay-ledger", "quiet-hq"],
-    ["east-archive", "quiet-hq"],
     ["needle-test", "needle-workroom"],
     ["needle-test", "quiet-hq"],
   ];
@@ -304,11 +303,12 @@ window.CityBureau = (() => {
   function isClueFound(clue, gameState) {
     if (clue.source === "landmark") return !!gameState.landmarks?.[clue.id];
     if (clue.source === "exhibit") return !!gameState.exhibits?.[clue.id];
-    if (clue.source === "derived") {
-      const count = CLUES.filter((c) => c.source !== "derived" && isClueFound(c, gameState)).length;
-      return count >= 4 || !!gameState.muteDefeated;
-    }
+    if (clue.source === "derived") return hasBroadcastEvidence(gameState);
     return false;
+  }
+
+  function hasBroadcastEvidence(gameState) {
+    return !!(gameState.landmarks?.["quay-ledger"] && gameState.landmarks?.["needle-test"]);
   }
 
   function clueCount(gameState) {
@@ -317,7 +317,8 @@ window.CityBureau = (() => {
 
   function listenersCount(gameState, capturedCount) {
     const tagged = POSTERS.filter((p) => gameState.posters?.[p.id]).length;
-    return 120 + capturedCount * 1150 + tagged * POSTER_LISTENERS + (gameState.broadcasted ? 12000 : 0);
+    return 120 + capturedCount * 1150 + tagged * POSTER_LISTENERS +
+      (gameState.broadcasted ? 12000 : 0) + (gameState.evidenceAired ? 3600 : 0);
   }
 
   function drawClueBoard(canvas, gameState, selectedId) {
@@ -375,6 +376,6 @@ window.CityBureau = (() => {
   return {
     POSTERS, PATROL_DEFS, CLUES, POSTER_LISTENERS,
     createState, lure, update, drawPatrol, drawPoster,
-    isClueFound, clueCount, listenersCount, drawClueBoard,
+    isClueFound, hasBroadcastEvidence, clueCount, listenersCount, drawClueBoard,
   };
 })();

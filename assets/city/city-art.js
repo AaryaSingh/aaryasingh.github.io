@@ -606,7 +606,17 @@
     rect(9, 54, 42, 3, "#ba8469");
     rect(13, 50, 34, 5, "#795260");
     rect(13, 50, 34, 1, cream);
-    if (kind === "market-stall") {
+    if (kind === "tube-crate") {
+      rect(9, 29, 42, 24, ink);
+      rect(11, 30, 38, 20, "#694358");
+      rect(11, 30, 38, 3, accent);
+      rect(13, 34, 6, 16, "#aa7383");
+      rect(41, 34, 6, 16, "#aa7383");
+      rect(23, 35, 14, 11, "#352740");
+      rect(28, 36, 4, 7, cream);
+      rect(27, 42, 6, 2, gold);
+      light(30, 35, 18, accent + "55");
+    } else if (kind === "market-stall") {
       rect(8, 28, 44, 25, ink);
       rect(10, 30, 40, 21, "#713d4c");
       rect(11, 37, 38, 13, "#a66455");
@@ -692,14 +702,19 @@
     return c;
   }
 
-  function portrait(id, accent) {
+  const crewPalettes = [
+    { S: "#ffd4b4", s: "#d59379", B: "#ec929e", H: "#392431", J: "#67404b" },
+    { S: "#d39a75", s: "#a8685e", B: "#db828c", H: "#241d34", J: "#4d3b5b" },
+    { S: "#98604c", s: "#70433e", B: "#bc726e", H: "#241c27", J: "#483240" },
+  ];
+
+  function portrait(id, accent, crewVariant) {
     const K = "#191229", W = "#fffaf0", C = "#f6e3c2", G = "#ffd166", T = "#5ce1d6", t = "#1d5d6e", R = "#ff6b81";
     const A = accent || (
       id === "mute" ? "#e2e6f0" : id === "vale" ? "#ffbd59" : id === "siren" ? "#8ec5ff" :
       id === "dj" ? "#ff85bc" : id === "hornblower" ? "#ffd166" : id === "fizz" ? "#5ce1d6" :
       id === "scoobert" ? "#f5b17c" : id === "archive" ? "#81ded8" : "#8ee6a8"
     );
-    const a = id === "dj" ? "#c94c87" : "#446e5e";
 
     if (id === "archive") {
       return plotGrid([
@@ -997,41 +1012,42 @@
       ], { K, W, C: "#fbf0d9", S: "#ffd8b8", s: "#eba98a", B: "#ff8fa8", R: "#d84f6f", H: "#2a1b42", e: "#47303b", E: "#2a1b26", A: "#ff85bc", a: "#c94c87", J: "#4b2d68", j: "#2f1b45" });
     }
 
-    // Default friendly `crew` portrait dynamically tinted with NPC's accent color!
+    // Keep the chin below the headphones and leave space above the shoulders.
     return plotGrid([
       "................................",
       "................................",
-      "..........KKKKKKKKKKKK..........",
-      "........KKAAAAAAAAAAAAKK........",
-      ".......KAAKKKKKKKKKKKKAAK.......",
-      "......KAKKHHHHHHHHHHHHKKAK......",
-      ".....KAKHHHHHHHHHHHHHHHHHKAK....",
-      ".....KAKHHHHHHHHHHHHHHHHHKAK....",
-      "....KAKKHHHHHHHHHHHHHHHHHHKKAK..",
-      "...KAAKHHHSSHHSSSSHHSSHHHHKAAK..",
-      "...KAAKHSSSSSSSSSSSSSSSSSSHKAAK.",
-      "..KAWAKHSSSSSSSSSSSSSSSSSSHKAWAK",
-      "..KAAAKHSSSSSSSSSSSSSSSSSSHKAAAK",
-      "..KAAAKHSSSWeESSSSSWeESSSHKAAAK.",
-      "..KAAAKHSSSeeESSSSSeeESSSHKAAAK.",
-      "..KAAAKHSSSBBSSSSSSSBBSSSHKAAAK.",
-      "..KaaAKHSSSSSSSSSSSSSSSSSSHKaaAK",
-      "...KKKHSSSSSSKKKKKKSSSSSSSSHKKK.",
-      "....KKHSSSSSSSSSSSSSSSSSSSSHKK..",
-      ".....KKHSSSSSSSSSSSSSSSSSSHKK...",
-      "......KKHSSssssssssssssSSHKK....",
-      ".......KKKAAAAAAAAAAAAAAKKK.....",
-      "......KKJJKKAAAAAAAAAAAAKKJJKK..",
-      "....KKJJJJJJKAAAAAAAAAKJJJJJJJK.",
-      "...KJJJJJJjjKWWWWWWWWWKjjJJJJJK.",
-      "...KJJJJJjjjKWWWWWWWWWKjjjJJJJK.",
-      "...KJJJJjjjjKWWWWWWWWWKjjjjJJJK.",
-      "...KJJJjjjjjKWWWWWWWWWKjjjjjJJK.",
-      "...KJJJjjjjjKWWWWWWWWWKjjjjjJJK.",
+      "................................",
+      "...........HHHHHHHHH............",
+      "..........HHJJJJHHHHHH..........",
+      ".........HHJJJJJJHHHHHH.........",
+      "......KKKKHHJJHHJJHHHKKKK.......",
+      "......KAAKKHHHHJJHHHHKKAAK......",
+      "......KAKHHHSSHHSSSHHHKAK.......",
+      "......KAKHHSSSSSSSSHSHKAK.......",
+      "......KAKHSSSSSSSSSSSSHKAK......",
+      "......KAKHSSEESSSSEESSHKAK......",
+      ".....KKAKHSWESSSSWESSHKAKK......",
+      ".....KaaKHSWESSsSWESSHKaaK......",
+      ".....KaaKHBSSSSsSSSSBHKaaK......",
+      ".....KAAKHSSSSssSSSSSHKAAK......",
+      ".....KKKKHSSSSSSSSSSSHKKKK......",
+      ".........KHSsSKKSSSSSHK.........",
+      ".........KHSsSSsSSSSHK..........",
+      ".........KHHsSSSSSSHKK..........",
+      ".........KKHssSSssHHKK..........",
+      "..........KKsssssssKK...........",
+      ".........KKLLsSSssLLKK..........",
+      ".......KKLLLLKAAccKLLLLKK.......",
+      ".....KKLLLLLLKAaccKLLLLLLKK.....",
+      "....KLLLLLLlKAaccAKlLLLLLLK.....",
+      "....KLLLLLllKAAcAAKllLLLLLK.....",
+      "....KLLLLlllKAAccAKlllLLLLK.....",
+      "....KLLLllllKccccccKllllLLLK....",
+      "....KKKKKKKKKKKKKKKKKKKKKKKK....",
       "................................",
       "................................",
-      "................................",
-    ], { K, W, S: "#ffd8b8", s: "#eba98a", B: "#ff9ab0", H: "#3b242c", e: "#47303b", E: "#2a1b26", A, a, J: "#32445c", j: "#202c3d" });
+    ], { ...crewPalettes[crewVariant], K, W: "#fff4df", E: "#281b29",
+      A, a: "#546375", L: "#526780", l: "#2c3d56", c: "#d4c8b7" });
   }
 
   const sprites = new Map();
@@ -1039,9 +1055,19 @@
     if(!sprites.has(key)) sprites.set(key,paint());
     return sprites.get(key);
   }
+  function cachedPortrait(id, accent, speaker = "") {
+    let variant = 0;
+    if (id === "crew") {
+      for (const letter of speaker.toUpperCase()) {
+        variant = (variant * 31 + letter.codePointAt(0)) % crewPalettes.length;
+      }
+    }
+    return cached(`px32:${id}:${accent || ""}:${variant}`, () => portrait(id, accent, variant));
+  }
+
   window.CityArt = {
     skyline, stone, building,
-    portrait: (id, accent) => cached("px32:" + id + ":" + (accent || ""), () => portrait(id, accent)),
+    portrait: cachedPortrait,
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
     landmark:(kind, color) => cached(kind+color, () => landmark(kind, color)),
     receiver:color => cached("radio"+color,()=>receiver(color)),

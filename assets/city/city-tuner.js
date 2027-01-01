@@ -7,6 +7,9 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   const SYMS = ["◆", "●", "✦", "■"];
   const LANE_COLORS = ["#d4ee91", "#ff85bc", "#91adff", "#f5b17c"];
   const BUREAU_COLOR = "#ffbd59";
+  const GOOD_WINDOW = 0.18;
+  const PERFECT_WINDOW = 0.072;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const MUTE_RIFFS = [
     [
       [[0, 0], [1, 1], [2, 2], [3, 1]],
@@ -32,6 +35,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   const card = document.querySelector(".tuner-card");
   const pads = document.querySelectorAll("#tuner-pads button");
   const overlay = $("tuner-overlay");
+  const phraseTrack = $("tuner-phrases");
   if (portraitCtx) portraitCtx.imageSmoothingEnabled = false;
 
   let tw = 420, th = 270, dpr = 1;
@@ -39,6 +43,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   let lastTunerAccText = "";
   let lastTunerComboText = "";
   let lastTunerBarPct = -1;
+  let lastPhase = -2;
 
   function resize(pixelRatio = dpr) {
     dpr = pixelRatio;
@@ -53,10 +58,12 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
 
   function callResponseChart(startTime, phrases) {
     const notes = [];
+    const phases = [];
     let bar = 0;
     for (const phrase of phrases) {
       // Play each phrase once for the Bureau and once for the player.
       for (const enemy of [true, false]) {
+        phases.push({ enemy, time: startTime + bar * BAR });
         for (const riff of phrase) {
           for (const [beat, lane] of riff) {
             notes.push({ time: startTime + bar * BAR + beat * BEAT, lane, state: "pending", enemy });
@@ -71,6 +78,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
       endTime: startTime + bar * BAR + 0.55,
       travel: BEAT * 3.4,
       notes,
+      phases,
       playerCount: notes.filter((note) => !note.enemy).length,
     };
   }
@@ -79,8 +87,9 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     const boss = !!speaker;
     tune = {
       district, chart, boss, skirmish, feedback,
-      lastEnemyTurn: boss ? false : null,
-      hit: 0, good: 0, miss: 0, ghost: 0, combo: 0,
+      speakerName: skirmish ? "Clerk Vale" : "Inspector Mute",
+      hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
+      feedbackColor: district.color,
       clarity: boss ? 0.5 : 0.35,
       flash: [0, 0, 0, 0], bursts: [], lastCountBeat: -1,
     };
@@ -91,6 +100,14 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
       portraitCtx.drawImage(window.CityArt.portrait(speaker), 0, 0, 32, 32);
     }
     portrait.hidden = !boss;
+    phraseTrack.hidden = !boss;
+    phraseTrack.replaceChildren();
+    for (const phase of chart.phases || []) {
+      const segment = document.createElement("span");
+      segment.textContent = phase.enemy ? "Listen" : "Answer";
+      segment.classList.toggle("bureau-phrase", phase.enemy);
+      phraseTrack.append(segment);
+    }
     $("prompt").hidden = true;
     $("dialogue").hidden = true;
     overlay.hidden = false;
@@ -103,6 +120,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     lastTunerAccText = "";
     lastTunerComboText = "";
     lastTunerBarPct = -1;
+    lastPhase = -2;
     resize();
   }
 
@@ -167,33 +185,47 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   function pressLane(lane) {
     if (!tune) return;
     const now = audio.currentTime;
-    const btn = document.querySelector(`#tuner-pads button[data-lane="${lane}"]`);
+    const btn = pads[lane];
     if (btn) btn.classList.add("held");
     let target = null;
     for (const n of tune.chart.notes) {
       if (n.enemy || n.state !== "pending" || n.lane !== lane) continue;
       const dt = Math.abs(n.time - now);
-      if (dt <= 0.18 && (!target || dt < Math.abs(target.time - now))) target = n;
+      if (dt <= GOOD_WINDOW && (!target || dt < Math.abs(target.time - now))) target = n;
     }
     if (!target) {
-      if (now >= tune.chart.startTime - 0.1) {
+      const { chart } = tune;
+      const phase = chart.phases?.findLast((p) => now >= p.time);
+      const lastNote = chart.notes[chart.notes.length - 1];
+      if (!phase?.enemy && now >= chart.startTime && lastNote && now <= lastNote.time + GOOD_WINDOW) {
         tune.ghost++; tune.combo = 0; tune.clarity = Math.max(0.18, tune.clarity - 0.08);
-        tune.feedback = "OFF BEAT"; audio.fx("miss");
+        tune.feedback = "Off beat"; tune.feedbackColor = "#ff9d99"; audio.fx("miss");
       }
       tune.flash[lane] = Math.max(tune.flash[lane], 0.35);
       return;
     }
-    const diff = Math.abs(target.time - now);
+    const offset = now - target.time;
+    const perfect = Math.abs(offset) <= PERFECT_WINDOW;
     target.state = "hit";
-    if (diff <= 0.072) { tune.hit++; tune.feedback = "LOCKED IN"; tune.clarity = Math.min(1, tune.clarity + 0.14); }
-    else { tune.good++; tune.feedback = "GOOD"; tune.clarity = Math.min(1, tune.clarity + 0.08); }
+    if (perfect) {
+      tune.hit++;
+      tune.feedback = "Perfect";
+      tune.feedbackColor = "#fff4a6";
+      tune.clarity = Math.min(1, tune.clarity + 0.14);
+    } else {
+      tune.good++;
+      tune.feedback = offset < 0 ? "Good · Early" : "Good · Late";
+      tune.feedbackColor = "#c1eced";
+      tune.clarity = Math.min(1, tune.clarity + 0.08);
+    }
     tune.combo++; tune.flash[lane] = 1;
-    tune.bursts.push({ lane, life: 0.28, max: 0.28, perfect: diff <= 0.072 });
+    tune.bestCombo = Math.max(tune.bestCombo, tune.combo);
+    if (!reduceMotion) tune.bursts.push({ lane, life: 0.28, max: 0.28, perfect });
     // Harmonically locked hit feedback matching current bar's exact chord!
     audio.fx("hit", { stem: tune.district.stem, lane });
   }
   function releaseLane(lane) {
-    const btn = document.querySelector(`#tuner-pads button[data-lane="${lane}"]`);
+    const btn = pads[lane];
     if (btn) btn.classList.remove("held");
   }
 
@@ -201,7 +233,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     const now = audio.currentTime, { chart, district } = tune;
 
     // 4-beat audible & visual count-in synced strictly to `chart.startTime`!
-    let bannerText = tune.feedback;
+    let countLabel = "";
     if (now < chart.startTime - 0.06) {
       const remBeats = (chart.startTime - now) / BEAT;
       if (remBeats <= 4.05) {
@@ -211,21 +243,27 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
           tune.lastCountBeat = idx;
           audio.fx("count", idx);
         }
-        bannerText = `COUNT IN · ${beatNum}`;
+        countLabel = String(beatNum);
       } else {
-        bannerText = "LOCKING CLOCK…";
+        countLabel = "Get ready";
       }
     }
 
-    let enemyTurn = false;
-    if (tune.boss && now >= chart.startTime - 0.15) {
-      const bIdx = Math.floor((now - chart.startTime) / BAR);
-      enemyTurn = bIdx === 0 || bIdx === 1 || bIdx === 4 || bIdx === 5;
-      if (enemyTurn !== tune.lastEnemyTurn) {
-        tune.lastEnemyTurn = enemyTurn;
-        card?.classList.toggle("enemy-turn", enemyTurn);
-        tune.feedback = enemyTurn ? "BUREAU CALL" : "YOUR ANSWER!";
-        $("tuner-status").textContent = enemyTurn ? "Listen closely — Inspector Mute is playing…" : "Echo the riff back on D / F / J / K!";
+    const phase = chart.phases?.findLastIndex((p) => now >= p.time) ?? -1;
+    const enemyTurn = phase >= 0 && chart.phases[phase].enemy;
+    if (tune.boss && phase !== lastPhase) {
+      lastPhase = phase;
+      card?.classList.toggle("enemy-turn", enemyTurn);
+      for (const [i, segment] of Array.from(phraseTrack.children).entries()) {
+        segment.classList.toggle("current", i === phase);
+        segment.classList.toggle("complete", i < phase);
+      }
+      if (phase >= 0) {
+        tune.feedback = enemyTurn ? "Bureau call" : "Your answer";
+        tune.feedbackColor = enemyTurn ? BUREAU_COLOR : "#c1eced";
+        $("tuner-status").textContent = enemyTurn
+          ? `Listen to ${tune.speakerName}. Wait for your turn.`
+          : "Play the notes when they reach the line.";
       }
     }
 
@@ -238,9 +276,10 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
         }
         continue;
       }
-      if (n.state === "pending" && now > n.time + 0.18) {
+      if (n.state === "pending" && now > n.time + GOOD_WINDOW) {
         n.state = "miss"; tune.miss++; tune.combo = 0;
-        tune.clarity = Math.max(0.15, tune.clarity - 0.11); tune.feedback = "STATIC";
+        tune.clarity = Math.max(0.15, tune.clarity - 0.11);
+        tune.feedback = "Miss"; tune.feedbackColor = "#ff9d99";
         tune.flash[n.lane] = Math.max(tune.flash[n.lane], 0.3);
       }
     }
@@ -249,9 +288,22 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
 
     tctx.fillStyle = "#0e0b1d"; tctx.fillRect(0, 0, tw, th);
     const laneW = tw / 4, lineY = th * 0.85;
+    const pxPerSec = lineY / chart.travel;
+    const hitZone = PERFECT_WINDOW * pxPerSec;
+    for (let i = 0; i < 4; i++) {
+      const color = enemyTurn ? BUREAU_COLOR : LANE_COLORS[i];
+      const left = i * laneW;
+      tctx.fillStyle = rgba(color, 0.047);
+      tctx.fillRect(left + 2, 0, laneW - 4, th);
+      tctx.fillStyle = rgba(color, 0.16);
+      tctx.fillRect(left + 2, lineY - hitZone, laneW - 4, hitZone * 2);
+      tctx.fillStyle = rgba(color, 0.66);
+      tctx.font = "bold 12px monospace";
+      tctx.textAlign = "center"; tctx.textBaseline = "middle";
+      tctx.fillText(SYMS[i], left + laneW / 2, th * 0.943);
+    }
 
     // Exact beat & bold bar gridlines aligned directly to `chart.startTime`!
-    const pxPerSec = lineY / chart.travel;
     const minBeat = Math.floor((now - chart.startTime) / BEAT) - 1;
     const maxBeat = Math.ceil((now + chart.travel - chart.startTime) / BEAT) + 1;
     for (let b = minBeat; b <= maxBeat; b++) {
@@ -269,7 +321,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     tctx.stroke();
 
     // Gentle judgement line pulse on every quarter note!
-    const beatPulse = Math.max(0, 1 - (((now - chart.startTime) / BEAT % 1 + 1) % 1) * 4);
+    const beatPulse = reduceMotion ? 0 : Math.max(0, 1 - (((now - chart.startTime) / BEAT % 1 + 1) % 1) * 4);
     for (let i = 0; i < 4; i++) {
       if (tune.flash[i] > 0.01) {
         tctx.fillStyle = rgba(LANE_COLORS[i], tune.flash[i] * 0.3);
@@ -284,24 +336,20 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
       tctx.strokeStyle = rgba(LANE_COLORS[b.lane], (1 - p) * 0.9); tctx.lineWidth = b.perfect ? 3 : 2;
       tctx.strokeRect(cx - 22 - p * 10, lineY - 10 - p * 6, 44 + p * 20, 20 + p * 12);
     }
-    tctx.font = "12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
+    tctx.font = "bold 12px monospace"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
     for (const n of chart.notes) {
       if (n.state !== "pending") continue;
       const remain = n.time - now; if (remain > chart.travel || remain < -0.22) continue;
       const y = lineY - remain * pxPerSec, cx = (n.lane + 0.5) * laneW;
-      if (n.enemy) {
-        tctx.fillStyle = "#262530"; tctx.fillRect(cx - 20, y - 9, 40, 18);
-        tctx.strokeStyle = "#d8dce6"; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
-        tctx.fillStyle = "#ffbd59"; tctx.fillText("×", cx, y + 0.5);
-      } else {
-        const col = LANE_COLORS[n.lane];
-        tctx.fillStyle = "#17142a"; tctx.fillRect(cx - 20, y - 9, 40, 18);
-        tctx.strokeStyle = col; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
-        tctx.fillStyle = col; tctx.fillText(SYMS[n.lane], cx, y + 0.5);
-      }
+      paintNote(cx, y, n);
     }
-    tctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; tctx.fillStyle = district.color;
-    tctx.fillText(bannerText, tw / 2, 22);
+    const banner = countLabel || tune.feedback;
+    tctx.font = countLabel && countLabel.length === 1 ? "bold 23px monospace" : "bold 13px monospace";
+    const bannerWidth = tctx.measureText(banner).width + 36;
+    tctx.fillStyle = "#100e22";
+    tctx.fillRect((tw - bannerWidth) / 2, 7, bannerWidth, 28);
+    tctx.fillStyle = countLabel ? district.color : tune.feedbackColor;
+    tctx.fillText(banner, tw / 2, 21);
 
     const accStr = `${Math.round(tuneAccuracy() * 100)}%`;
     if (accStr !== lastTunerAccText) { lastTunerAccText = accStr; $("tuner-acc").textContent = accStr; }
@@ -318,12 +366,29 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
         boss: tune.boss,
         skirmish: tune.skirmish,
         accuracy,
+        bestCombo: tune.bestCombo,
         rank: rankFromAcc(accuracy),
         passed: accuracy >= (tune.boss ? 0.55 : 0.6),
       };
       close();
       onFinish(result);
     }
+  }
+
+  function paintNote(x, y, note) {
+    const color = note.enemy ? BUREAU_COLOR : LANE_COLORS[note.lane];
+    tctx.fillStyle = "#090717";
+    tctx.fillRect(x - 23, y - 8, 46, 21);
+    tctx.fillStyle = rgba(color, 0.24);
+    tctx.fillRect(x - 20, y - 9, 40, 18);
+    tctx.fillStyle = color;
+    tctx.fillRect(x - 19, y - 9, 38, 2);
+    tctx.fillRect(x - 20, y - 7, 2, 15);
+    tctx.fillRect(x + 18, y - 7, 2, 15);
+    tctx.fillStyle = rgba(color, 0.55);
+    tctx.fillRect(x - 18, y + 7, 36, 2);
+    tctx.fillStyle = color;
+    tctx.fillText(note.enemy ? "×" : SYMS[note.lane], x, y);
   }
 
   for (const pad of pads) {

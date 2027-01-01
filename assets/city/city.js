@@ -51,6 +51,8 @@
   const challengeEntries = QUESTS.flatMap((quest) => quest.steps
     .map((step, index) => ({ quest, step, index }))
     .filter((entry) => entry.step.type === "challenge"));
+  const tubeRace = challengeEntries.find((entry) => entry.step.kind === "car-race");
+  const tubeCrate = challenges.gatesFor("car-race").at(-1);
   const isRelayPowered = (stem) => !!state.captured[stem] || state.quests[stem] === "powered";
   function activeStep(q) {
     const st = state.quests[q.stem] || "idle";
@@ -59,8 +61,18 @@
     return { idx, total: q.steps.length, step: q.steps[idx] };
   }
   function canStartChallenge(entry) {
+    if (entry === tubeRace && state.tubeAtFinish) return false;
     const active = activeStep(entry.quest);
     return active?.idx >= entry.index || isRelayPowered(entry.quest.stem);
+  }
+
+  function beginQuest(q) {
+    const first = q.steps[0];
+    const skipPosters = first.type === "posters" && posterCount() >= first.count;
+    state.quests[q.stem] = "active";
+    state.questProgress[q.stem] = skipPosters ? 1 : 0;
+    saveState(); syncDeckUI();
+    showDialogue(q.npc, skipPosters ? first.doneLine : q.startLine);
   }
 
   function questTargetsDoor(doorInteriorId) {
@@ -286,6 +298,7 @@
   let dialogueTimer = 0;
   let toastTimer = 0;
   let mapDirty = true, mapX, mapY, mapHeading, lastMapFrame = -Infinity;
+  if (state.questProgress.lead >= 2) removeMarketPatrol();
   let minimapOpen = true;
   let waypoint = null;
   let atlasZoom = false;
@@ -382,6 +395,7 @@
     if (s.includes("HORNBLOWER")) return "hornblower";
     if (s.includes("FIZZ")) return "fizz";
     if (s.includes("SCOOBERT")) return "scoobert";
+    if (NPCS.some((npc) => npc.name.toUpperCase() === s)) return "crew";
     if (s.includes("ARCHIVE") || s.includes("WORKROOM") || s.includes("DISPATCH") || s.includes("EXCHANGE") || s.includes("LEDGER") || s.includes("GROOVE") || s.includes("PRESS") || s.includes("ARCADE") || s.includes("WHARF") || s.includes("STAGE") || s.includes("ARCH") || s.includes("GATE") || s.includes("BEACON") || s.includes("STEPS") || s.includes("GLASSHOUSE") || s.includes("GARDEN") || s.includes("COURT") || s.includes("LOOKOUT")) return "archive";
     return "crew";
   }
@@ -413,7 +427,7 @@
     el.style.setProperty("--dlg-c", meta.color);
     if (dialoguePortraitCtx && window.CityArt?.portrait) {
       dialoguePortraitCtx.clearRect(0, 0, 32, 32);
-      dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid, meta.color), 0, 0, 32, 32);
+      dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid, meta.color, speaker), 0, 0, 32, 32);
     }
     $("dialogue-speaker").textContent = speaker;
     $("dialogue-role").textContent = meta.role;
@@ -464,13 +478,15 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = `${started ? 1 : 0}|${posterCount()}|` + activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
+    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|` +
+      activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
       const chip = $("quest-chip");
       if (started && activeList.length) {
         chip.innerHTML = activeList.map(({ q, a }) => {
-          const hint = a.step.type === "posters"
+          const hint = q.stem === "chords" && state.tubeAtFinish ? "Collect the Vintage Tube"
+            : a.step.type === "posters"
             ? `${a.step.hint} (${Math.min(a.step.count, posterCount())}/${a.step.count})`
             : a.step.hint;
           return `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${hint}</span></span>`;
@@ -633,7 +649,7 @@
   }
 
   function triggerDash() {
-    if (mode !== "roam" || activeInterior || (challenge && helpOpen)) return;
+    if (mode !== "roam" || activeInterior || (challenge && (helpOpen || challenge.countdown > 0))) return;
     if (vehicle === "car") {
       if (playerCar.boost > 0.1) return;
       playerCar.boost = 0.55 + Math.min(3, state.carTier || 0) * 0.1;
@@ -746,16 +762,24 @@
     mode = "roam";
   }
 
-  function finishTuning({ district: d, boss: isBoss, skirmish, accuracy: acc, rank: r, passed }) {
+  function removeMarketPatrol() {
+    bureauState.units = bureauState.units.filter((unit) => unit.def.id !== "vale");
+    mapDirty = true;
+  }
+
+  function finishTuning({ district: d, boss: isBoss, skirmish, accuracy: acc, rank: r, passed, bestCombo }) {
     mode = "roam";
     const rankOrder = { D: 0, C: 1, B: 2, A: 3, S: 4 };
     if (skirmish) {
       if (passed) {
         audio.fx("unlock");
         const isQuestStep = activeStep(skirmish.quest)?.idx === skirmish.index;
-        if (isQuestStep) advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y);
+        if (isQuestStep) {
+          removeMarketPatrol();
+          advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y);
+        }
         else showToast(`CLERK VALE routed · ${r} (${Math.round(acc * 100)}%)`, 3.2);
-        showDialogue("CLERK VALE", "Tch—too loud! Logging a temporary retreat… Inspector Mute won't forget this!", "vale");
+        showDialogue("CLERK VALE", "Fine. The market jammer is off. Inspector Mute still controls the spire.", "vale");
       } else {
         audio.fx("jam");
         showDialogue("CLERK VALE", `Only ${Math.round(acc * 100)}%? Copper Night Market stays on Quiet Hours until you echo back.`, "vale");
@@ -767,7 +791,7 @@
         state.muteDefeated = true;
         saveState(); syncDeckUI(); audio.fx("broadcast");
         showDialogue("INSPECTOR MUTE", "Impossible… the limiter couldn't hold six live stems. Fine. The dial is yours tonight.", "mute");
-        if (!state.broadcasted) triggerBroadcast();
+        if (!state.broadcasted || (!state.evidenceAired && bureau.hasBroadcastEvidence(state))) triggerBroadcast();
         else showToast(`SIGNAL CLASH WON · ${r} (${Math.round(acc * 100)}%)`, 3.6);
       } else {
         audio.fx("jam");
@@ -785,7 +809,7 @@
       showToast(
         wasNew && capturedCount() === STEM_DISTRICTS.length
           ? `All ${STEM_DISTRICTS.length} tracks are ready! Fast travel unlocked on the map — return to the 00.00 FM Spire.`
-          : `${wasNew ? "CAPTURED" : "RANKED"} ${d.label} · ${r} (${Math.round(acc * 100)}%)`,
+          : `${wasNew ? "Captured" : "Ranked"} ${d.label} · ${r} · ${Math.round(acc * 100)}% · Best combo ${bestCombo}`,
         wasNew && capturedCount() === STEM_DISTRICTS.length ? 4.8 : 3.2
       );
     } else {
@@ -808,6 +832,7 @@
   }
 
   function triggerBroadcast() {
+    state.evidenceAired ||= bureau.hasBroadcastEvidence(state);
     state.broadcasted = true;
     state.victory = true;
     audio.setVictory(true);
@@ -866,7 +891,9 @@
     g.fillText(`RELAYS: ${capturedCount()}/${STEM_DISTRICTS.length}  ·  FIELD TAPES: ${tapeCount()}/${FIELD_TAPES.length}  ·  ${state.broadcasted ? "ON AIR" : "TUNING"}`, 70, 610);
     $("sleeve-drop").hidden = !state.broadcasted;
     $("sleeve-clash").hidden = !state.broadcasted;
-    $("sleeve-caption").textContent = state.secretFound
+    $("sleeve-caption").textContent = state.evidenceAired
+      ? "On air: The Needle Island recording and harbor ledger exposed the Bureau's orders."
+      : state.secretFound
       ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
       : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
   }
@@ -967,6 +994,30 @@
   const challengeCount = $("challenge-count");
   const challengeTip = $("challenge-tip");
   const challengeMeter = $("challenge-meter").firstElementChild;
+  const challengeCheckpoints = $("challenge-checkpoints");
+  const challengeEvent = $("challenge-event");
+  const raceProgress = $("race-progress");
+  const playerRaceMeter = $("race-player");
+  const rivalRaceMeter = $("race-rival");
+  let checkpointKey = "";
+
+  function resetChallengeHud() {
+    checkpointKey = "";
+    challengeEvent.hidden = true;
+    challengeCheckpoints.replaceChildren();
+    raceProgress.hidden = !challenge.rival;
+    if (challenge.rival) audio.fx("count", 1);
+    const labels = challenge.kind === "bus"
+      ? challenges.stops.map((stop) => stop.symbol + " " + stop.fragment)
+      : challenges.gatesFor(challenge.kind).map((_, index, route) =>
+        index === route.length - 1 ? "FIN" : String(index + 1));
+    for (const label of labels) {
+      const cell = document.createElement("span");
+      cell.textContent = label;
+      challengeCheckpoints.append(cell);
+    }
+    updateChallengeHud(0);
+  }
 
   function placeChallengePlayer(position) {
     player.x = position.x;
@@ -1012,7 +1063,7 @@
     } else {
       placeChallengePlayer(step);
     }
-    updateChallengeHud(0);
+    resetChallengeHud();
   }
 
   function placeLoanBoat(launchPoint = challenges.launch) {
@@ -1039,7 +1090,7 @@
     else if (challenge.kind === "boat-race") placeLoanBoat(challenges.boatRaceLaunch);
     else if (challenge.kind === "car-race") placeLoanCar(challenges.carLaunch);
     else placeChallengePlayer(entry.step);
-    updateChallengeHud(0);
+    resetChallengeHud();
   }
 
   function finishChallenge(completed = false, failedMsg = null) {
@@ -1051,20 +1102,23 @@
     const { quest, step, index } = run.entry;
     const isQuestStep = activeStep(quest)?.idx === index;
     if (run.kind === "harbor" || run.kind === "boat-race") {
-      Object.assign(playerBoat, previousBoat);
+      const keepLoan = run.kind === "boat-race" && completed && isQuestStep;
+      if (!keepLoan) Object.assign(playerBoat, previousBoat);
       previousBoat = null;
-      vehicle = null;
       wakes.length = 0;
-      if (completed && isQuestStep) {
-        placeChallengePlayer(run.kind === "boat-race" ? { x: 1410, y: 5620 } : { x: ISLAND.x + 58, y: ISLAND.y + 195 });
+      if (keepLoan) {
+        placeLoanBoat({ x: 1550, y: 5630, angle: 0 });
       } else {
-        placeChallengePlayer(step);
+        vehicle = null;
+        placeChallengePlayer(completed && isQuestStep
+          ? { x: ISLAND.x + 58, y: ISLAND.y + 195 }
+          : step);
       }
     } else if (run.kind === "car-race") {
       Object.assign(playerCar, previousCar);
       previousCar = null;
       vehicle = null;
-      placeChallengePlayer(step);
+      placeChallengePlayer(completed && isQuestStep ? { x: tubeCrate.x, y: tubeCrate.y - 46 } : step);
     } else if (!completed) {
       placeChallengePlayer(step);
     }
@@ -1075,12 +1129,18 @@
 
     const previous = state.challengeBest[run.kind];
     const isTimed = run.kind !== "harbor";
-    const result = isTimed ? `${Math.ceil(run.elapsed)} s`
-      : `${run.onBeat}/${challenges.gateCount} gates on beat`;
-    const score = isTimed ? Math.ceil(run.elapsed) : run.onBeat;
+    const roundedTime = Math.round(run.elapsed * 10) / 10;
+    const result = isTimed ? `${roundedTime.toFixed(1)} s`
+      : `${run.onBeat}/${challenges.gateCount} on beat · Best streak ${run.bestStreak}`;
+    const score = isTimed ? roundedTime : run.onBeat;
     const best = !Number.isFinite(previous) || (isTimed ? score < previous : score > previous);
     if (best) state.challengeBest[run.kind] = score;
-    if (isQuestStep) advanceQuest(quest, player.x, player.y);
+    if (isQuestStep && run.kind === "car-race") {
+      state.tubeAtFinish = true;
+      saveState();
+      syncDeckUI();
+      audio.fx("unlock");
+    } else if (isQuestStep) advanceQuest(quest, player.x, player.y);
     else {
       saveState();
       audio.fx("item");
@@ -1095,41 +1155,73 @@
     if (run.kind === "bus") {
       count = `${run.recorded.size}/${challenges.stopCount} signals`;
       const next = challenges.target(run);
-      tip = run.lock > 0 ? "Recording. Stay inside the ring."
-        : `Go to ${next.stop}. Stay near the bus when it stops.`;
+      tip = run.lock > 0 ? `Recording ${run.bus.fragment.toLowerCase()}. Stay inside the ring.`
+        : run.bus.stop && !run.recorded.has(run.bus.stop)
+          ? `${run.bus.stop} · ${Math.ceil(run.bus.secondsLeft)} s before departure`
+          : `Go to ${next.stop}. Record the signal when the bus stops.`;
       meter = Math.round(challenges.lockProgress(run) * 20) / 20;
     } else if (run.kind === "car-race" || run.kind === "boat-race") {
       const total = run.kind === "car-race" ? challenges.carGateCount : challenges.boatRaceGateCount;
-      const myProg = run.crossed / total;
-      const status = myProg >= (run.rival?.progress || 0) ? "AHEAD" : "BEHIND";
-      count = `${run.crossed}/${total} gates · ${status}`;
-      const pulse = beatPhase < 0.23 || beatPhase > 0.77;
-      tip = `Beat ${run.rival.name}! Cross on the beat for a turbo boost.`;
-      meter = pulse ? 1 : 0;
+      const mine = challenges.progress(run, player);
+      const theirs = run.rival.progress;
+      const gap = mine - theirs;
+      const status = gap > 0.012 ? "Ahead" : gap < -0.012 ? "Behind" : "Even";
+      count = run.countdown > 0 ? `Starts in ${Math.ceil(run.countdown)}`
+        : `${run.elapsed.toFixed(1)} s · ${status}`;
+      const onBeat = beatPhase < 0.23 || beatPhase > 0.77;
+      tip = run.countdown > 0 ? `Race ${run.rival.name} through ${total} gates.`
+        : `Gate ${run.crossed + 1}/${total}. Cross on the beat for a boost.`;
+      meter = run.countdown > 0 ? 0 : onBeat ? 1 : beatPhase;
+      setChallengeMeter(playerRaceMeter, mine);
+      setChallengeMeter(rivalRaceMeter, theirs);
     } else {
       count = `${run.crossed}/${challenges.gateCount} gates · ${run.onBeat} on beat`;
       const pulse = beatPhase < 0.23 || beatPhase > 0.77;
       tip = run.crossed === 0
         ? "Steer between the buoys. Cross when the gate lights up for a bonus."
         : "Follow the numbered gates. Cross on the beat for a bonus.";
-      meter = pulse ? 1 : 0;
+      meter = pulse ? 1 : beatPhase;
     }
     if (challengeCount.textContent !== count) challengeCount.textContent = count;
     if (challengeTip.textContent !== tip) challengeTip.textContent = tip;
-    const scale = `scaleX(${meter})`;
-    if (challengeMeter.style.transform !== scale) challengeMeter.style.transform = scale;
+    setChallengeMeter(challengeMeter, meter);
+    const key = run.kind === "bus" ? challenges.stops.map((stop) => run.recorded.has(stop.stop)).join(",")
+      : String(run.crossed);
+    if (key === checkpointKey) return;
+    checkpointKey = key;
+    for (const [i, cell] of Array.from(challengeCheckpoints.children).entries()) {
+      const done = run.kind === "bus" ? run.recorded.has(challenges.stops[i].stop) : i < run.crossed;
+      const next = run.kind === "bus" ? challenges.stops[i] === challenges.target(run) : i === run.crossed;
+      cell.classList.toggle("done", done);
+      cell.classList.toggle("next", next);
+    }
+  }
+
+  function setChallengeMeter(el, value) {
+    const scale = `scaleX(${Math.round(value * 100) / 100})`;
+    if (el.style.transform !== scale) el.style.transform = scale;
   }
 
   function updateChallenge(dt) {
     const beat = audio.clockInfo().beat;
+    const countdown = Math.ceil(challenge.countdown || 0);
     const event = challenges.update(challenge, dt, player, beat, BEAT);
+    const remaining = Math.ceil(challenge.countdown || 0);
+    if (countdown > remaining) {
+      audio.fx("count", remaining ? 1 : 0);
+      if (remaining === 0) {
+        challengeEvent.textContent = "Go!";
+        challengeEvent.hidden = false;
+        challenge.eventUntil = 0.85;
+      }
+    }
+    if (challenge.eventUntil && challenge.elapsed >= challenge.eventUntil) {
+      challengeEvent.hidden = true;
+      challenge.eventUntil = 0;
+    }
     if (event?.failed) {
       audio.fx("miss");
       finishChallenge(false, `${event.rivalName} beat you to the drop! Press E at the marker for a rematch.`);
-      return;
-    }
-    if (event?.complete) {
-      finishChallenge(true);
       return;
     }
     if (event) {
@@ -1141,7 +1233,16 @@
         : challenge.kind === "boat-race" ? challenges.boatRaceColor
         : challenges.buoyColor;
       burstSparks(event.x, event.y, color, event.onBeat ? 20 : 14);
-      audio.fx("hit", { stem: challenge.entry.quest.stem, lane: event.onBeat ? 2 : 0 });
+      audio.fx("hit", { stem: challenge.entry.quest.stem, lane: event.lane ?? (event.onBeat ? 2 : 0) });
+      if (event.complete) {
+        finishChallenge(true);
+        return;
+      }
+      challengeEvent.textContent = event.fragment ? `${event.fragment} recorded`
+        : event.onBeat ? `On beat${challenge.rival ? " · Boost" : ""} · Streak ${challenge.streak}`
+        : `Gate ${event.gate} clear`;
+      challengeEvent.hidden = false;
+      challenge.eventUntil = challenge.elapsed + 1.35;
       mapDirty = true;
     }
     updateChallengeHud(beat % 1);
@@ -1245,12 +1346,23 @@
         return { type: "outdoorStep", target: { quest: q, ...a }, key: "E", text: a.step.prompt };
       }
     }
-    for (const entry of challengeEntries) {
-      const { quest, step, index } = entry;
-      if (Math.hypot(player.x - step.x, player.y - step.y) > 78 || !canStartChallenge(entry)) continue;
-      const text = activeStep(quest)?.idx === index ? step.prompt : `Practice ${step.label}`;
-      return { type: "challenge", target: entry, key: "E", text };
+    if (state.tubeAtFinish && Math.hypot(player.x - tubeCrate.x, player.y - tubeCrate.y) < 70) {
+      return { type: "tubeCrate", target: tubeCrate, key: "E", text: "Collect the Vintage Tube" };
     }
+    let closestChallenge = null;
+    let bestDistance = 78;
+    let questFirst = false;
+    for (const entry of challengeEntries) {
+      if (!canStartChallenge(entry)) continue;
+      const { quest, step, index } = entry;
+      const distance = Math.hypot(player.x - step.x, player.y - step.y);
+      const active = activeStep(quest)?.idx === index;
+      if (distance > 78 || (!active && questFirst) || (active === questFirst && distance >= bestDistance)) continue;
+      closestChallenge = { type: "challenge", target: entry, key: "E", text: active ? step.prompt : `Practice ${step.label}` };
+      bestDistance = distance;
+      questFirst = active;
+    }
+    if (closestChallenge) return closestChallenge;
     // Discoverable outer-world landmark beacons
     if (LANDMARKS) {
       for (const lm of LANDMARKS) {
@@ -1301,8 +1413,11 @@
       if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted) {
         return {
           type: "tower", target: TOWER, key: "E",
-          text: state.muteDefeated ? `Go LIVE · Broadcast all ${STEM_DISTRICTS.length} stems` : "Signal Clash · Inspector Mute",
+          text: state.muteDefeated ? "Start the broadcast" : "Signal Clash · Inspector Mute",
         };
+      }
+      if (state.broadcasted && !state.evidenceAired && bureau.hasBroadcastEvidence(state)) {
+        return { type: "tower", target: TOWER, key: "E", text: "Air the Bureau evidence" };
       }
       if (state.broadcasted) return { type: "sleeve", target: TOWER, key: "E", text: "View city mixtape sleeve" };
     }
@@ -1353,6 +1468,10 @@
     mapDirty = true;
     if (nearby.type === "challenge") {
       startChallenge(nearby.target);
+    } else if (nearby.type === "tubeCrate") {
+      state.tubeAtFinish = false;
+      advanceQuest(tubeRace.quest, tubeCrate.x, tubeCrate.y);
+      showToast("Vintage Tube collected. Take it to TUMBLE.", 4.4);
     } else if (nearby.type === "enterCar") {
       vehicle = "car"; playerCar.speed = 0; resetPlayerTrail(playerCar.x, playerCar.y); audio.fx("door");
       showToast("Use the direction controls to steer. Select Exit to leave the car.", 3.0);
@@ -1444,6 +1563,7 @@
     }
     else if (nearby.type === "roomStep") {
       advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
+      if (nearby.target.quest.stem === "drums" && nearby.target.step.type === "switch") powerOnRelay(nearby.target.quest);
     } else if (nearby.type === "outdoorStep") {
       advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
     } else if (nearby.type === "powerup") {
@@ -1451,13 +1571,11 @@
     } else if (nearby.type === "offline") {
       const q = nearby.target;
       if ((state.quests[q.stem] || "idle") === "idle") {
-        state.quests[q.stem] = "active";
-        state.questProgress[q.stem] = 0;
-        saveState(); syncDeckUI();
+        beginQuest(q);
+      } else {
+        showDialogue(q.npc, pickDialogue(NPCS.find((npc) => npc.name === q.npc)));
       }
       audio.fx("toggle");
-      const a = activeStep(q);
-      showDialogue(q.npc, a ? `${a.step.hint}.` : q.activeLine);
     } else if (nearby.type === "booth") startTuning(nearby.target);
     else if (nearby.type === "tower") {
       if (!state.muteDefeated) startSignalClash();
@@ -1483,14 +1601,7 @@
         }
       } else if (ownQ && (state.quests[ownQ.stem] || "idle") === "idle") {
         audio.fx("toggle");
-        showDialogue(n.name, ownQ.startLine);
-        state.quests[ownQ.stem] = "active";
-        state.questProgress[ownQ.stem] = 0;
-        if (ownQ.steps[0]?.type === "posters" && posterCount() >= ownQ.steps[0].count) {
-          state.questProgress[ownQ.stem] = 1;
-          showToast(`Already tagged ${posterCount()} Bureau posters! Face CLERK VALE in Copper Night Market.`, 4.0);
-        }
-        saveState(); syncDeckUI();
+        beginQuest(ownQ);
       } else {
         audio.fx("toggle");
         showDialogue(n.name, pickDialogue(n));
@@ -1521,7 +1632,7 @@
       if (state.showFps) $("fps-chip").textContent = `${fpsValue} FPS`;
     }
 
-    const inMotion = mode === "roam" && !(challenge && helpOpen);
+    const inMotion = mode === "roam" && !(challenge && (helpOpen || challenge.countdown > 0));
 
     // Interactive cars: brake + harmonic horn when player enters lane, gentle bumper knockback on contact!
     if (player.bumpCooldown > 0) player.bumpCooldown = Math.max(0, player.bumpCooldown - dt);
@@ -1971,7 +2082,12 @@
         if (nowA >= finaleShow.dropTime) {
           finaleShow.dropped = true;
           finalePulse = 1.6;
-          showToast("★ ON AIR · 00.00 FM ENCORE LIVE ★", 4.5);
+          if (state.evidenceAired && finaleShow.openSleeveAfter) {
+            showDialogue("DJ STATIC", "You are listening to 00.00 FM. The Needle Island recording names the office that ordered the shutdown. The harbor ledger shows how they did it. Every station has a copy now.", "dj");
+            showToast("On air · Bureau evidence broadcast", 4.5);
+          } else {
+            showToast("★ ON AIR · 00.00 FM ENCORE LIVE ★", 4.5);
+          }
           // Massive multi-color harmonic wave explosion from spire!
           for (const d of STEM_DISTRICTS) {
             ripples.push({ x: TOWER.x, y: TOWER.y, r: 40, maxR: 1100, speed: 340 + d.index * 55, color: d.color, alpha: 0.85 });
@@ -2318,6 +2434,14 @@
       }
     }
     if (challenge?.kind === "bus") challenges.drawBusGround(ctx, challenge, challengeBounds);
+    if (state.tubeAtFinish && tubeCrate.x + 60 >= minX && tubeCrate.x - 60 <= maxX &&
+        tubeCrate.y + 60 >= minY && tubeCrate.y - 60 <= maxY) {
+      const { x, y } = tubeCrate;
+      ctx.drawImage(CityArt.landmark("tube-crate", tubeRace.quest.itemColor), x - 34, y - 58, 68, 68);
+      ctx.textAlign = "center"; ctx.font = "bold 12px monospace";
+      ctx.fillStyle = "#f8d9e7";
+      ctx.fillText("▼", x, y - 40);
+    }
     for (const entry of challengeEntries) {
       if (challenge) break;
       const { step } = entry;
@@ -3407,13 +3531,15 @@
       const { step } = active;
       const isChallenge = step.type === "challenge";
       const target = isChallenge && challenge?.entry.step === step ? challenges.target(challenge) : null;
-      const point = isChallenge || step.type === "outdoor" ? target || step
+      const awaitingTube = quest === tubeRace.quest && state.tubeAtFinish;
+      const point = awaitingTube ? tubeCrate : isChallenge || step.type === "outdoor" ? target || step
         : step.type === "posters"
           ? bureau.POSTERS.filter((p) => !state.posters[p.id]).sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0]
           : step.npc
             ? NPCS.find((npc) => npc.name === step.npc)
             : QUESTS.find((item) => item.interiorId === step.interiorId)?.door;
-      if (point) add(`quest-${quest.stem}`, "quest", point, target?.stop || step.hint, quest.itemColor);
+      if (point) add(`quest-${quest.stem}`, "quest", point,
+        awaitingTube ? "Collect the Vintage Tube" : target?.stop || step.hint, quest.itemColor);
     }
     for (const entry of challengeEntries) {
       if (!canStartChallenge(entry) || activeStep(entry.quest)?.idx === entry.index) continue;

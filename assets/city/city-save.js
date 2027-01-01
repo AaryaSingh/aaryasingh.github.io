@@ -19,6 +19,8 @@ window.CitySave = (() => {
       carTier: 0,
       boatTier: 0,
       muteDefeated: false,
+      evidenceAired: false,
+      tubeAtFinish: false,
       bureauTickets: 0,
       waypoint: null,
       challengeBest: {},
@@ -54,6 +56,8 @@ window.CitySave = (() => {
       if (typeof merged.carTier !== "number") merged.carTier = 0;
       if (typeof merged.boatTier !== "number") merged.boatTier = 0;
       if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;
+      if (typeof merged.evidenceAired !== "boolean") merged.evidenceAired = false;
+      if (typeof merged.tubeAtFinish !== "boolean") merged.tubeAtFinish = false;
       if (typeof merged.bureauTickets !== "number") merged.bureauTickets = 0;
       if (typeof merged.waypoint !== "string") merged.waypoint = null;
       if (typeof merged.prologueSeen !== "boolean") {
@@ -79,6 +83,12 @@ window.CitySave = (() => {
           merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, merged.questProgress[d.stem]));
         }
       }
+      const lead = QUESTS.find((q) => q.stem === "lead");
+      if (lead && merged.quests.lead === "active" && merged.questProgress.lead === 0 &&
+          window.CityBureau.POSTERS.filter((poster) => merged.posters[poster.id]).length >= lead.steps[0].count) {
+        merged.questProgress.lead = 1;
+      }
+      if (merged.quests.chords !== "active" || merged.questProgress.chords !== 1) merged.tubeAtFinish = false;
       return merged;
     } catch {
       return defaultState();

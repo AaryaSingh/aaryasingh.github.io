@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="assets/site/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/city/city.css?v=20270101n">
+<link rel="stylesheet" href="assets/city/city.css?v=20270101q">
 </head>
 <body>
 <div class="app" id="app">
@@ -33,7 +33,12 @@
   <section class="challenge-hud" id="challenge-hud" hidden aria-labelledby="challenge-heading">
     <div class="challenge-head">
       <h2 id="challenge-heading">Challenge</h2>
-      <span id="challenge-count" role="status"></span>
+      <span id="challenge-count"></span>
+    </div>
+    <div id="challenge-checkpoints" class="challenge-checkpoints" aria-hidden="true"></div>
+    <div id="race-progress" class="race-progress" hidden aria-hidden="true">
+      <span>You</span><div><i id="race-player"></i></div>
+      <span>Bureau</span><div><i id="race-rival"></i></div>
     </div>
     <p id="challenge-tip"></p>
     <div id="challenge-meter" class="challenge-meter" aria-hidden="true"><span></span></div>
@@ -42,6 +47,7 @@
       <button type="button" class="chip btn-chip" id="challenge-exit" title="Leave (Esc)">Leave</button>
       <span id="challenge-best"></span>
     </div>
+    <span id="challenge-event" class="challenge-event" role="status" hidden></span>
   </section>
 
   <!-- Bureau spotlight jam meter -->
@@ -263,6 +269,7 @@
         </div>
       </div>
       <div class="tuner-progress"><span id="tuner-bar"></span></div>
+      <div class="tuner-phrases" id="tuner-phrases" hidden aria-hidden="true"></div>
       <p class="tuner-status" id="tuner-status">Press the key when the note reaches the line.</p>
       <div class="tuner-stage">
         <canvas id="tuner-canvas" width="420" height="270" aria-hidden="true"></canvas>
@@ -299,14 +306,14 @@
 
 <script src="assets/city/city-audio.js?v=20270101j" defer></script>
 <script src="assets/city/city-expansion.js?v=20270101j" defer></script>
-<script src="assets/city/city-world.js?v=20270101n" defer></script>
-<script src="assets/city/city-art.js?v=20270101k" defer></script>
+<script src="assets/city/city-world.js?v=20270101p" defer></script>
+<script src="assets/city/city-art.js?v=20270101q" defer></script>
 <script src="assets/city/city-graphics.js?v=20270101l" defer></script>
 <script src="assets/city/city-map.js?v=20270101i" defer></script>
-<script src="assets/city/city-challenges.js?v=20270101m" defer></script>
-<script src="assets/city/city-bureau.js?v=20270101j" defer></script>
-<script src="assets/city/city-save.js?v=20270101o" defer></script>
-<script src="assets/city/city-tuner.js?v=20270101o" defer></script>
-<script src="assets/city/city.js?v=20270101o" defer></script>
+<script src="assets/city/city-challenges.js?v=20270101p" defer></script>
+<script src="assets/city/city-bureau.js?v=20270101p" defer></script>
+<script src="assets/city/city-save.js?v=20270101p" defer></script>
+<script src="assets/city/city-tuner.js?v=20270101p" defer></script>
+<script src="assets/city/city.js?v=20270101q" defer></script>
 </body>
 </html>
