@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="city.css?v=20261231x">
+<link rel="stylesheet" href="city.css?v=20270101a">
 </head>
 <body>
 <div class="app" id="app">
@@ -66,13 +66,24 @@
     </button>
   </div>
 
-  <!-- NPC speech toast with crisp 48x48 pixel portrait bust -->
-  <div class="dialogue" id="dialogue" hidden aria-live="polite">
-    <canvas id="dialogue-portrait" class="dialogue-portrait" width="48" height="48" aria-hidden="true"></canvas>
-    <div class="dialogue-body">
-      <span class="dialogue-speaker" id="dialogue-speaker"></span>
-      <p id="dialogue-text"></p>
+  <!-- NPC speech card with crisp beveled radio frame & pixel portrait bust -->
+  <div class="dialogue" id="dialogue" hidden aria-live="polite" role="button" tabindex="-1" title="Click or press Esc to dismiss">
+    <div class="dialogue-portrait-wrap">
+      <canvas id="dialogue-portrait" class="dialogue-portrait" width="48" height="48" aria-hidden="true"></canvas>
+      <span class="dialogue-live-dot" aria-hidden="true"></span>
     </div>
+    <div class="dialogue-body">
+      <div class="dialogue-head">
+        <span class="dialogue-speaker" id="dialogue-speaker"></span>
+        <span class="dialogue-role" id="dialogue-role">CITY SIGNAL</span>
+      </div>
+      <p id="dialogue-text"></p>
+      <div class="dialogue-foot">
+        <span class="dialogue-hint">ESC / CLICK · DISMISS</span>
+        <span class="dialogue-caret" aria-hidden="true">▼</span>
+      </div>
+    </div>
+    <div class="dialogue-timer" aria-hidden="true"><i id="dialogue-timer-bar"></i></div>
   </div>
 
   <!-- Status toast -->
@@ -278,14 +289,14 @@
   </section>
 </div>
 
-<script src="city-audio.js?v=20261231x" defer></script>
-<script src="city-expansion.js?v=20261231x" defer></script>
-<script src="city-world.js?v=20261231x" defer></script>
-<script src="city-art.js?v=20261231x" defer></script>
-<script src="city-graphics.js?v=20261231x" defer></script>
-<script src="city-map.js?v=20261231x" defer></script>
-<script src="city-challenges.js?v=20261231x" defer></script>
-<script src="city-bureau.js?v=20261231x" defer></script>
-<script src="city.js?v=20261231x" defer></script>
+<script src="city-audio.js?v=20270101a" defer></script>
+<script src="city-expansion.js?v=20270101a" defer></script>
+<script src="city-world.js?v=20270101a" defer></script>
+<script src="city-art.js?v=20270101a" defer></script>
+<script src="city-graphics.js?v=20270101a" defer></script>
+<script src="city-map.js?v=20270101a" defer></script>
+<script src="city-challenges.js?v=20270101a" defer></script>
+<script src="city-bureau.js?v=20270101a" defer></script>
+<script src="city.js?v=20270101a" defer></script>
 </body>
 </html>

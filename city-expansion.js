@@ -177,8 +177,51 @@ window.expandPirateCity = function expandPirateCity(world) {
   BOATS.push(
     { x: 11490, y: 5650, angle: 0.2, c: juniper, ox: 0, oy: 0, vx: 0, vy: 0 },
     { x: 11530, y: 6890, angle: 0.12, c: needle, ox: 0, oy: 0, vx: 0, vy: 0 },
-    { x: 8070, y: 7430, angle: -0.12, c: lantern, ox: 0, oy: 0, vx: 0, vy: 0 }
+    { x: 8070, y: 7430, angle: -0.12, c: lantern, ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 2640, y: 6520, angle: -0.25, c: "#ff85bc", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 2560, y: 7160, angle: 0.15, c: "#79d8f0", ox: 0, oy: 0, vx: 0, vy: 0 }
   );
+
+  // --- WEST DISTRICT EXPANSION: Saltglass Yard (mainland terracotta foundry) + Driftwood Cove (golden sandy beach island!) ---
+  const salt = "#f0a46d";
+  const cove = "#5ce1d6";
+  // Give the mainland West Docks its own warm industrial surface & seaside ferry strip
+  PLAZAS.push({ x: 80, y: 1940, w: 1740, h: 2290, style: "foundry", color: "#3d2629", border: salt });
+  const westStalls = [
+    [1300, 4125, "#e06d53"], [1415, 4125, "#42a59b"], [1710, 4125, "#f0a46d"],
+    [290, 4125, "#e06d53"], [430, 4125, "#f5be5b"],
+  ];
+  for (const [x, y, c] of westStalls) PROPS.push({ kind: "market-stall", x, y, c });
+  site("saltglass-wharf", "Saltglass Wharf", 1625, 4085, salt,
+    "Rust-amber dock lamps guide midnight ferries south to the sandy beach at Driftwood Cove.", "beacon");
+
+  // Brand-new sunny West Island district (completely distinct beach sand, turquoise shallows & pastel surf shacks!)
+  ISLANDS.push({ id: "driftwood", name: "Driftwood Cove", x: 280, y: 6060, w: 2040, h: 1460, bridgeX: 0, bridgeW: 0, theme: "beach" });
+  const driftwoodArea = district("driftwood", "Driftwood Cove", 280, 6060, 2040, 1460, cove, "#d9b073", "beach");
+  driftwoodArea.theme = "beach";
+  promenade(440, 7250, 1680, "#ffd166", "gold");
+  promenade(440, 6260, 1680, "#ff97c2", "sakura");
+  const surfShack = building(490, 6460, 290, 146, "bodega", "#ff85bc", "SURF SHOP", 52);
+  const tideCafe = building(970, 6440, 280, 152, "ramen", "#79d8f0", "TIDE CAFE", 54);
+  const shellArcade = building(1490, 6460, 330, 164, "arcade", "#ffd166", "SHELL ARCADE", 62);
+  building(640, 6910, 250, 134, "vinyl", "#8ee6a8", "BUBBLE VINYL", 50);
+  building(1560, 6920, 290, 136, "bodega", "#ff97c2", "KELP BAR", 48);
+  for (const [i, x] of [980, 1140, 1300].entries()) {
+    PROPS.push({ kind: "market-stall", x, y: 7020, c: ["#ff85bc", "#4ecdc4", "#ffd166"][i] });
+  }
+  site("cove-stage", "Shell Stage", 1210, 6810, "#ff85bc",
+    "Kids stack conch shells around the speaker stack so the tide sings harmony at low water.", "chimes");
+  site("cove-arch", "Saltglass Arch", 1980, 6780, cove,
+    "Sun-bleached sea glass tinkles when the Harbor Launch foghorn echoes across the lagoon.", "lens");
+  person("Captain Fizz", 1315, 6840, "#ffd166",
+    "Ahoy! Sick of rainy purple brick? Driftwood Cove stays bright, sandy, and weirdly loud all night!");
+  person("Sunny", 790, 6700, "#ff85bc",
+    "Check Shell Arcade if you want to hear the secret beach-bum bootleg tape. Don't tell Clerk Vale!");
+
+  // West Highlands distinct zen terrace label & landmark so NW feels calm & distinct from NE Prism Ward
+  PLAZAS.push({ x: 140, y: 120, w: 2120, h: 1480, style: "zen", color: "#213630", border: "#f7a8c4" });
+  site("bamboo-bell", "Cloudbell Gate", 1280, 690, "#f7a8c4",
+    "Struck once per hour in mossy silence — until the pirates wired a cowbell microphone inside.", "bell");
 
   function room(id, name, door, color, props, exhibit) {
     INTERIORS[id] = {
@@ -207,9 +250,17 @@ window.expandPirateCity = function expandPirateCity(world) {
       { kind: "turntable", x: 398, y: 120, w: 160, h: 44, c: needle },
       { kind: "counter", x: 221, y: 226, w: 218, h: 46, c: "#784c56", label: "TEST COPIES" },
     ], { x: 330, y: 289, label: "Read the press notes", note: "The press operator made two copies of the test cut. A note says to keep one copy away from the city." }),
+    room("driftwood-arcade", "Shell Arcade", shellArcade, "#ffd166", [
+      { kind: "board", x: 190, y: 22, w: 280, h: 28, c: cove, label: "DRIFTWOOD SURF & SOUND" },
+      { kind: "turntable", x: 96, y: 128, w: 160, h: 44, c: "#ff85bc" },
+      { kind: "crate", x: 392, y: 122, w: 182, h: 52, c: "#3ea4a8", label: "BEACH BOOTLEGS" },
+      { kind: "bench", x: 220, y: 236, w: 220, h: 32, c: "#c9965c" },
+    ], { x: 330, y: 286, label: "Check the beach bootleg", note: "Sticker on the sleeve: 'Recorded during low tide with a seagull backup choir. Play loud enough to annoy Clerk Vale.'" }),
   ];
 
   const ferryStops = [
+    { id: "ferry-west", name: "Saltglass Pier", x: 1560, y: CANAL_Y - 100, color: salt },
+    { id: "ferry-driftwood", name: "Driftwood Cove", x: 2040, y: 6320, color: cove },
     { id: "ferry-east", name: "East Breakwater", x: 12720, y: CANAL_Y - 100, color: quay },
     { id: "ferry-juniper", name: "Juniper Key", x: 9695, y: 6150, color: juniper },
     { id: "ferry-needle", name: "Needle Island", x: 12170, y: 7110, color: needle },

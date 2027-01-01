@@ -111,12 +111,12 @@ window.CityMap = class CityMap {
         ctx.fillStyle = color;
         ctx.fillText(text, point.x, point.y, maxWidth);
       };
-      ctx.font = "bold 19px Georgia, serif";
+      ctx.font = 'bold 19px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("Grand Harbor", 3430, 6900, "#a6c5c7");
       for (const district of this.world.DISTRICTS.filter((district) => district.mapLabel)) {
         label(district.name, district.x, district.y - district.mapLabel, "#f9f0db", Math.max(90, district.mapLabelWidth * scale));
       }
-      ctx.font = "bold 16px Georgia, serif";
+      ctx.font = 'bold 16px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("North Highlands", 4640, 740, "#bfcad5");
       label("West Cargo", 1190, 2890, "#bfcad5");
       label("East Midtown", 7940, 2980, "#bfcad5");
@@ -195,7 +195,7 @@ window.CityMap = class CityMap {
     }
     if (atlas && marker.type === "relay") {
       ctx.fillStyle = marker.done ? "#20192b" : marker.color;
-      ctx.font = "bold 9px monospace";
+      ctx.font = 'bold 9.5px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       ctx.fillText(marker.number, x, y + 0.4);
     }
   }

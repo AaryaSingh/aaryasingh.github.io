@@ -19,6 +19,7 @@ window.CityBureau = (() => {
     { id: "p_quay", x: 12360, y: 3940, label: "Quay Wall", dist: "East Breakwater" },
     { id: "p_ridge", x: 6160, y: 345, label: "Terrace Pillar", dist: "North Highlands" },
     { id: "p_brass", x: 4725, y: 5475, label: "Bell Isle Post", dist: "Brass Bell Isle" },
+    { id: "p_cove", x: 1120, y: 6820, label: "Shell Stage Post", dist: "Driftwood Cove" },
   ];
 
   // 2 roaming Bureau patrol units (honk [H] nearby to lure them off their route for 4.5s!)
@@ -259,7 +260,7 @@ window.CityBureau = (() => {
 
     // Subtle status badge above patrol unit
     const tag = u.alert ? "!" : u.lure ? "?" : "";
-    ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+    ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     ctx.textAlign = "center";
     if (tag) {
       ctx.fillStyle = "#17142a";
@@ -284,7 +285,7 @@ window.CityBureau = (() => {
       // Tagged with vibrant 00.00 FM sticker!
       ctx.fillStyle = "#ff85bc"; ctx.fillRect(-10, -24, 20, 22);
       ctx.fillStyle = "#17142a"; ctx.fillRect(-8, -19, 16, 6);
-      ctx.fillStyle = "#d4ee91"; ctx.font = "700 6px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#d4ee91"; ctx.font = "700 6px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
       ctx.fillText("00.00", 0, -14);
       ctx.fillStyle = "#fff4cf"; ctx.fillRect(-5, -10, 10, 5);
     } else {
@@ -361,10 +362,10 @@ window.CityBureau = (() => {
       ctx.beginPath(); ctx.arc(c.x, ry + 4, 4.5, 0, Math.PI * 2); ctx.fill();
       ctx.textAlign = "center";
       ctx.fillStyle = found ? c.color : "#8c899c";
-      ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+      ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillText(found ? c.title.toUpperCase() : "UNKNOWN LEAD", c.x, c.y - 4);
       ctx.fillStyle = found ? "#e8e0d8" : "#6c697a";
-      ctx.font = "10.5px Georgia, serif";
+      ctx.font = "10.5px ui-rounded, 'Hiragino Maru Gothic ProN', 'Arial Rounded MT Bold', sans-serif";
       ctx.fillText(found ? c.where : "Investigate the city", c.x, c.y + 16);
       hits.push({ clue: c, rx, ry, w: cw, h: ch, found });
     }

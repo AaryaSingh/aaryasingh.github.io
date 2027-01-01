@@ -52,15 +52,15 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 
 ## Pirate Radio City
 
-`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 14,100 × 8,200 map includes nine interiors, seven islands, 12 subway stations and four ferry stops.
+`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 14,100 × 8,200 map includes ten interiors, eight islands, 12 subway stations and six ferry stops.
 
-- `city-expansion.js` adds the east districts, islands, ferry stops and field records.
+- `city-expansion.js` adds the east districts, the west district expansion (`Saltglass Wharf` and sandy `Driftwood Cove` with `Shell Arcade`), islands, ferry stops and field records.
 - `city-map.js` draws the local map and the atlas from the same map data.
 - `city-challenges.js` defines the night bus route and the buoy gates.
-- `city-bureau.js` adds Dead Air Bureau Act 1: roaming patrol units (`CLERK VALE`, `SIREN-4`) distracted by the horn (`H`), eight taggable `QUIET HOURS` posters raising the live listener readout, the Atlas Clue Board tab, and the `INSPECTOR MUTE` call-and-response Signal Clash finale.
+- `city-bureau.js` adds Dead Air Bureau Act 1: roaming patrol units (`CLERK VALE`, `SIREN-4`) distracted by the horn (`H`), nine taggable `QUIET HOURS` posters raising the live listener readout, the Atlas Clue Board tab, and the `INSPECTOR MUTE` call-and-response Signal Clash finale.
 - `city-world.js` defines the map, quests and collision rules.
 - `city-art.js` draws the title scene and creates the pixel sprites.
-- `city-graphics.js` stores ground tiles and building sprites. The camera sets the tile resolution to limit the size of the cache.
+- `city-graphics.js` stores ground tiles, per-district surface biomes and building sprites. The camera sets the tile resolution to limit the size of the cache.
 - `city.js` controls input, movement, tuning, the display and local saves.
 - `city-audio.js` generates the music and sound effects with Web Audio.
 - `city.css` sets the layout for desktop and touch controls.

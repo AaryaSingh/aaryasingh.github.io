@@ -259,55 +259,165 @@
   }
 
   function spire() {
-    const {canvas,rect,oval,line,light}=painter(100,134);
-    const brass="#be6f46", berry="#973955", iron="#352944";
-    oval(53,121,44,11,"#100f2566");
-    for(let j=0;j<3;j++){
-      const r=39-j*3;
-      rect(50-r,119-3*j,2*r,4,ink); rect(50-r,119-3*j,2*r,1,"#b67b62");
+    const {canvas,rect,oval,line,light}=painter(160,320);
+    const cx=80, brass="#be6f46", berry="#973955", rose="#d84f6f", iron="#352944", dark="#21172f", copper="#a85e4c", teal="#387079";
+    // Grounded contact shadow & grand 4-tier stepped marble/brass rotunda terrace
+    oval(cx+3,306,58,13,"#0b091c78");
+    for(let j=0;j<4;j++){
+      const r=48-j*4, y=305-j*3;
+      rect(cx-r,y,r*2,4,ink);
+      rect(cx-r+1,y+1,r*2-2,2,j%2===0?"#6e5063":"#5c4155");
+      rect(cx-r,y,r*2,1,j===3?gold:"#c48d72");
     }
-    // Lower gallery and enamel roof.
-    rect(21,87,58,26,ink); rect(23,89,54,23,"#673b43");
-    for(let x=25;x<76;x+=8) {
-      rect(x-1,93,7,16,iron);rect(x,95,5,11,gold);rect(x,98,5,6,cream);
-      rect(x,99,5,1,brass);rect(x-3,108,9,1,brass);
+    // Corner terrace brass braziers flanking the grand stairs
+    for(const sx of [-38,38]){
+      rect(cx+sx-2,289,5,13,ink); rect(cx+sx-1,291,3,10,brass); rect(cx+sx-1,291,1,9,gold);
+      oval(cx+sx,287,3,3,"#ff9a68"); rect(cx+sx-1,286,2,2,cream);
+      light(cx+sx,287,16,"#ff9e4a70");
     }
-    rect(42,93,16,20,ink);rect(44,94,12,19,"#387079");
-    rect(45,96,10,10,cream);rect(49,94,2,19,ink);
-    for(const x of [19,79]) {
-      rect(x,86,3,27,ink); rect(x,88,1,24,gold);
-      oval(x+1,94,3,4,"#ff9571"); rect(x,91,2,6,cream);light(x+1,94,18,"#ff994588");
+    // Grand front stair carpet & brass rails
+    rect(cx-12,294,24,14,ink); rect(cx-10,294,20,13,"#7b334c"); rect(cx-8,294,16,13,"#9b3f5b");
+    for(let y=296;y<307;y+=3) rect(cx-10,y,20,1,gold);
+    for(const sx of [-12,11]) { rect(cx+sx,291,2,15,ink); rect(cx+sx,291,1,13,gold); }
+
+    // Grand lower broadcast atrium hall (tall colonnade + arched glowing studio windows)
+    rect(cx-34,247,68,48,ink); rect(cx-32,249,64,45,"#593142");
+    rect(cx+8,249,24,45,"#402336");
+    for(const px of [-32,-18,16,30]) {
+      rect(cx+px,249,3,45,ink); rect(cx+px+1,250,1,43,gold);
     }
-    for(let y=0;y<13;y++){
-      rect(30-y,76+y,41+2*y,1,y%3===0?"#ca6370":berry);
-      rect(51+y*2,76+y,19-y,1,"#642d49");
+    for(const wx of [-27,-21,19,25]) {
+      rect(cx+wx-1,257,5,24,ink); rect(cx+wx,258,3,22,teal);
+      rect(cx+wx,260,3,14,gold); rect(cx+wx+1,263,1,9,cream);
+      rect(cx+wx-2,280,7,2,brass);
     }
-    rect(15,88,71,4,ink);rect(15,88,71,1,gold);
-    // Clock housing, bandstand rails and antenna.
-    rect(34,42,33,36,ink);rect(36,44,29,32,iron);
-    for (const x of [36,63]) {rect(x,45,2,33,brass);rect(x,45,1,32,gold);}
-    for (const y of [72,44]){
-      rect(28,y,45,4,ink); rect(28,y,45,1,gold);
-      for(let x=29;x<73;x+=4) rect(x,y-5,1,5,brass);
-      rect(28,y-6,45,1,gold);
+    // Monumental arched studio double-door entrance
+    rect(cx-13,263,26,32,ink); oval(cx,264,12,9,ink);
+    rect(cx-11,265,22,29,"#2c5b66"); oval(cx,265,10,7,"#3f828f");
+    rect(cx-8,267,16,25,gold); rect(cx-6,269,12,21,cream);
+    rect(cx-1,258,2,36,ink); rect(cx-11,273,22,2,ink);
+    light(cx,278,28,"#ffbd6955");
+    // Twin tall pedestal street lamps framing atrium hall
+    for(const lx of [-37,36]) {
+      rect(cx+lx,248,3,46,ink); rect(cx+lx+1,250,1,42,gold);
+      oval(cx+lx+1,251,4,5,"#ffaa6e"); rect(cx+lx,249,2,5,cream);
+      light(cx+lx+1,251,22,"#ff994588");
     }
-    oval(50,57,14,14,ink); oval(50,57,12,12,gold); oval(50,57,11,11,iron);
-    oval(50,57,10,10,cream);
-    for(let j=0;j<12;j++)rect(50+Math.sin(j*Math.PI/6)*9,57+Math.cos(j*Math.PI/6)*9,1,1,berry);
-    line(50,57,50,50,ink);line(50,57,55,60,ink);oval(50,57,1,1,berry);
-    light(50,57,28,"#ffad4638");
-    for(let y=0;y<21;y++){
-      const r= Math.round(3+17*(y/20)**1.6);
-      rect(50-r,18+y,2*r+1,1,ink);rect(51-r,18+y,r-1,1,"#bf4c59");
-      rect(50,18+y,r-1,1,"#723155");rect(51-r,18+y,1,1,gold);
+
+    // Wide cantilevered Art-Deco mansard roof & observation deck
+    for(let y=0;y<15;y++){
+      const w=35+Math.round(y*0.95);
+      rect(cx-w,234+y,w*2,1,y%3===0?rose:berry);
+      rect(cx+2,234+y,w-2,1,y%4===0?"#7b3353":"#53213e");
+      rect(cx-w,234+y,2,1,gold);
     }
-    rect(49,2,3,17,ink);rect(49,3,1,17,cream);
-    for(const y of [8,14]) rect(43,y,15,1,brass);
-    for(const x of [12,88]){
-      rect(x,47,1,37,ink);rect(x,46,1,26,gold);
-      rect(x-1,45,3,2,cream);
-      for(let j=0;j<10;j++)rect(x+(x<50?-1:1)*j,49+Math.floor(j/3),1,9-Math.floor(j/2),j<3?gold:"#d84663");
-      line(x,47,50,13,"#543548");
+    rect(cx-50,247,100,4,ink); rect(cx-50,247,100,1,gold);
+    rect(cx-44,229,88,5,ink); rect(cx-44,229,88,1,gold);
+    for(let x=cx-42;x<cx+43;x+=4) rect(x,223,1,6,brass);
+    rect(cx-44,222,88,2,ink); rect(cx-44,222,88,1,gold);
+
+    // Monumental clock & tuner belfry tower + stepped copper buttresses
+    rect(cx-26,184,52,48,ink); rect(cx-24,186,48,44,iron);
+    rect(cx+6,186,18,44,dark);
+    for(const bx of [-27,23]){
+      rect(cx+bx,192,4,38,ink); rect(cx+bx+1,194,2,35,copper); rect(cx+bx+1,194,1,34,gold);
+    }
+    for(const lx of [-21,17]){
+      for(let y=192;y<224;y+=6){ rect(cx+lx,y,4,3,gold); rect(cx+lx+1,y+1,2,1,cream); }
+    }
+    // Flanking cantilevered angled parabolic broadcast dishes on steel trusses
+    for(const side of [-1,1]){
+      const dx=cx+side*43, dy=207;
+      line(cx+side*25,217,dx,dy,ink); line(cx+side*25,216,dx,dy-1,gold);
+      line(cx+side*25,199,dx-side*6,dy+2,brass);
+      oval(dx,dy,11,12,ink); oval(dx-side*2,dy,9,10,"#cbd3e3");
+      oval(dx-side*3,dy,7,8,"#636d82"); oval(dx-side*4,dy,4,5,gold);
+      line(dx-side*3,dy,dx+side*8,dy-6,cream);
+      oval(dx+side*8,dy-6,2,2,"#88ffdf");
+    }
+    // Giant ornate gilded clockface
+    oval(cx,207,18,18,ink); oval(cx,207,16,16,gold); oval(cx,207,14,14,dark);
+    oval(cx,207,13,13,cream);
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6;
+      rect(cx+Math.round(Math.sin(a)*11),207+Math.round(Math.cos(a)*11),j%3===0?2:1,j%3===0?2:1,j%3===0?ink:berry);
+    }
+    line(cx,207,cx,197,ink); line(cx+1,207,cx+1,198,ink);
+    line(cx,207,cx+8,211,ink); oval(cx,207,2,2,berry);
+    light(cx,207,38,"#ffbd6942");
+
+    // Mid-tower balcony separating Clock Belfry from the NEW Sky Observatory Loft!
+    rect(cx-33,181,66,5,ink); rect(cx-33,181,66,1,gold);
+    for(let x=cx-31;x<cx+32;x+=4) rect(x,175,1,6,brass);
+    rect(cx-33,174,66,2,ink); rect(cx-33,174,66,1,gold);
+
+    // NEW Sky Observatory & High Broadcast Loft (adds monumental vertical grandeur!)
+    rect(cx-21,134,42,42,ink); rect(cx-19,136,38,38,"#44304d");
+    rect(cx+5,136,14,38,dark);
+    // Art-Deco vertical copper resonator fins
+    for(const fx of [-25,-22,19,22]){
+      rect(cx+fx,142,3,33,ink); rect(cx+fx+1,143,1,31,copper);
+      if(fx===-25||fx===22) rect(cx+fx+1,140,1,4,gold);
+    }
+    // Panoramic glowing teal & cream observatory windows
+    for(const wx of [-14,-6,2,10]){
+      rect(cx+wx-1,142,6,22,ink); rect(cx+wx,143,4,20,teal);
+      rect(cx+wx,146,4,13,gold); rect(cx+wx+1,148,2,8,cream);
+    }
+    // Glowing ticker frieze & amber side beacons
+    rect(cx-19,167,38,4,ink); rect(cx-17,168,34,2,"#88ffdf");
+    for(const sx of [-26,25]) { oval(cx+sx,142,2,2,"#ff9a68"); light(cx+sx,142,10,"#ff9a6866"); }
+
+    // Upper stepped Art-Deco copper dome & crown gallery
+    rect(cx-27,131,54,5,ink); rect(cx-27,131,54,1,gold);
+    for(let x=cx-25;x<cx+26;x+=4) rect(x,125,1,6,brass);
+    rect(cx-27,124,54,2,ink); rect(cx-27,124,54,1,gold);
+    for(let y=0;y<24;y++){
+      const r=Math.round(5+17*(y/23)**1.42);
+      rect(cx-r,101+y,r*2+1,1,ink);
+      rect(cx-r+1,101+y,r-1,1,y%4===0?rose:"#bf4c59");
+      rect(cx,101+y,r-1,1,y%4===0?"#8e355b":"#682b4d");
+      rect(cx-r+1,101+y,1,1,gold);
+      if(y>4 && y<20 && y%3===0) rect(cx-Math.round(r*0.45),101+y,1,1,"#ffd9a8");
+    }
+    // Glowing glass cupola lantern chamber under mast
+    rect(cx-9,90,18,12,ink); rect(cx-7,91,14,10,"#2e5d6b");
+    rect(cx-5,92,10,8,gold); rect(cx-3,93,6,5,cream);
+    rect(cx-11,88,22,3,ink); rect(cx-11,88,22,1,gold);
+
+    // Massive soaring open-truss Eiffel-style radio mast (82px tall -> 164px screen height!)
+    for(let y=8;y<89;y++){
+      const hw=Math.round(1+7*((y-8)/80)**1.15);
+      rect(cx-hw,y,1,1,gold); rect(cx+hw,y,1,1,copper);
+      if(y%8===0){
+        rect(cx-hw,y,hw*2+1,1,ink);
+        const ny=Math.min(88,y+8);
+        line(cx-hw,y,cx+hw,ny,"#d8c2a6");
+        line(cx+hw,y,cx-hw,ny,"#8f7b8e");
+      }
+    }
+    // 4 graduated dipole cross-arms with cyan/gold insulator caps
+    for(const [ay,aw] of [[18,16],[34,21],[52,18],[70,14]]){
+      rect(cx-aw,ay,aw*2+1,2,ink); rect(cx-aw+1,ay,aw*2-1,1,brass);
+      rect(cx-aw-1,ay-1,2,3,gold); rect(cx+aw,ay-1,2,3,gold);
+      rect(cx-aw-1,ay,1,1,"#88ffdf"); rect(cx+aw,ay,1,1,"#88ffdf");
+    }
+    // Aviation warning beacon collar halfway up mast
+    rect(cx-6,43,13,3,ink); rect(cx-5,44,11,1,"#ff7868");
+    // Finial mast spike tip
+    rect(cx-1,0,3,10,ink); rect(cx,1,1,9,cream);
+
+    // Twin guy-wired pirate pennant masts & long soaring cables
+    for(const side of [-1,1]){
+      const mx=cx+side*56;
+      rect(mx,170,2,60,ink); rect(mx+(side<0?0:1),169,1,52,gold);
+      rect(mx-1,167,4,3,cream);
+      for(let j=0;j<14;j++){
+        rect(mx+side*j,171+Math.floor(j/4),1,11-Math.floor(j/2),j<3?gold:j%2===0?"#ff6d9c":"#c43b61");
+      }
+      line(mx,170,cx,20,"#64435c");
+      line(mx,198,cx,54,"#4d3650");
+      line(cx+side*27,132,cx,34,"#6e4d66");
     }
     return canvas;
   }

@@ -381,18 +381,42 @@
     if (s.includes("SCOOBERT")) return "scoobert";
     return "crew";
   }
+  function dialogueMeta(speaker, pid) {
+    const s = String(speaker || "").toUpperCase();
+    if (pid === "mute")       return { color: "#d8dce6", role: "INSPECTOR · BUREAU HQ" };
+    if (pid === "vale")       return { color: "#ffbd59", role: "ENFORCEMENT · BUREAU" };
+    if (pid === "siren")      return { color: "#a9c5ff", role: "HARBOR SWEEP · BUREAU" };
+    if (pid === "dj")         return { color: "#ff85bc", role: "00.00 FM · HOST" };
+    if (pid === "hornblower") return { color: "#ffd166", role: "BELL ISLE · KEEPER" };
+    if (pid === "scoobert")   return { color: "#f5b17c", role: "PLAZA · MASCOT" };
+    if (s.includes("ARCHIVE") || s.includes("WORKROOM") || s.includes("DISPATCH") || s.includes("EXCHANGE") || s.includes("LEDGER") || s.includes("VINYL") || s.includes("GROOVE")) {
+      return { color: "#81ded8", role: "FIELD ARCHIVE" };
+    }
+    return { color: "#8ee6a8", role: "CITY SIGNAL" };
+  }
+  function dismissDialogue() {
+    dialogueTimer = 0;
+    $("dialogue").hidden = true;
+  }
   function showDialogue(speaker, text, explicitPortrait) {
     dialogueTimer = 6.2;
+    const el = $("dialogue");
     const pid = explicitPortrait || portraitIdFor(speaker);
+    const meta = dialogueMeta(speaker, pid);
     const isBureau = pid === "vale" || pid === "siren" || pid === "mute";
-    $("dialogue").classList.toggle("bureau-voice", isBureau);
+    el.classList.toggle("bureau-voice", isBureau);
+    el.style.setProperty("--dlg-c", meta.color);
     if (dialoguePortraitCtx && window.CityArt?.portrait) {
       dialoguePortraitCtx.clearRect(0, 0, 48, 48);
       dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid), 0, 0);
     }
     $("dialogue-speaker").textContent = speaker;
+    $("dialogue-role").textContent = meta.role;
     $("dialogue-text").textContent = text;
-    $("dialogue").hidden = false;
+    // Restart countdown bar & smooth entry animation without per-frame JS work
+    const bar = $("dialogue-timer-bar");
+    if (bar) { bar.classList.remove("run"); void bar.offsetWidth; bar.classList.add("run"); }
+    el.hidden = false;
   }
 
   function buildDeck() {
@@ -866,7 +890,7 @@
       tctx.strokeStyle = gfx.rgba(LANE_COLORS[b.lane], (1 - p) * 0.9); tctx.lineWidth = b.perfect ? 3 : 2;
       tctx.strokeRect(cx - 22 - p * 10, lineY - 10 - p * 6, 44 + p * 20, 20 + p * 12);
     }
-    tctx.font = "12px ui-monospace, SFMono-Regular, monospace"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
+    tctx.font = "12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
     for (const n of chart.notes) {
       if (n.state !== "pending") continue;
       const remain = n.time - now; if (remain > chart.travel || remain < -0.22) continue;
@@ -882,7 +906,7 @@
         tctx.fillStyle = col; tctx.fillText(SYMS[n.lane], cx, y + 0.5);
       }
     }
-    tctx.font = "700 12px ui-monospace, SFMono-Regular, monospace"; tctx.fillStyle = district.color;
+    tctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; tctx.fillStyle = district.color;
     tctx.fillText(bannerText, tw / 2, 22);
 
     const accStr = `${Math.round(tuneAccuracy() * 100)}%`;
@@ -988,20 +1012,20 @@
     g.beginPath(); g.arc(tx, ty, 8.5, 0, Math.PI * 2);
     g.fillStyle = state.broadcasted ? "#ff85bc" : "#f9f0db"; g.fill();
 
-    g.fillStyle = "#bdb2cc"; g.font = "12px ui-monospace, SFMono-Regular, monospace";
+    g.fillStyle = "#bdb2cc"; g.font = "12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     g.fillText("00.00 FM · PIRATE RADIO CITY", 70, 80);
     g.fillText(`${BPM} BPM · ${state.shimmer ? "SIDE C SHIMMER" : "SIDE B MINOR"}`, 392, 80);
-    g.fillStyle = "#f9f0db"; g.font = "44px Georgia, serif"; g.fillText("Midnight Broadcast", 70, 524);
+    g.fillStyle = "#f9f0db"; g.font = "44px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; g.fillText("Midnight Broadcast", 70, 524);
 
     let bx = 70;
     for (const d of STEM_DISTRICTS) {
       const cap = !!state.captured[d.stem];
       g.fillStyle = cap ? d.color : "rgba(255,255,255,0.1)"; g.fillRect(bx, 550, 74, 6);
-      g.fillStyle = cap ? "#f9f0db" : "#786d8a"; g.font = "10.5px ui-monospace, SFMono-Regular, monospace";
+      g.fillStyle = cap ? "#f9f0db" : "#786d8a"; g.font = "10.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       g.fillText(`${d.label}${cap && state.ranks[d.stem] ? " " + state.ranks[d.stem] : ""}`, bx, 576);
       bx += 86;
     }
-    g.fillStyle = "#bdb2cc"; g.font = "11px ui-monospace, SFMono-Regular, monospace";
+    g.fillStyle = "#bdb2cc"; g.font = "11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     g.fillText(`RELAYS: ${capturedCount()}/${STEM_DISTRICTS.length}  ·  FIELD TAPES: ${tapeCount()}/${FIELD_TAPES.length}  ·  ${state.broadcasted ? "ON AIR" : "TUNING"}`, 70, 610);
     $("sleeve-drop").hidden = !state.broadcasted;
     $("sleeve-clash").hidden = !state.broadcasted;
@@ -2063,7 +2087,7 @@
       const light = live ? "#7af6dc" : "#ffae5b";
       ctx.fillStyle = "#16132c";
       ctx.fillRect(8, -5, 137, 20);
-      ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+      ctx.font = "bold 11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
       ctx.fillStyle = light;
       ctx.fillText(live ? "07  /  ON AIR" : "07  /  STANDBY", 77, 9);
       for (const side of [-23, 176]) {
@@ -2112,7 +2136,7 @@
         }
         ctx.restore();
         if (vehicle !== "boat" && !isUnderBridge(playerBoat.x, playerBoat.y) && Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < 160) {
-          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#79d8f0"; ctx.textAlign = "center";
+          ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#79d8f0"; ctx.textAlign = "center";
           ctx.fillText("LAUNCH", playerBoat.x, playerBoat.y - 22);
         }
       }
@@ -2206,7 +2230,7 @@
       ctx.fillRect(stop.x - 26, stop.y - 44, 52, 2);
       ctx.fillRect(stop.x - 18, stop.y - 14, 4, 16);
       ctx.fillRect(stop.x + 14, stop.y - 14, 4, 16);
-      ctx.font = "bold 10px monospace";
+      ctx.font = "bold 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("FERRY", stop.x, stop.y - 24);
     }
@@ -2242,7 +2266,7 @@
       if (p.x + 50 < minX || p.x - 50 > maxX || p.y + 50 < minY || p.y - 50 > maxY) continue;
       ctx.fillStyle = "#0b0e18"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = p.color; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillStyle = p.color; ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.textAlign = "center"; ctx.fillText("METRO", p.x, p.y + 3);
     }
 
@@ -2268,7 +2292,7 @@
         ctx.fillRect(d.booth.x - 16 + ((now * 89 + d.index * 13) % 28), d.booth.y - 42, 7, 2);
         ctx.fillRect(d.booth.x - 10 + ((now * 53 + d.index * 19) % 22), d.booth.y - 26, 9, 2);
       }
-      ctx.font = "700 11px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
+      ctx.font = "700 11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
       ctx.fillStyle = powered ? d.color : "#ffbd59";
       const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · QUIET HOURS`;
       ctx.fillText(label, d.booth.x, d.booth.y - d.booth.r - 12);
@@ -2285,7 +2309,7 @@
       ctx.strokeRect(q.door.x - 20, q.door.y - 12, 40, 14);
       if (needed) {
         const bob = Math.sin(now * 5) * 4;
-        ctx.fillStyle = q.itemColor; ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillStyle = q.itemColor; ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.textAlign = "center"; ctx.fillText("▼", q.door.x, q.door.y - 18 + bob);
       }
     }
@@ -2296,7 +2320,7 @@
       if (step.x + 105 < minX || step.x - 105 > maxX || step.y + 45 < minY || step.y - 100 > maxY ||
           !canStartChallenge(entry)) continue;
       ctx.drawImage(CityArt.landmark("radio", entry.quest.itemColor), step.x - 39, step.y - 76, 78, 88);
-      ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+      ctx.font = "bold 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
       ctx.strokeStyle = "#1b1528"; ctx.lineWidth = 3;
       ctx.strokeText(step.label, step.x, step.y + 27);
       ctx.fillStyle = entry.quest.itemColor;
@@ -2316,7 +2340,7 @@
       ctx.fillStyle = q.itemColor;
       ctx.beginPath(); ctx.arc(sx, sy + bob, 9, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 2; ctx.stroke();
-      ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
       ctx.fillText(a.step.label.toUpperCase(), sx, sy - 20 + bob);
     }
@@ -2346,7 +2370,7 @@
       ctx.drawImage(CityArt.vehicle("cruiser",vehicle==="car"?"#a1bf68":"#e85678"),-30,-18,60,36);
       ctx.restore();
       if (vehicle !== "car" && Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 160) {
-        ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
+        ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
         ctx.fillText("CRUISER", playerCar.x, playerCar.y - 20);
       }
     }
@@ -2361,7 +2385,7 @@
       ctx.drawImage(CityArt.vehicle(c.kind,c.color),-width/2,-14,width,28);
       ctx.restore();
       if (c.braking) {
-        ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+        ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.fillStyle = "#ffd86b"; ctx.textAlign = "center";
         ctx.fillText("!", c.x, c.y - 18);
       }
@@ -2395,7 +2419,7 @@
       if (b.x + b.w + 54 < minX || b.x - 54 > maxX || b.y + b.h + b.hgt + 54 < minY || b.y - b.hgt - 54 > maxY) continue;
       renderables.push({ type: "bldg", y: b.y + b.h, obj: b });
     }
-    if (TOWER.x + 120 > minX && TOWER.x - 120 < maxX && TOWER.y + 100 > minY && TOWER.y - 270 < maxY) {
+    if (TOWER.x + 240 > minX && TOWER.x - 240 < maxX && TOWER.y + 110 > minY && TOWER.y - 660 < maxY) {
       renderables.push({ type: "tower", y: TOWER.y + 18, obj: TOWER });
     }
     if (LIGHTHOUSE.x + 90 > minX && LIGHTHOUSE.x - 90 < maxX && LIGHTHOUSE.y + 80 > minY && LIGHTHOUSE.y - 160 < maxY) {
@@ -2515,10 +2539,10 @@
           ctx.beginPath(); ctx.arc(o.x, o.y - 57 + qb, 10, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = mc; ctx.lineWidth = 2; ctx.stroke();
           ctx.fillStyle = mc;
-          ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
+          ctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(isTurnIn ? "★" : isClue ? "▸" : "!", o.x, o.y - 53 + qb);
         } else if (Math.hypot(player.x - o.x, player.y - o.y) < 155) {
-          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
+          ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
           ctx.fillStyle = state.broadcasted ? "#ffe2a8" : o.color;
           ctx.fillText(o.name, o.x, o.y - 53 + bob);
         }
@@ -2551,7 +2575,7 @@
         ctx.fill();
       }
       if (near) {
-        ctx.font = "700 10px monospace";
+        ctx.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.textAlign = "center";
         ctx.strokeStyle = "#21182c";
         ctx.lineWidth = 4;
@@ -2576,7 +2600,7 @@
       const shS = 1 - Math.max(0, bob) * 0.04;
       ctx.drawImage(gfx.getBlobShadow(), ft.x - 14 * shS, ft.y + 8, 28 * shS, 12 * shS);
       drawMiniCassette(ft.x, ft.y + bob, ft.color, 0.95);
-      ctx.font = "700 8px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
+      ctx.font = "700 8px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
       ctx.fillText(ft.stem.toUpperCase(), ft.x, ft.y - 14 + bob);
     }
 
@@ -2835,7 +2859,7 @@
       ctx.fillStyle = "#2b1d12"; ctx.fillRect(-3, -14, 1.8, 2); ctx.fillRect(1.2, -14, 1.8, 2);
     }
     if (catPurr > 0 || state.broadcasted) {
-      ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#ffbd80"; ctx.textAlign = "center";
+      ctx.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ffbd80"; ctx.textAlign = "center";
       ctx.fillText(state.broadcasted ? "♪" : "♥", 0, -26 - Math.sin(now * 5) * 3);
     }
     ctx.restore();
@@ -2851,22 +2875,113 @@
   }
 
   function drawBroadcastSpire(now, kick) {
-    const {x,y}=TOWER;
+    const { x, y } = TOWER;
+    const live = state.broadcasted;
+    const color = live ? "#88ffdf" : "#ff6059";
     ctx.save();
-    ctx.translate(x,y);
-    if(player.y<y && player.y>y-245 && Math.abs(player.x-x)<72) ctx.globalAlpha=0.4;
-    ctx.drawImage(CityArt.tower(),-100,-238,200,268);
-    const color=state.broadcasted?"#88ffdf":"#ff6059";
-    const radius=reduceMotion?22:24+kick*8+finalePulse*10;
-    ctx.drawImage(gfx.getGlow(color),-radius,-232-radius,radius*2,radius*2);
-    ctx.fillStyle="#fff8c7";ctx.fillRect(-3,-235,6,6);
-    for(const d of STEM_DISTRICTS){
-      ctx.fillStyle=state.captured[d.stem]?d.color:"#44354a";
-      ctx.fillRect(-32+d.index*11,-91,8,5);
+    ctx.translate(x, y);
+
+    // Grand rotunda ground compass halo + 6 radial stem conduit spokes
+    const baseR = 96 + (reduceMotion ? 0 : kick * 8 + finalePulse * 14);
+    if (!state.eco) {
+      const apr = ctx.createRadialGradient(0, -10, 12, 0, -10, baseR + 36);
+      apr.addColorStop(0, live ? "rgba(136,255,223,0.22)" : "rgba(255,156,120,0.16)");
+      apr.addColorStop(0.65, live ? "rgba(255,133,188,0.1)" : "rgba(255,112,96,0.06)");
+      apr.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = apr;
+      ctx.beginPath(); ctx.ellipse(0, -4, baseR + 36, (baseR + 36) * 0.44, 0, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle="#241426";ctx.fillRect(-46,-78,92,16);
-    ctx.font="bold 10px monospace"; ctx.fillStyle="#ffdc99"; ctx.textAlign="center";
-    ctx.fillText(state.broadcasted?"ON AIR":"00.00 FM  "+capturedCount()+"/6",0,-66);
+    ctx.strokeStyle = live ? "rgba(136,255,223,0.45)" : "rgba(255,220,153,0.28)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(0, 6, 98, 38, 0, 0, Math.PI * 2); ctx.stroke();
+    for (const d of STEM_DISTRICTS) {
+      const a = Math.PI * 0.14 + (d.index / 5) * Math.PI * 0.72;
+      const sx = Math.cos(a) * 98, sy = 6 + Math.sin(a) * 38;
+      const lit = !!state.captured[d.stem];
+      ctx.strokeStyle = lit ? gfx.rgba(d.color, 0.75 + audio.stemMeters[d.stem] * 0.25) : "rgba(160,145,180,0.2)";
+      ctx.lineWidth = lit ? 2.4 : 1.2;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx * 0.56, sy * 0.5); ctx.stroke();
+      ctx.fillStyle = lit ? d.color : "#3e334d";
+      ctx.beginPath(); ctx.arc(sx, sy, lit ? 3.8 : 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Twin skyward broadcast / searchlight beams rising from the mid-tower dishes AND crown!
+    if (!state.eco) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const beamAlpha = live ? 0.16 + kick * 0.1 + finalePulse * 0.08 : 0.065 + kick * 0.035;
+      const sway = reduceMotion ? 0 : Math.sin(now * (live ? 1.1 : 0.45)) * 0.18;
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(side * 86, -190);
+        ctx.rotate(side * (0.28 + sway * side));
+        const grad = ctx.createLinearGradient(0, 0, 0, -340);
+        grad.addColorStop(0, side < 0 ? gfx.rgba(live ? "#88ffdf" : "#ffd89e", beamAlpha) : gfx.rgba(live ? "#ff85bc" : "#ffbd80", beamAlpha));
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-64, -340); ctx.lineTo(64, -340); ctx.lineTo(10, 0); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // Tall center spire zenith beacon shaft soaring straight into the sky!
+      const zenith = ctx.createLinearGradient(0, -596, 0, -820);
+      zenith.addColorStop(0, gfx.rgba(color, live ? 0.24 + kick * 0.12 : 0.11));
+      zenith.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = zenith;
+      ctx.beginPath(); ctx.moveTo(-8, -596); ctx.lineTo(-42, -820); ctx.lineTo(42, -820); ctx.lineTo(8, -596); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Fade smoothly if player walks north behind the soaring spire silhouette
+    if (player.y < y && player.y > y - 590 && Math.abs(player.x - x) < 112) ctx.globalAlpha = 0.42;
+    ctx.drawImage(CityArt.tower(), -160, -604, 320, 640);
+
+    // Expanding harmonic radio waves radiating from the soaring mast finial!
+    if (!state.eco && !reduceMotion) {
+      const waveCount = live ? 3 : 2;
+      const speed = live ? 0.72 : 0.36;
+      for (let i = 0; i < waveCount; i++) {
+        const p = (now * speed + i / waveCount) % 1;
+        const wr = 16 + p * (live ? 160 : 96);
+        ctx.strokeStyle = gfx.rgba(live && i % 2 ? "#ff85bc" : color, (1 - p) * (live ? 0.62 : 0.36));
+        ctx.lineWidth = live ? 2.4 : 1.6;
+        ctx.beginPath(); ctx.arc(0, -596, wr, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // Crown beacon glow + mid-mast aviation strobe + twin dish accent lamps
+    const radius = reduceMotion ? 28 : 34 + kick * 14 + finalePulse * 16;
+    ctx.drawImage(gfx.getGlow(color), -radius, -596 - radius, radius * 2, radius * 2);
+    ctx.fillStyle = "#fff8c7"; ctx.fillRect(-4, -600, 8, 8);
+    if (!state.eco) {
+      const strobe = Math.sin(now * 5.2) > 0.2 ? 1 : 0.35;
+      ctx.globalAlpha = strobe;
+      ctx.drawImage(gfx.getGlow("#ff685c"), -18, -514 - 18, 36, 36);
+      ctx.globalAlpha = 1;
+      for (const side of [-1, 1]) {
+        const dr = 11 + kick * 4;
+        ctx.drawImage(gfx.getGlow(live ? "#88ffdf" : "#ffd166"), side * 102 - dr, -196 - dr, dr * 2, dr * 2);
+      }
+    }
+
+    // Illuminated 6-stem live equalizer strip across the grand atrium frieze!
+    ctx.fillStyle = "#181022"; ctx.fillRect(-52, -124, 104, 11);
+    ctx.strokeStyle = "rgba(255,220,153,0.45)"; ctx.lineWidth = 1; ctx.strokeRect(-52, -124, 104, 11);
+    for (const d of STEM_DISTRICTS) {
+      const lit = !!state.captured[d.stem];
+      const barH = lit ? Math.max(3, Math.round(3 + audio.stemMeters[d.stem] * 6)) : 3;
+      ctx.fillStyle = lit ? d.color : "#3c2e46";
+      ctx.fillRect(-46 + d.index * 16, -115 - barH, 12, barH);
+    }
+
+    // Gilded brass frequency marquee plaque
+    ctx.fillStyle = "#1e1226"; ctx.fillRect(-62, -108, 124, 19);
+    ctx.strokeStyle = live ? "#88ffdf" : "#f5c47a"; ctx.lineWidth = 1.4; ctx.strokeRect(-62, -108, 124, 19);
+    ctx.font = "bold 10.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+    ctx.fillStyle = live ? "#88ffdf" : "#ffdc99";
+    ctx.textAlign = "center";
+    ctx.fillText(live ? "★ ON AIR · 00.00 ★" : `00.00 FM · ${capturedCount()}/6`, 0, -95);
     ctx.restore();
   }
 
@@ -3039,7 +3154,7 @@
     ctx.strokeStyle = room.color; ctx.lineWidth = 2; ctx.strokeRect(24, 56, room.w - 48, room.h - 76);
     ctx.fillStyle = gfx.rgba(room.color, 0.14); ctx.fillRect(24, 18, room.w - 48, 38);
     // Room header title
-    ctx.font = "700 11px ui-monospace, SFMono-Regular, monospace";
+    ctx.font = "700 11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     ctx.fillStyle = room.color; ctx.textAlign = "left";
     ctx.fillText(room.name.toUpperCase(), 38, 41);
 
@@ -3051,7 +3166,7 @@
       if (p.kind === "board") {
         ctx.fillStyle = "#110d20"; ctx.fillRect(p.x, p.y, p.w, p.h);
         ctx.strokeStyle = p.c; ctx.lineWidth = 1.4; ctx.strokeRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = p.c; ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillStyle = p.c; ctx.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
         ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + 18);
       } else if (p.kind === "gate") {
         ctx.fillStyle = "rgba(212,238,145,0.14)"; ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -3089,7 +3204,7 @@
         ctx.fillStyle="#140e2799";ctx.fillRect(p.x+1,p.y+p.h-9,p.w-2,8);
         for(let i=8;i<p.w-8;i+=20){ctx.fillStyle="#cd9266";ctx.fillRect(p.x+i,p.y+p.h-7,8,2);}
         if (p.label) {
-          ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
           ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 + 3);
         }
       }
@@ -3110,7 +3225,7 @@
         ctx.fillStyle = rs.quest.itemColor; ctx.beginPath(); ctx.arc(ix, iy, 10, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 2; ctx.stroke();
       }
-      ctx.font = "700 9.5px ui-monospace, SFMono-Regular, monospace";
+      ctx.font = "700 9.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
       ctx.fillText(rs.step.label.toUpperCase(), ix, iy - 18);
     }
@@ -3127,7 +3242,7 @@
     // Exit door mat
     ctx.fillStyle = gfx.rgba(room.color, 0.34); ctx.fillRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
     ctx.strokeStyle = room.color; ctx.lineWidth = 1.8; ctx.strokeRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
-    ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
     ctx.textAlign = "center"; ctx.fillText("EXIT", room.exit.x, room.exit.y + 3);
 
     // Standing player inside room
@@ -3163,7 +3278,7 @@
       const sx = (t.x - cam.x) * zoom + vw / 2, sy = (t.y - cam.y) * zoom + vh / 2;
       if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) {
         if (!objective && waypoint && Math.hypot(player.x - t.x, player.y - t.y) > 70) {
-          ctx.font = "bold 12px monospace";
+          ctx.font = "bold 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
           ctx.textAlign = "center";
           ctx.fillStyle = t.c;
           ctx.fillText("▼", sx, sy - 28);
@@ -3503,6 +3618,7 @@
     showToast("City reset. Talk to the people near each relay.", 3.2);
   });
   $("tuner-exit").addEventListener("click", closeTuning);
+  $("dialogue").addEventListener("click", dismissDialogue);
   $("challenge-restart").addEventListener("click", restartChallenge);
   $("challenge-exit").addEventListener("click", () => finishChallenge());
 
@@ -3555,7 +3671,7 @@
     else if (k === "e" || k === " " || k === "enter") interact();
     else if (k === "m") openAtlas();
     else if (k === "v") $("mute-btn").click();
-    else if (k === "escape") toggleHelp(false);
+    else if (k === "escape") { if (!$("dialogue").hidden) dismissDialogue(); else toggleHelp(false); }
     else if (k >= "1" && k <= "6" && STEM_DISTRICTS[Number(k) - 1]) toggleStem(STEM_DISTRICTS[Number(k) - 1].stem);
   });
   window.addEventListener("keyup", (e) => {

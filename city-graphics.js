@@ -573,35 +573,98 @@
         }
       }
 
-      // Paint the new district surfaces before roads so that crossings stay visible.
+      // Distinct per-region ground biomes baked ONCE per cached chunk (fixes "samey" city feel at 0ms/frame!)
+      const bi = (bx, by, bw, bh, tint, pat, patAlpha, gridCol, mode) => {
+        if (bx > x0 + CHUNK || bx + bw < x0 || by > y0 + CHUNK || by + bh < y0) return;
+        const rx = Math.max(bx, x0), ry = Math.max(by, y0);
+        const rw = Math.min(bx + bw, x0 + CHUNK) - rx, rh = Math.min(by + bh, y0 + CHUNK) - ry;
+        if (rw <= 0 || rh <= 0) return;
+        g.fillStyle = tint; g.fillRect(rx, ry, rw, rh);
+        if (pat) {
+          g.save(); g.globalAlpha = patAlpha; g.fillStyle = g.createPattern(pat, "repeat");
+          g.fillRect(rx, ry, rw, rh); g.restore();
+        }
+        if (mode === "zen") {
+          // Pale zen flagstones & scattered sakura petals
+          for (let x = Math.max(bx + 24, Math.floor(x0 / 64) * 64); x < Math.min(bx + bw - 20, x0 + CHUNK); x += 64) {
+            for (let y = Math.max(by + 24, Math.floor(y0 / 64) * 64); y < Math.min(by + bh - 20, y0 + CHUNK); y += 64) {
+              if (hash(x * 7 + y * 13) > 0.52) { g.fillStyle = "rgba(220,210,192,0.16)"; g.fillRect(x, y, 22, 14); }
+              if (hash(x * 19 + y * 3) > 0.65) { g.fillStyle = "rgba(247,168,196,0.45)"; g.fillRect(x + 28, y + 20, 4, 4); }
+            }
+          }
+        } else if (mode === "astrolabe") {
+          g.strokeStyle = gridCol; g.lineWidth = 1;
+          for (let x = Math.floor(rx / 72) * 72; x <= rx + rw; x += 72) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
+          for (let y = Math.floor(ry / 72) * 72; y <= ry + rh; y += 72) { g.beginPath(); g.moveTo(rx, y); g.lineTo(rx + rw, y); g.stroke(); }
+        } else if (mode === "foundry") {
+          // Warm dockyard ochre safety stripes & dark plate seams
+          g.fillStyle = "rgba(240,164,109,0.09)";
+          for (let y = Math.floor(ry / 96) * 96; y <= ry + rh; y += 96) g.fillRect(rx, y, rw, 5);
+          g.strokeStyle = "rgba(20,10,12,0.28)"; g.lineWidth = 1.5;
+          for (let x = Math.floor(rx / 128) * 128; x <= rx + rw; x += 128) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
+        } else if (mode === "synth") {
+          // Cool electric-plum synth grid
+          g.strokeStyle = "rgba(179,142,255,0.16)"; g.lineWidth = 1.2;
+          for (let x = Math.floor(rx / 64) * 64; x <= rx + rw; x += 64) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
+          for (let y = Math.floor(ry / 64) * 64; y <= ry + rh; y += 64) { g.beginPath(); g.moveTo(rx, y); g.lineTo(rx + rw, y); g.stroke(); }
+        }
+      };
+      bi(0, 0, 3200, RIDGE_Y, "#213831", this.patterns.park, 0.34, "", "zen");                  // Bamboo Overlook / Zen Highlands
+      bi(3200, 0, 2600, RIDGE_Y, "#1e1d3b", this.patterns.brick, 0.25, "", "");                 // Clocktower Royal Indigo
+      bi(5800, 0, 3540, RIDGE_Y, "#16253b", this.patterns.sidewalk, 0.24, "rgba(159,214,255,0.13)", "astrolabe"); // Starlight Observatory
+      bi(0, RIDGE_Y, 2240, CANAL_Y - RIDGE_Y, "#3a2528", this.patterns.brick, 0.28, "", "foundry"); // West Saltglass Foundry
+      bi(7360, RIDGE_Y, 1980, CANAL_Y - RIDGE_Y, "#251c42", this.patterns.sidewalk, 0.25, "", "synth"); // East Midtown Synth Grid
+
+      // Paint the distinct outer & expansion district surfaces BEFORE roads so crossings stay crisp!
       for (const area of PLAZAS) {
         if (!["garden", "court", "market", "yard"].includes(area.style)) continue;
         if (area.x > x0 + CHUNK || area.x + area.w < x0 ||
             area.y > y0 + CHUNK || area.y + area.h < y0) continue;
         g.fillStyle = area.color;
         g.fillRect(area.x, area.y, area.w, area.h);
-        g.fillStyle = g.createPattern(area.style === "garden" ? this.patterns.park : this.patterns.sidewalk, "repeat");
-        g.globalAlpha = 0.38;
+        g.fillStyle = g.createPattern(area.style === "garden" ? this.patterns.park : area.style === "market" ? this.patterns.brick : this.patterns.sidewalk, "repeat");
+        g.globalAlpha = 0.36;
         g.fillRect(area.x, area.y, area.w, area.h);
         g.globalAlpha = 1;
+        // Distinct surface geometry per district style!
+        if (area.style === "court") {
+          // Prism Ward: iridescent diagonal glass bands!
+          g.save(); g.beginPath(); g.rect(area.x, area.y, area.w, area.h); g.clip();
+          for (let d = -area.h; d < area.w + area.h; d += 180) {
+            g.fillStyle = (Math.floor(d / 180) % 2 === 0) ? "rgba(165,171,255,0.13)" : "rgba(136,255,223,0.08)";
+            g.beginPath(); g.moveTo(area.x + d, area.y); g.lineTo(area.x + d + 64, area.y);
+            g.lineTo(area.x + d - 140, area.y + area.h); g.lineTo(area.x + d - 204, area.y + area.h); g.closePath(); g.fill();
+          }
+          g.restore();
+        } else if (area.style === "market") {
+          // Copper Night Market: warm golden diamond bazaar medallions!
+          g.fillStyle = "rgba(255,194,132,0.16)";
+          for (let y = Math.max(area.y + 80, Math.floor(y0 / 160) * 160); y < Math.min(area.y + area.h - 40, y0 + CHUNK + 40); y += 160) {
+            for (let x = Math.max(area.x + 80, Math.floor(x0 / 160) * 160); x < Math.min(area.x + area.w - 40, x0 + CHUNK + 40); x += 160) {
+              g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x + 24, y); g.lineTo(x, y + 24); g.lineTo(x - 24, y); g.closePath(); g.fill();
+            }
+          }
+        } else if (area.style === "yard") {
+          // East Breakwater: crisp maritime shipping bay striping!
+          g.strokeStyle = "rgba(129,222,216,0.22)"; g.lineWidth = 2;
+          for (let x = Math.max(area.x + 40, Math.floor(x0 / 140) * 140); x < Math.min(area.x + area.w - 20, x0 + CHUNK); x += 140) {
+            g.beginPath(); g.moveTo(x, Math.max(area.y + 12, y0)); g.lineTo(x, Math.min(area.y + area.h - 12, y0 + CHUNK)); g.stroke();
+          }
+        } else if (area.style === "garden") {
+          // Rookery Heights: warm cedar boardwalk decks & moss specks!
+          for (let y = area.y + 105; y < area.y + area.h - 60; y += 260) {
+            if (y < y0 - 54 || y > y0 + CHUNK + 54) continue;
+            g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#5c4238";
+            g.fillRect(area.x + 20, y, area.w - 40, 46);
+            g.strokeStyle = "rgba(165,217,149,0.35)"; g.lineWidth = 2; g.strokeRect(area.x + 20, y, area.w - 40, 46);
+          }
+        }
         g.strokeStyle = area.border;
         g.lineWidth = 3;
         g.strokeRect(area.x + 7, area.y + 7, area.w - 14, area.h - 14);
-        for (let y = area.y + 110; y < area.y + area.h - 60; y += 260) {
-          if (y < y0 - 54 || y > y0 + CHUNK + 54) continue;
-          g.fillStyle = "#bb9f7544";
-          g.fillRect(area.x + 20, y, area.w - 40, 48);
-          g.fillStyle = area.border;
-          for (let x = Math.max(area.x + 24, Math.floor(x0 / 32) * 32); x < Math.min(area.x + area.w - 22, x0 + CHUNK); x += 32) {
-            g.globalAlpha = 0.44;
-            g.fillRect(x, y + 6, 8, 2);
-            g.fillRect(x, y + 39, 8, 2);
-          }
-          g.globalAlpha = 1;
-        }
       }
 
-      // Roads with asphalt texture, curbs & painted street names
+      // Roads with asphalt texture, curbs, district-tinted dashes & rounded street names
       const asphaltPat = g.createPattern(this.patterns.asphalt, "repeat");
       for (const r of ROADS) {
         if (r.x + r.w < x0 - 16 || r.x > x0 + CHUNK + 16 || r.y + r.h < y0 - 16 || r.y > y0 + CHUNK + 16) continue;
@@ -611,7 +674,12 @@
         g.fillRect(r.x, r.y, r.w, r.h);
         g.strokeStyle = "rgba(249,240,219,0.16)"; g.lineWidth = 2;
         g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-        g.strokeStyle = "rgba(249,232,175,0.2)"; g.lineWidth = 2;
+        const stripeCol = r.x < 2240 && r.orient === "v" ? "rgba(240,164,109,0.36)"
+          : r.x >= 11500 && r.orient === "v" ? "rgba(129,222,216,0.34)"
+          : r.x >= 9300 && r.orient === "v" ? "rgba(255,194,132,0.34)"
+          : r.y < RIDGE_Y && r.orient === "h" ? "rgba(165,171,255,0.28)"
+          : "rgba(249,232,175,0.22)";
+        g.strokeStyle = stripeCol; g.lineWidth = 2;
         g.setLineDash([20, 22]);
         g.beginPath();
         if (r.orient === "h") { g.moveTo(r.x, r.y + r.h / 2); g.lineTo(r.x + r.w, r.y + r.h / 2); }
@@ -619,8 +687,8 @@
         g.stroke();
         g.setLineDash([]);
         g.save();
-        g.font = "700 10px ui-monospace, SFMono-Regular, monospace";
-        g.fillStyle = "rgba(249,240,219,0.18)"; g.textAlign = "center";
+        g.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+        g.fillStyle = "rgba(249,240,219,0.22)"; g.textAlign = "center";
         if (r.orient === "h") {
           for (let lx = 680; lx < r.w; lx += 960) {
             if (lx > x0 - 120 && lx < x0 + CHUNK + 120) g.fillText(r.name, lx, r.y + r.h - 14);
@@ -645,7 +713,7 @@
 
       // Plazas, terraces, park & boardwalk
       for (const p of PLAZAS) {
-        if (["garden", "court", "market", "yard"].includes(p.style)) continue;
+        if (["garden", "court", "market", "yard", "foundry", "zen", "beach"].includes(p.style)) continue;
         if (p.x + p.w < x0 - 4 || p.x > x0 + CHUNK + 4 || p.y + p.h < y0 - 4 || p.y > y0 + CHUNK + 4) continue;
         if (p.style === "brick") g.fillStyle = g.createPattern(this.patterns.brick, "repeat") || p.color;
         else if (p.style === "park") g.fillStyle = g.createPattern(this.patterns.park, "repeat") || p.color;
@@ -828,29 +896,81 @@
         }
         for (const isl of (ISLANDS || [ISLAND])) {
           if (isl.x + isl.w > x0 - 16 && isl.x < x0 + CHUNK + 16 && isl.y + isl.h > y0 - 16 && isl.y < y0 + CHUNK + 26) {
-            // Rock ledges, foam and grass meet at the same collision boundary.
-            g.fillStyle = "#639492";
-            g.fillRect(isl.x-12,isl.y-11,isl.w+24,isl.h+36);
-            g.fillStyle = "#3a3548";
-            g.fillRect(isl.x - 8, isl.y - 8, isl.w + 16, isl.h + 26);
-            g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#1c2e32";
-            g.fillRect(isl.x, isl.y, isl.w, isl.h);
-            g.strokeStyle = "#b09d75"; g.lineWidth = 4; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
-            for(let i=0;i<isl.w-12;i+=14){
-              const x=isl.x+i, y=isl.y+isl.h;
-              g.fillStyle=i%3?"#604b52":"#775956"; g.fillRect(x,y+3,13,9+Math.floor(hash(i)*7));
-              g.fillStyle="#b97e5b";g.fillRect(x,y+3,13,3);
-              g.fillStyle="#bce3cd";g.fillRect(x,y+20+Math.floor(hash(i)*4),9,2);
+            if (isl.id === "driftwood") {
+              // Sunny sandy beach lagoon! Completely unique from the dark stone/grass harbor islands!
+              g.fillStyle = "rgba(86, 206, 208, 0.38)";
+              g.fillRect(isl.x - 42, isl.y - 34, isl.w + 84, isl.h + 76);
+              g.fillStyle = "#b8ece8";
+              g.fillRect(isl.x - 14, isl.y - 11, isl.w + 28, isl.h + 28);
+              g.fillStyle = "#c9975a";
+              g.fillRect(isl.x - 8, isl.y - 6, isl.w + 16, isl.h + 20);
+              g.fillStyle = "#e0b878";
+              g.fillRect(isl.x, isl.y, isl.w, isl.h);
+              // Subtle sand ripple speckles & seashells
+              for (let i = 0; i < 420; i++) {
+                const sx = isl.x + 12 + Math.floor(hash(i * 19 + isl.x) * (isl.w - 24));
+                const sy = isl.y + 12 + Math.floor(hash(i * 31 + isl.y) * (isl.h - 24));
+                g.fillStyle = i % 9 === 0 ? "#fff4dc" : i % 5 === 0 ? "#f2cfa0" : "#c79a5e";
+                g.fillRect(sx, sy, i % 5 === 0 ? 10 : 4, 2);
+              }
+              // Bleached driftwood boardwalk cross-paths + central Stage Shell ring
+              g.fillStyle = "#a87954";
+              g.fillRect(isl.x + 70, isl.y + isl.h / 2 - 26, isl.w - 140, 52);
+              g.fillRect(isl.x + isl.w / 2 - 28, isl.y + 50, 56, isl.h - 100);
+              g.strokeStyle = "#f7e6c4"; g.lineWidth = 2;
+              g.strokeRect(isl.x + 70, isl.y + isl.h / 2 - 26, isl.w - 140, 52);
+              g.fillStyle = "rgba(255,133,188,0.2)";
+              g.beginPath(); g.arc(1210, 6810, 92, 0, Math.PI * 2); g.fill();
+              g.strokeStyle = "#ff85bc"; g.lineWidth = 3; g.stroke();
+              g.strokeStyle = "#f7e6c4"; g.lineWidth = 4; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
+            } else {
+              // Rock ledges, foam and themed island ground!
+              g.fillStyle = isl.id === "needle" ? "#8c5c52" : isl.id === "far-lantern" ? "#6c6248" : "#639492";
+              g.fillRect(isl.x-12,isl.y-11,isl.w+24,isl.h+36);
+              g.fillStyle = isl.id === "needle" ? "#3b242a" : "#3a3548";
+              g.fillRect(isl.x - 8, isl.y - 8, isl.w + 16, isl.h + 26);
+              if (isl.id === "needle") {
+                g.fillStyle = "#4d2f34"; g.fillRect(isl.x, isl.y, isl.w, isl.h);
+                g.fillStyle = g.createPattern(this.patterns.brick, "repeat"); g.globalAlpha = 0.28;
+                g.fillRect(isl.x, isl.y, isl.w, isl.h); g.globalAlpha = 1;
+                // Giant vinyl LP concentric groove rings!
+                g.save(); g.beginPath(); g.rect(isl.x, isl.y, isl.w, isl.h); g.clip();
+                const cx = isl.x + isl.w / 2, cy = isl.y + isl.h / 2;
+                for (let r = 80; r <= 520; r += 36) {
+                  g.strokeStyle = r % 72 === 0 ? "rgba(255,177,133,0.18)" : "rgba(20,10,16,0.28)";
+                  g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+                }
+                g.restore();
+              } else if (isl.id === "far-lantern") {
+                g.fillStyle = "#3a3126"; g.fillRect(isl.x, isl.y, isl.w, isl.h);
+                g.fillStyle = g.createPattern(this.patterns.stone, "repeat"); g.globalAlpha = 0.34;
+                g.fillRect(isl.x, isl.y, isl.w, isl.h); g.globalAlpha = 1;
+              } else if (isl.id === "brass_isle") {
+                g.fillStyle = "#3b3222"; g.fillRect(isl.x, isl.y, isl.w, isl.h);
+                g.fillStyle = g.createPattern(this.patterns.brick, "repeat"); g.globalAlpha = 0.32;
+                g.fillRect(isl.x, isl.y, isl.w, isl.h); g.globalAlpha = 1;
+              } else {
+                g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#1c2e32";
+                g.fillRect(isl.x, isl.y, isl.w, isl.h);
+              }
+              g.strokeStyle = isl.id === "needle" ? "#ffb185" : isl.id === "far-lantern" ? "#f9d477" : "#b09d75";
+              g.lineWidth = 4; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
+              for(let i=0;i<isl.w-12;i+=14){
+                const x=isl.x+i, y=isl.y+isl.h;
+                g.fillStyle=i%3?"#604b52":"#775956"; g.fillRect(x,y+3,13,9+Math.floor(hash(i)*7));
+                g.fillStyle="#b97e5b";g.fillRect(x,y+3,13,3);
+                g.fillStyle="#bce3cd";g.fillRect(x,y+20+Math.floor(hash(i)*4),9,2);
+              }
+              for(let i=0;i<260;i++){
+                const x=isl.x+7+Math.floor(hash(i+isl.x)*(isl.w-17));
+                const y=isl.y+8+Math.floor(hash(i+isl.y)*(isl.h-16));
+                g.fillStyle=isl.id==="needle"?(i%5===0?"#ffb185":"#6b3f44"):(i%7===0?"#fac16a":i%5===0?"#7ca869":"#30604d");
+                g.fillRect(x,y,3,5);g.fillRect(x+4,y-2,2,5);
+              }
+              g.fillStyle="#dfb87536";
+              g.fillRect(isl.x+isl.w/2-27,isl.y,54,isl.h);
+              g.fillRect(isl.x,isl.y+isl.h/2-18,isl.w,36);
             }
-            for(let i=0;i<340;i++){
-              const x=isl.x+7+Math.floor(hash(i+isl.x)*(isl.w-17));
-              const y=isl.y+8+Math.floor(hash(i+isl.y)*(isl.h-16));
-              g.fillStyle=i%7===0?"#fac16a":i%5===0?"#7ca869":"#30604d";
-              g.fillRect(x,y,3,5);g.fillRect(x+4,y-2,2,5);
-            }
-            g.fillStyle="#dfb87536";
-            g.fillRect(isl.x+isl.w/2-27,isl.y,54,isl.h);
-            g.fillRect(isl.x,isl.y+isl.h/2-18,isl.w,36);
           }
         }
       }
