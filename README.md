@@ -57,6 +57,7 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 - `city-expansion.js` adds the east districts, islands, ferry stops and field records.
 - `city-map.js` draws the local map and the atlas from the same map data.
 - `city-challenges.js` defines the night bus route and the buoy gates.
+- `city-bureau.js` adds Dead Air Bureau Act 1: roaming patrol units (`CLERK VALE`, `SIREN-4`) distracted by the horn (`H`), eight taggable `QUIET HOURS` posters raising the live listener readout, the Atlas Clue Board tab, and the `INSPECTOR MUTE` call-and-response Signal Clash finale.
 - `city-world.js` defines the map, quests and collision rules.
 - `city-art.js` draws the title scene and creates the pixel sprites.
 - `city-graphics.js` stores ground tiles and building sprites. The camera sets the tile resolution to limit the size of the cache.

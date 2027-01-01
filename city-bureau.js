@@ -1,0 +1,379 @@
+/* Dead Air Bureau — Act 1 antagonists, patrol units, slap-over posters, and Clue Board.
+ * Keeps patrol AI, cone detection, foghorn lure, and Clue Board graph cleanly modular.
+ */
+"use strict";
+
+window.CityBureau = (() => {
+  const BUREAU_DARK = "#262530";
+  const BUREAU_AMBER = "#ffbd59";
+  const BUREAU_STATIC = "#d8dce6";
+  const POSTER_LISTENERS = 1400;
+
+  // 8 smug "QUIET HOURS" Bureau posters slapped across plazas & docks (E to rip & tag!)
+  const POSTERS = [
+    { id: "p_plaza", x: 4510, y: 2875, label: "Plaza Kiosk", dist: "00.00 FM Plaza" },
+    { id: "p_ramen", x: 4165, y: 2645, label: "Ramen Alley", dist: "Central Ave" },
+    { id: "p_park", x: 5250, y: 2875, label: "Echo Park Gate", dist: "Echo Park" },
+    { id: "p_docks", x: 1410, y: 3440, label: "Cargo Crate", dist: "West Cargo Docks" },
+    { id: "p_market", x: 9880, y: 2560, label: "Market Pole", dist: "Copper Night Market" },
+    { id: "p_quay", x: 12360, y: 3940, label: "Quay Wall", dist: "East Breakwater" },
+    { id: "p_ridge", x: 6160, y: 345, label: "Terrace Pillar", dist: "North Highlands" },
+    { id: "p_brass", x: 4725, y: 5475, label: "Bell Isle Post", dist: "Brass Bell Isle" },
+  ];
+
+  // 2 roaming Bureau patrol units (honk [H] nearby to lure them off their route for 4.5s!)
+  const PATROL_DEFS = [
+    {
+      id: "vale",
+      name: "CLERK VALE",
+      kind: "jammer",
+      portrait: "vale",
+      waypoints: [
+        { x: 9660, y: 2740 },
+        { x: 11260, y: 2740 },
+        { x: 11260, y: 3370 },
+        { x: 9660, y: 3370 },
+      ],
+      speed: 135,
+      coneLen: 215,
+      coneHalf: 0.44,
+      color: BUREAU_AMBER,
+      quips: [
+        "Quiet hours violation logged! Next time pay the fine in silence.",
+        "Unlicensed 120 BPM detected near Copper Night Market. Move along!",
+        "Tip: Horn [H] echoes pull patrol scanners off-lane.",
+      ],
+    },
+    {
+      id: "siren",
+      name: "SIREN-4",
+      kind: "sweep",
+      portrait: "siren",
+      waypoints: [
+        { x: 4100, y: 5060 },
+        { x: 5150, y: 5060 },
+        { x: 5150, y: 5680 },
+        { x: 4100, y: 5680 },
+      ],
+      speed: 118,
+      coneLen: 245,
+      coneHalf: 0.48,
+      color: BUREAU_STATIC,
+      quips: [
+        "Harbor sweep locked! No pirate launches past Lighthouse Channel.",
+        "Turn back toward the boardwalk, citizen. Outer waters are quiet-zoned.",
+        "Tip: Sound the foghorn [H] to lure Siren-4 away from Brass Bell Isle!",
+      ],
+    },
+  ];
+
+  // Outer Wilds–inspired Clue Board connecting existing city-expansion.js records & exhibits!
+  const CLUES = [
+    {
+      id: "copper-exchange", source: "landmark", x: 175, y: 185,
+      title: "Repair Tag", where: "Copper Night Market", color: "#ffc284",
+      summary: "All six relays received the exact same replacement switch on the same night.",
+      hint: "Inspect Tape Exchange inside Copper Night Market.",
+    },
+    {
+      id: "quay-ledger", source: "landmark", x: 485, y: 145,
+      title: "Harbor Ledger", where: "East Breakwater", color: "#81ded8",
+      summary: "Six crates marked 'sound gear' actually held Bureau limiter switches. Return page missing.",
+      hint: "Check Harbor Dispatch on the East Breakwater quay.",
+    },
+    {
+      id: "east-archive", source: "exhibit", x: 255, y: 405,
+      title: "Archive Tape", where: "Record Archive (Interior)", color: "#ffbd80",
+      summary: "Old recordings name all six operators; the newest filing lists only one unnamed office.",
+      hint: "Enter Record Archive south of Copper Night Market.",
+    },
+    {
+      id: "east-dispatch", source: "exhibit", x: 525, y: 390,
+      title: "Night Ferry Log", where: "Dispatch Office (Interior)", color: "#81ded8",
+      summary: "Ferry crews stayed running on signal lamps after midnight radio silence began.",
+      hint: "Enter Dispatch Office on East Breakwater.",
+    },
+    {
+      id: "needle-test", source: "landmark", x: 805, y: 180,
+      title: "Test Cut Vinyl", where: "Needle Island", color: "#ffb185",
+      summary: "Leaked recording: a Bureau voice orders operators off the air after midnight.",
+      hint: "Sail or ferry to Needle Island to find Test Groove.",
+    },
+    {
+      id: "needle-workroom", source: "exhibit", x: 785, y: 405,
+      title: "Press Notes", where: "Needle Press Workroom", color: "#ffd166",
+      summary: "Two copies of the leaked test cut were pressed — one kept safely outside the city.",
+      hint: "Enter Needle Press Workroom on Needle Island.",
+    },
+    {
+      id: "quiet-hq", source: "derived", x: 500, y: 270,
+      title: "Dead Air Bureau", where: "00.00 FM Spire Finale", color: "#ff85bc",
+      summary: "Inspector Mute swapped all six switches to silence the city. Bring all 6 relays online to break the jam at the Spire!",
+      hint: "Connect at least 4 clues to unmask who ordered the outage.",
+    },
+  ];
+
+  const CLUE_EDGES = [
+    ["copper-exchange", "quay-ledger"],
+    ["copper-exchange", "east-archive"],
+    ["quay-ledger", "east-dispatch"],
+    ["quay-ledger", "quiet-hq"],
+    ["east-archive", "quiet-hq"],
+    ["needle-test", "needle-workroom"],
+    ["needle-test", "quiet-hq"],
+  ];
+
+  function createState() {
+    return {
+      jam: 0,
+      hum: 0,
+      hitCd: 0,
+      units: PATROL_DEFS.map((def) => ({
+        def,
+        idx: 0,
+        x: def.waypoints[0].x,
+        y: def.waypoints[0].y,
+        angle: 0,
+        lure: null,      // { x, y, timer }
+        alert: false,
+        sweepPhase: 0,
+      })),
+    };
+  }
+
+  function normAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  // Horn / Foghorn lure: draws any Bureau patrol within range toward the echo!
+  function lure(state, x, y, radius = 640) {
+    let lured = null;
+    for (const u of state.units) {
+      if (Math.hypot(u.x - x, u.y - y) <= radius) {
+        u.lure = { x, y, timer: 4.8 };
+        lured = u.def;
+      }
+    }
+    return lured;
+  }
+
+  function update(state, dt, player, opts) {
+    const { activeInterior, mode, muted } = opts;
+    if (state.hitCd > 0) state.hitCd = Math.max(0, state.hitCd - dt);
+    let maxProx = 0;
+    let spottedBy = null;
+    const canDetect = mode === "roam" && !activeInterior && state.hitCd <= 0 && !muted;
+
+    for (const u of state.units) {
+      const def = u.def;
+      let tx, ty, spd = def.speed;
+      if (u.lure && (u.lure.timer -= dt) > 0) {
+        tx = u.lure.x; ty = u.lure.y; spd = def.speed * 0.85;
+      } else {
+        u.lure = null;
+        const wp = def.waypoints[u.idx];
+        tx = wp.x; ty = wp.y;
+        if (Math.hypot(tx - u.x, ty - u.y) < 18) {
+          u.idx = (u.idx + 1) % def.waypoints.length;
+        }
+      }
+      const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
+      if (d > 6) {
+        const step = Math.min(d, spd * dt);
+        u.x += (dx / d) * step;
+        u.y += (dy / d) * step;
+        const desired = Math.atan2(dy, dx);
+        u.angle += normAngle(desired - u.angle) * Math.min(1, dt * 4.5);
+      }
+      u.sweepPhase += dt * 1.4;
+      const scanAngle = u.angle + Math.sin(u.sweepPhase) * 0.34;
+      u.scanAngle = scanAngle;
+
+      // Distance for Bureau detuned AM hum & spotlight cone detection
+      const pdx = player.x - u.x, pdy = player.y - u.y, pd = Math.hypot(pdx, pdy);
+      if (!activeInterior && pd < 520) {
+        maxProx = Math.max(maxProx, 1 - pd / 520);
+      }
+      let inside = false;
+      if (canDetect && pd > 16 && pd < def.coneLen) {
+        const pa = Math.atan2(pdy, pdx);
+        if (Math.abs(normAngle(pa - scanAngle)) <= def.coneHalf) inside = true;
+      }
+      u.alert = inside;
+      if (inside) spottedBy = u;
+    }
+
+    if (spottedBy) {
+      state.jam = Math.min(1, state.jam + dt * 0.72);
+    } else {
+      state.jam = Math.max(0, state.jam - dt * 0.55);
+    }
+    state.hum = Math.min(1, Math.max(maxProx * 0.65, state.jam));
+
+    if (state.jam >= 1 && spottedBy) {
+      state.jam = 0;
+      state.hitCd = 2.6;
+      const a = Math.atan2(player.y - spottedBy.y, player.x - spottedBy.x);
+      return { caught: spottedBy.def, pushX: Math.cos(a) * 145, pushY: Math.sin(a) * 145 };
+    }
+    return null;
+  }
+
+  function drawPatrol(ctx, u, bounds, now, eco) {
+    if (u.x + 280 < bounds.minX || u.x - 280 > bounds.maxX || u.y + 280 < bounds.minY || u.y - 280 > bounds.maxY) return;
+    const def = u.def;
+
+    // Rotating Bureau spotlight cone (amber/white when clear, sharp crimson-amber when locked!)
+    ctx.save();
+    ctx.translate(u.x, u.y);
+    ctx.rotate(u.scanAngle ?? u.angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, def.coneLen, -def.coneHalf, def.coneHalf);
+    ctx.closePath();
+    ctx.fillStyle = u.alert
+      ? "rgba(255, 118, 92, 0.28)"
+      : u.lure
+        ? "rgba(255, 224, 110, 0.16)"
+        : "rgba(220, 228, 240, 0.14)";
+    ctx.fill();
+    if (!eco) {
+      ctx.strokeStyle = u.alert ? "rgba(255,118,92,0.7)" : "rgba(255,189,89,0.28)";
+      ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.restore();
+
+    // Pixel sprite via CityArt (fallback crisp rect if uninitialized)
+    ctx.save();
+    ctx.translate(u.x, u.y + (def.kind === "sweep" ? Math.sin(now * 2.1) * 2 : 0));
+    ctx.rotate(u.angle);
+    if (window.CityArt?.vehicle) {
+      ctx.drawImage(window.CityArt.vehicle(def.kind, def.color), -34, -20, 68, 40);
+    } else {
+      ctx.fillStyle = BUREAU_DARK; ctx.fillRect(-24, -12, 48, 24);
+      ctx.strokeStyle = def.color; ctx.lineWidth = 2; ctx.strokeRect(-24, -12, 48, 24);
+    }
+    ctx.restore();
+
+    // Subtle status badge above patrol unit
+    const tag = u.alert ? "!" : u.lure ? "?" : "";
+    ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "center";
+    if (tag) {
+      ctx.fillStyle = "#17142a";
+      ctx.beginPath(); ctx.arc(u.x, u.y - 34, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = u.alert ? "#ff765c" : "#ffe06e"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = u.alert ? "#ff765c" : "#ffe06e";
+      ctx.fillText(tag, u.x, u.y - 31);
+    } else {
+      ctx.fillStyle = "rgba(216,220,230,0.78)";
+      ctx.fillText(def.name, u.x, u.y - 24);
+    }
+  }
+
+  function drawPoster(ctx, poster, tagged, bounds, now) {
+    if (poster.x + 36 < bounds.minX || poster.x - 36 > bounds.maxX || poster.y + 36 < bounds.minY || poster.y - 36 > bounds.maxY) return;
+    ctx.save();
+    ctx.translate(poster.x, poster.y);
+    // Wooden/steel sign backing + subtle shadow
+    ctx.fillStyle = "rgba(8, 6, 18, 0.48)"; ctx.fillRect(-11, 2, 24, 7);
+    ctx.fillStyle = "#2b2a36"; ctx.fillRect(-12, -26, 24, 28);
+    if (tagged) {
+      // Tagged with vibrant 00.00 FM sticker!
+      ctx.fillStyle = "#ff85bc"; ctx.fillRect(-10, -24, 20, 22);
+      ctx.fillStyle = "#17142a"; ctx.fillRect(-8, -19, 16, 6);
+      ctx.fillStyle = "#d4ee91"; ctx.font = "700 6px monospace"; ctx.textAlign = "center";
+      ctx.fillText("00.00", 0, -14);
+      ctx.fillStyle = "#fff4cf"; ctx.fillRect(-5, -10, 10, 5);
+    } else {
+      // Smug monochrome Dead Air Bureau "QUIET HOURS" flyer!
+      const flick = Math.sin(now * 5 + poster.x) > 0.7 ? "#fff" : "#d8dce6";
+      ctx.fillStyle = "#3a3946"; ctx.fillRect(-10, -24, 20, 22);
+      ctx.strokeStyle = BUREAU_AMBER; ctx.lineWidth = 1.2; ctx.strokeRect(-10, -24, 20, 22);
+      ctx.fillStyle = flick; ctx.fillRect(-7, -20, 14, 3);
+      ctx.fillStyle = BUREAU_AMBER; ctx.fillRect(-6, -14, 12, 2);
+      ctx.fillStyle = "#8a8c9c"; ctx.fillRect(-7, -9, 14, 2);
+      ctx.fillRect(-5, -5, 10, 2);
+    }
+    ctx.restore();
+  }
+
+  function isClueFound(clue, gameState) {
+    if (clue.source === "landmark") return !!gameState.landmarks?.[clue.id];
+    if (clue.source === "exhibit") return !!gameState.exhibits?.[clue.id];
+    if (clue.source === "derived") {
+      const count = CLUES.filter((c) => c.source !== "derived" && isClueFound(c, gameState)).length;
+      return count >= 4 || !!gameState.muteDefeated;
+    }
+    return false;
+  }
+
+  function clueCount(gameState) {
+    return CLUES.filter((c) => c.source !== "derived" && isClueFound(c, gameState)).length;
+  }
+
+  function listenersCount(gameState, capturedCount) {
+    const tagged = POSTERS.filter((p) => gameState.posters?.[p.id]).length;
+    return 120 + capturedCount * 1150 + tagged * POSTER_LISTENERS + (gameState.broadcasted ? 12000 : 0);
+  }
+
+  function drawClueBoard(canvas, gameState, selectedId) {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = "#171422";
+    ctx.fillRect(0, 0, w, h);
+    // Subtle blueprint grid
+    ctx.strokeStyle = "rgba(180, 172, 204, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+    const byId = new Map(CLUES.map((c) => [c.id, c]));
+    // Draw yarn edges connecting clues!
+    for (const [aId, bId] of CLUE_EDGES) {
+      const a = byId.get(aId), b = byId.get(bId);
+      const af = isClueFound(a, gameState), bf = isClueFound(b, gameState);
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      if (af && bf) {
+        ctx.strokeStyle = "rgba(255, 189, 89, 0.78)"; ctx.lineWidth = 2.6;
+      } else {
+        ctx.strokeStyle = "rgba(162, 147, 171, 0.25)"; ctx.lineWidth = 1.6; ctx.setLineDash([7, 7]);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const hits = [];
+    for (const c of CLUES) {
+      const found = isClueFound(c, gameState);
+      const sel = c.id === selectedId;
+      const cw = c.source === "derived" ? 196 : 168, ch = c.source === "derived" ? 78 : 66;
+      const rx = c.x - cw / 2, ry = c.y - ch / 2;
+      ctx.fillStyle = "rgba(6, 4, 14, 0.5)"; ctx.fillRect(rx + 4, ry + 5, cw, ch);
+      ctx.fillStyle = found ? "#231e36" : "#1c1a27"; ctx.fillRect(rx, ry, cw, ch);
+      ctx.strokeStyle = sel ? "#fff4a6" : found ? c.color : "#4d495e";
+      ctx.lineWidth = sel ? 3 : 2; ctx.strokeRect(rx, ry, cw, ch);
+      // Pin tack
+      ctx.fillStyle = found ? c.color : "#6e6b7d";
+      ctx.beginPath(); ctx.arc(c.x, ry + 4, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = found ? c.color : "#8c899c";
+      ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText(found ? c.title.toUpperCase() : "UNKNOWN LEAD", c.x, c.y - 4);
+      ctx.fillStyle = found ? "#e8e0d8" : "#6c697a";
+      ctx.font = "10.5px Georgia, serif";
+      ctx.fillText(found ? c.where : "Investigate the city", c.x, c.y + 16);
+      hits.push({ clue: c, rx, ry, w: cw, h: ch, found });
+    }
+    return hits;
+  }
+
+  return {
+    POSTERS, PATROL_DEFS, CLUES, POSTER_LISTENERS,
+    createState, lure, update, drawPatrol, drawPoster,
+    isClueFound, clueCount, listenersCount, drawClueBoard,
+  };
+})();

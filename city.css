@@ -68,30 +68,36 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   gap: 8px;
   pointer-events: none;
   z-index: 20;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .topbar-left, .topbar-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   pointer-events: auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 11px;
+  gap: 5px;
+  padding: 5px 8px;
   background: var(--panel);
   border: 1px solid var(--line);
   backdrop-filter: blur(8px);
   color: var(--ink);
-  font: 11px/1.2 var(--mono);
-  letter-spacing: 0.04em;
+  font: 10.5px/1.2 var(--mono);
+  letter-spacing: 0.03em;
   text-decoration: none;
   white-space: nowrap;
+}
+#district-name {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .link-chip:hover, .btn-chip:hover {
@@ -135,12 +141,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 /* Active quest tracker pill */
 .quest-chip {
   position: fixed;
-  top: 52px;
+  top: 48px;
   left: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-width: 318px;
+  max-width: 280px;
   padding: 6px 10px;
   background: rgba(18, 15, 36, 0.88);
   border: 1px solid rgba(245, 177, 124, 0.55);
@@ -222,14 +228,89 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   bottom: 142px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(440px, calc(100% - 28px));
-  background: rgba(18, 15, 36, 0.94);
+  width: min(470px, calc(100% - 28px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(18, 15, 36, 0.95);
   border: 1px solid var(--line-bright);
   padding: 10px 14px;
   z-index: 21;
   backdrop-filter: blur(8px);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   pointer-events: none;
+}
+.dialogue[hidden] { display: none; }
+.dialogue-portrait, .tuner-portrait {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border: 1px solid rgba(249, 240, 219, 0.35);
+  background: #17142a;
+}
+.dialogue-body { min-width: 0; flex: 1; }
+.dialogue.bureau-voice {
+  border-color: #ffbd59;
+  background: rgba(24, 24, 32, 0.96);
+}
+.dialogue.bureau-voice .dialogue-speaker { color: #ffbd59; }
+.bureau-jam {
+  position: fixed;
+  bottom: 128px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  background: rgba(26, 24, 32, 0.94);
+  border: 1px solid #ffbd59;
+  color: #ffbd59;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.08em;
+  z-index: 24;
+  pointer-events: none;
+}
+.bureau-jam[hidden] { display: none; }
+.bureau-jam-track {
+  width: 110px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.bureau-jam-track i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ffbd59, #ff685c);
+}
+.atlas-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.atlas-tabs button[aria-selected="true"] {
+  border-color: #ffbd59;
+  color: #ffbd59;
+  background: rgba(58, 46, 30, 0.85);
+}
+.clue-layout { display: grid; grid-template-columns: minmax(0, 1fr) 235px; gap: 17px; }
+.clue-layout[hidden], .atlas-layout[hidden] { display: none; }
+#clue-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 582;
+  border: 1px solid #796476;
+  cursor: pointer;
+}
+.clue-side h3 { margin: 8px 0 4px; color: #f9f0db; font: 700 16px/1.2 var(--serif); }
+.clue-body { margin: 6px 0 0; color: #dfd6e6; font: 13px/1.45 var(--serif); }
+.tuner-title-row { display: flex; align-items: center; gap: 10px; }
+.tuner-card.clash-mode { border-color: #ffbd59; }
+.tuner-card.enemy-turn {
+  border-color: #d8dce6;
+  box-shadow: 0 0 28px rgba(216, 220, 230, 0.22);
+}
+@media (max-width: 760px) {
+  .clue-layout { grid-template-columns: 1fr; }
 }
 
 .dialogue-speaker {
@@ -250,15 +331,17 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 /* Status toast */
 .toast {
   position: fixed;
-  top: 56px;
+  top: 50px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: min(380px, calc(100% - 24px));
   background: rgba(23, 20, 42, 0.94);
   border: 1px solid var(--lime);
   color: var(--lime);
   padding: 7px 14px;
-  font: 11px/1.2 var(--mono);
-  letter-spacing: 0.08em;
+  font: 10.5px/1.25 var(--mono);
+  letter-spacing: 0.06em;
+  text-align: center;
   text-transform: uppercase;
   z-index: 30;
   pointer-events: none;
@@ -818,6 +901,11 @@ h2 {
 .sleeve-card .title-actions { justify-content: center; }
 
 /* Responsive */
+@media (max-width: 1060px) {
+  .topbar, .topbar-left, .topbar-right { flex-wrap: wrap; }
+  .quest-chip, .minimap-wrap, .help-pop { top: 88px; }
+  .toast { top: 90px; }
+}
 @media (max-width: 680px) {
   .deck-brand { display: none; }
   .stem-slot { min-width: 56px; padding: 5px 6px; height: 42px; }

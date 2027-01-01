@@ -395,6 +395,30 @@
       rect(9,6,1,7,ink);rect(14,6,1,7,ink);
       rect(17,5,5,9,ink);rect(18,6,3,7,"#5cabc2");line(18,7,20,9,cream);
       rect(25,8,3,3,cream);
+    } else if (kind === "jammer") {
+      // Boxy charcoal Dead Air Bureau Jammer Van with amber strobe & roof dish!
+      for (const x of [6, 22]) rect(x, 1, 6, 17, ink);
+      rect(2, 2, 30, 15, ink);
+      rect(3, 3, 28, 13, "#2b2a36");
+      rect(3, 3, 28, 2, color);
+      rect(3, 14, 28, 2, color);
+      rect(24, 5, 5, 9, "#3d4a5e"); line(25, 5, 28, 9, "#cfd6e0");
+      rect(7, 5, 13, 9, "#1c1b26");
+      oval(13, 9, 4, 4, "#616475"); oval(13, 9, 2, 2, color);
+      rect(31, 4, 2, 3, cream); rect(31, 12, 2, 3, cream);
+      rect(2, 5, 1, 3, "#ff685c"); rect(2, 11, 1, 3, "#ff685c");
+    } else if (kind === "sweep") {
+      // Charcoal Bureau Patrol Sweep Boat with spotlight bow!
+      for (let i = 0; i < 3; i++) {
+        rect(2 + i, 2 + i, 17, 15 - i * 2, [ink, "#5e6270", "#2a2b36"][i]);
+        for (let x = 0; x < 14 - i; x++) {
+          const r = Math.floor((7 - i) * Math.sqrt(1 - (x / (14 - i)) ** 2));
+          rect(x + 18, 9 - r, 1, r * 2 + 1, [ink, "#5e6270", "#2a2b36"][i]);
+        }
+      }
+      rect(5, 5, 14, 9, "#3a3c4a");
+      rect(9, 6, 7, 7, ink); rect(10, 7, 5, 5, color);
+      rect(20, 6, 5, 7, "#1e202b"); rect(25, 8, 4, 3, cream);
     } else if (kind === "bus") {
       for (const x of [7, 23]) rect(x, 1, 5, 17, ink);
       rect(1, 3, 32, 14, ink);
@@ -539,6 +563,62 @@
     return canvas;
   }
 
+  // Crisp 48×48 pixel dialogue portrait busts (crew, cat, & Dead Air Bureau trio!)
+  function portrait(id) {
+    const { canvas, rect, oval } = painter(48, 48, 777);
+    const isBureau = id === "vale" || id === "siren" || id === "mute";
+    const bg = isBureau ? "#1e1e26" : id === "scoobert" ? "#3b2c2a" : "#1c1830";
+    const frame = id === "mute" ? "#d8dce6" : id === "vale" ? "#ffbd59" : id === "siren" ? "#a9c5ff" : id === "dj" ? "#ff85bc" : id === "hornblower" ? "#ffd166" : id === "scoobert" ? "#f5b17c" : "#8ee6a8";
+    rect(0, 0, 48, 48, ink);
+    rect(2, 2, 44, 44, bg);
+    // Subtle backdrop scanline bars for Bureau busts
+    if (isBureau) {
+      for (let y = 4; y < 44; y += 6) rect(3, y, 42, 2, "#2a2a36");
+    } else {
+      oval(24, 30, 18, 16, frame + "26");
+    }
+    if (id === "scoobert") {
+      oval(24, 29, 13, 12, ink); oval(24, 28, 11, 10, "#fff1c9");
+      rect(13, 12, 6, 9, ink); rect(14, 14, 4, 6, "#fff1c9"); rect(15, 16, 2, 3, "#ff9db0");
+      rect(29, 12, 6, 9, ink); rect(30, 14, 4, 6, "#fff1c9"); rect(31, 16, 2, 3, "#ff9db0");
+      rect(18, 25, 3, 4, ink); rect(27, 25, 3, 4, ink);
+      rect(22, 30, 4, 2, "#ff9db0"); rect(23, 32, 2, 2, ink);
+      rect(8, 28, 7, 1, "#c89b7c"); rect(33, 28, 7, 1, "#c89b7c");
+    } else {
+      const coat = isBureau ? "#30303d" : id === "dj" ? "#422b5c" : id === "hornblower" ? "#5c4223" : "#2f404d";
+      const hair = id === "mute" ? "#11121a" : id === "vale" ? "#3b3530" : id === "siren" ? "#263145" : id === "dj" ? "#1f1533" : "#2b1d24";
+      // Trenchcoat shoulders
+      rect(6, 33, 36, 14, ink); rect(8, 34, 32, 12, coat);
+      rect(18, 34, 12, 12, isBureau ? "#444557" : frame);
+      rect(20, 36, 8, 10, isBureau ? "#22232d" : "#f9f0db");
+      // Head
+      rect(14, 11, 20, 22, ink);
+      rect(16, 13, 16, 18, isBureau ? "#d6c8be" : "#ffd6b0");
+      // Hair / hat
+      rect(12, 6, 24, 10, ink);
+      rect(14, 8, 20, 7, hair);
+      if (isBureau) {
+        // Sharp Bureau cap brim & glowing visor!
+        rect(10, 12, 28, 3, ink); rect(11, 13, 26, 2, frame);
+        rect(15, 19, 18, 6, ink);
+        rect(16, 20, 16, 4, id === "mute" ? "#f0f4ff" : frame);
+        rect(18, 21, 5, 1, "#ffffff");
+        // Stern mouth
+        rect(20, 28, 8, 2, ink);
+      } else {
+        // Crew headphones & bright expressive eyes!
+        rect(11, 15, 4, 10, frame); rect(33, 15, 4, 10, frame);
+        rect(13, 9, 22, 3, frame);
+        rect(18, 20, 3, 4, ink); rect(27, 20, 3, 4, ink);
+        rect(19, 21, 1, 1, cream); rect(28, 21, 1, 1, cream);
+        rect(21, 27, 6, 2, "#b86b66");
+      }
+    }
+    rect(2, 2, 44, 2, frame);
+    rect(2, 44, 44, 2, frame);
+    return canvas;
+  }
+
   const sprites = new Map();
   function cached(key,paint) {
     if(!sprites.has(key)) sprites.set(key,paint());
@@ -546,6 +626,7 @@
   }
   window.CityArt = {
     skyline, stone, building,
+    portrait: (id) => cached("port:" + id, () => portrait(id)),
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
     landmark:(kind, color) => cached(kind+color, () => landmark(kind, color)),
     receiver:color => cached("radio"+color,()=>receiver(color)),

@@ -192,6 +192,7 @@
       this.noiseBuf = null;
       this.staticGain = null;
       this.canalGain = null;
+      this.bureauGain = null;
       this.duck = null;
       this.master = null;
       this.masterFilter = null;
@@ -270,6 +271,14 @@
       this.canalGain = ctx.createGain(); this.canalGain.gain.value = 0.0;
       waterSrc.connect(waterLp); waterLp.connect(this.canalGain); this.canalGain.connect(comp); waterSrc.start();
 
+      // Continuous Dead Air Bureau detuned AM hum (zero GC, gated to 0 unless near a patrol!)
+      const bOsc1 = ctx.createOscillator(); bOsc1.type = "sawtooth"; bOsc1.frequency.value = 84;
+      const bOsc2 = ctx.createOscillator(); bOsc2.type = "triangle"; bOsc2.frequency.value = 86.8;
+      const bLp = ctx.createBiquadFilter(); bLp.type = "lowpass"; bLp.frequency.value = 340; bLp.Q.value = 1.4;
+      this.bureauGain = ctx.createGain(); this.bureauGain.gain.value = 0.0;
+      bOsc1.connect(bLp); bOsc2.connect(bLp); bLp.connect(this.bureauGain); this.bureauGain.connect(comp);
+      bOsc1.start(); bOsc2.start();
+
       this.originTime = ctx.currentTime + 0.08;
       this.nextStepTime = this.originTime;
       this.stepIndex = 0; this.totalSteps = 0;
@@ -311,6 +320,9 @@
     }
     updateCanal(level) {
       if (this.canalGain && this.ctx) this.canalGain.gain.setTargetAtTime(Math.max(0, Math.min(0.05, level)), this.ctx.currentTime, 0.18);
+    }
+    updateBureauHum(level) {
+      if (this.bureauGain && this.ctx) this.bureauGain.gain.setTargetAtTime(Math.max(0, Math.min(0.075, level * 0.075)), this.ctx.currentTime, 0.12);
     }
 
     clockInfo() {
@@ -839,6 +851,35 @@
         o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.14);
         const g = this.env(t, 0.16, 0.16, 0.004, 0.12);
         o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.18);
+        return;
+      }
+      if (kind === "jam") {
+        this.playNoise(t, 0.24, 0.09, 1400, "bandpass", dest);
+        [155, 165].forEach((f) => {
+          const o = this.ctx.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t);
+          const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
+          const g = this.env(t, 0.28, 0.06, 0.005, 0.18);
+          o.connect(lp); lp.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.3);
+        });
+        return;
+      }
+      if (kind === "tag") {
+        this.playNoise(t, 0.08, 0.07, 4200, "highpass", dest);
+        const ch = this.currentChord();
+        [ch[0] + 12, ch[2] + 12].forEach((m, i) => {
+          const o = this.ctx.createOscillator(); o.type = "triangle"; o.frequency.setValueAtTime(hz(m), t + 0.05 + i * 0.05);
+          const g = this.env(t + 0.05 + i * 0.05, 0.18, 0.08, 0.004, 0.12);
+          o.connect(g); g.connect(dest); o.start(t + 0.05 + i * 0.05); o.stop(t + 0.25 + i * 0.05);
+        });
+        return;
+      }
+      if (kind === "clash_enemy") {
+        const ch = this.currentChord();
+        const o = this.ctx.createOscillator(); o.type = "square";
+        o.frequency.setValueAtTime(hz(ch[opts % ch.length] - 12), t);
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 780;
+        const g = this.env(t, 0.11, 0.055, 0.003, 0.07);
+        o.connect(lp); lp.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.13);
         return;
       }
       if (kind === "door") {

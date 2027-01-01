@@ -12,6 +12,7 @@
   const { BPM, BEAT } = window.PIRATE_CONSTS;
   const CHUNK = window.PIRATE_CHUNK;
   const challenges = window.CityChallenges;
+  const bureau = window.CityBureau;
   const WIDEST_ZOOM = 0.72;
   const MARGIN_X = 70, MARGIN_Y = 90;
 
@@ -45,6 +46,10 @@
       ranks: {},
       tapes: {},
       landmarks: {},
+      posters: {},
+      exhibits: {},
+      muteDefeated: false,
+      bureauTickets: 0,
       waypoint: null,
       challengeBest: {},
       quests: {}, // { drums: "idle" | "active" | "hasItem" | "powered" }
@@ -70,6 +75,10 @@
       const merged = { ...defaultState(), ...raw };
       if (!merged.challengeBest || typeof merged.challengeBest !== "object") merged.challengeBest = {};
       if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
+      if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
+      if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
+      if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;
+      if (typeof merged.bureauTickets !== "number") merged.bureauTickets = 0;
       if (typeof merged.waypoint !== "string") merged.waypoint = null;
       if (!merged.quests || typeof merged.quests !== "object") merged.quests = {};
       if (!merged.questProgress || typeof merged.questProgress !== "object") merged.questProgress = {};
@@ -247,6 +256,16 @@
 
   let train = { x: 600, active: false, timer: 4 };
   let catPurr = 0;
+  let bureauState = bureau.createState();
+  let lastJamPct = -1;
+  let lastListenerText = "";
+  let clueTab = false;
+  let clueHits = [];
+  let selectedClueId = "copper-exchange";
+  const dialoguePortraitCtx = $("dialogue-portrait")?.getContext("2d") || null;
+  const tunerPortraitCtx = $("tuner-portrait")?.getContext("2d") || null;
+  if (dialoguePortraitCtx) dialoguePortraitCtx.imageSmoothingEnabled = false;
+  if (tunerPortraitCtx) tunerPortraitCtx.imageSmoothingEnabled = false;
 
   let stemSlotRefs = [];
   let lastSignalText = "";
@@ -352,8 +371,25 @@
   function showToast(msg, duration = 2.8) {
     const el = $("toast"); el.textContent = msg; el.hidden = false; toastTimer = duration;
   }
-  function showDialogue(speaker, text) {
+  function portraitIdFor(speaker) {
+    const s = String(speaker || "").toUpperCase();
+    if (s.includes("VALE")) return "vale";
+    if (s.includes("SIREN")) return "siren";
+    if (s.includes("MUTE")) return "mute";
+    if (s.includes("STATIC")) return "dj";
+    if (s.includes("HORNBLOWER")) return "hornblower";
+    if (s.includes("SCOOBERT")) return "scoobert";
+    return "crew";
+  }
+  function showDialogue(speaker, text, explicitPortrait) {
     dialogueTimer = 6.2;
+    const pid = explicitPortrait || portraitIdFor(speaker);
+    const isBureau = pid === "vale" || pid === "siren" || pid === "mute";
+    $("dialogue").classList.toggle("bureau-voice", isBureau);
+    if (dialoguePortraitCtx && window.CityArt?.portrait) {
+      dialoguePortraitCtx.clearRect(0, 0, 48, 48);
+      dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid), 0, 0);
+    }
     $("dialogue-speaker").textContent = speaker;
     $("dialogue-text").textContent = text;
     $("dialogue").hidden = false;
@@ -380,6 +416,8 @@
     $("clock-chip").textContent = `${BPM} BPM · ${c}/${totalS}`;
     lastClockChipText = "";
     $("tape-chip").textContent = `${tc}/${FIELD_TAPES.length} TAPES`;
+    const listenerText = `${bureau.listenersCount(state, c).toLocaleString()} LIVE`;
+    if (listenerText !== lastListenerText) { lastListenerText = listenerText; $("listener-chip").textContent = listenerText; }
     $("minimap-count").textContent = `${c}/${totalS}`;
     $("minimap-tapes").textContent = `${tc}/${FIELD_TAPES.length}`;
     $("victory-btn").hidden = !(state.broadcasted || c === totalS);
@@ -397,11 +435,11 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
+    const qKey = `${started ? 1 : 0}|` + activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
       const chip = $("quest-chip");
-      if (activeList.length) {
+      if (started && activeList.length) {
         chip.innerHTML = activeList.map(({ q, a }) =>
           `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${a.step.hint}</span></span>`
         ).join("");
@@ -611,11 +649,14 @@
     const startTime = audio.nextBarTime(BEAT * 4 + 0.15);
     const chart = audio.getStemChart(district.stem, startTime, 4);
     tune = {
-      district, chart,
+      district, chart, boss: false, lastEnemyTurn: null,
       hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
       clarity: 0.35, feedback: "GET READY", done: false,
       flash: [0, 0, 0, 0], bursts: [], lastCountBeat: -1,
     };
+    const card = document.querySelector(".tuner-card");
+    if (card) card.classList.remove("clash-mode", "enemy-turn");
+    $("tuner-portrait").hidden = true;
     $("prompt").hidden = true; $("dialogue").hidden = true; $("tuner-overlay").hidden = false;
     $("tuner-district").textContent = `${district.boothName} · BAR ${chart.startBar + 1}/16`;
     $("tuner-title").textContent = `${district.label} — ${district.name}`;
@@ -631,8 +672,67 @@
     tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
     tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+  function startSignalClash() {
+    if (mode !== "roam") return;
+    mode = "tune"; keys.clear(); touchVec.active = false; touchVec.x = touchVec.y = 0;
+    const startTime = audio.nextBarTime(BEAT * 4 + 0.15);
+    const barLen = BEAT * 4;
+    const notes = [];
+    const pushPattern = (barOffset, pattern, enemy) => {
+      for (const [beatOff, lane] of pattern) {
+        notes.push({ time: startTime + barOffset * barLen + beatOff * BEAT, lane, state: "pending", enemy });
+      }
+    };
+    const riffA = [[0, 0], [1, 1], [2, 2], [3, 1]];
+    const riffB = [[0, 2], [1, 3], [2, 1], [3, 0]];
+    const riffC = [[0, 3], [0.5, 2], [1, 1], [2, 0], [3, 2]];
+    const riffD = [[0, 1], [1, 2], [1.5, 3], [2, 1], [3, 0]];
+    // 8-bar Call & Response: bars 0-1 & 4-5 Bureau Call, bars 2-3 & 6-7 Pirate Answer!
+    pushPattern(0, riffA, true);  pushPattern(1, riffB, true);
+    pushPattern(2, riffA, false); pushPattern(3, riffB, false);
+    pushPattern(4, riffC, true);  pushPattern(5, riffD, true);
+    pushPattern(6, riffC, false); pushPattern(7, riffD, false);
+    const chart = {
+      startBar: 0,
+      startTime,
+      countInStart: startTime - barLen,
+      endTime: startTime + 8 * barLen + 0.55,
+      travel: BEAT * 3.4,
+      notes,
+      playerCount: notes.filter((n) => !n.enemy).length,
+    };
+    tune = {
+      district: { stem: "lead", label: "SIGNAL CLASH", name: "Inspector Mute", boothName: "00.00 FM SPIRE", color: "#ffbd59", booth: TOWER },
+      chart, boss: true, lastEnemyTurn: false,
+      hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
+      clarity: 0.5, feedback: "LISTEN TO MUTE", done: false,
+      flash: [0, 0, 0, 0], bursts: [], lastCountBeat: -1,
+    };
+    const card = document.querySelector(".tuner-card");
+    if (card) { card.classList.add("clash-mode"); card.classList.remove("enemy-turn"); }
+    if (tunerPortraitCtx && window.CityArt?.portrait) {
+      tunerPortraitCtx.clearRect(0, 0, 48, 48);
+      tunerPortraitCtx.drawImage(window.CityArt.portrait("mute"), 0, 0);
+    }
+    $("tuner-portrait").hidden = false;
+    $("prompt").hidden = true; $("dialogue").hidden = true; $("tuner-overlay").hidden = false;
+    $("tuner-district").textContent = "DEAD AIR BUREAU · CALL & RESPONSE";
+    $("tuner-title").textContent = "Inspector Mute";
+    $("tuner-title").style.color = "#ffbd59";
+    $("tuner-status").textContent = "Listen during amber Bureau bars, then echo back on Pirate bars.";
+    $("tuner-goal").textContent = "Score 55%+ on your answer bars to break the Spire jam.";
+    $("tuner-bar").style.background = "#ffbd59";
+    lastTunerAccText = ""; lastTunerComboText = ""; lastTunerBarPct = -1;
+    const tr = tunerCanvas.getBoundingClientRect();
+    tw = Math.max(300, Math.round(tr.width || 420)); th = Math.max(200, Math.round(tr.height || 270));
+    tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
   function closeTuning() {
     tune = null; $("tuner-overlay").hidden = true; mode = "roam";
+    const card = document.querySelector(".tuner-card");
+    if (card) card.classList.remove("clash-mode", "enemy-turn");
+    $("tuner-portrait").hidden = true;
     for (const p of document.querySelectorAll("#tuner-pads button")) p.classList.remove("held");
   }
   function tuneAccuracy() {
@@ -640,7 +740,8 @@
     return j === 0 ? 1 : Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.15) / j));
   }
   function tuneFinalAccuracy() {
-    return Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.12) / tune.chart.notes.length));
+    const denom = tune.boss ? tune.chart.playerCount : tune.chart.notes.length;
+    return Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.12) / Math.max(1, denom)));
   }
   function rankFromAcc(a) { return a >= 0.95 ? "S" : a >= 0.85 ? "A" : a >= 0.72 ? "B" : a >= 0.6 ? "C" : "D"; }
 
@@ -651,7 +752,7 @@
     if (btn) btn.classList.add("held");
     let target = null;
     for (const n of tune.chart.notes) {
-      if (n.state !== "pending" || n.lane !== lane) continue;
+      if (n.enemy || n.state !== "pending" || n.lane !== lane) continue;
       const dt = Math.abs(n.time - now);
       if (dt <= 0.18 && (!target || dt < Math.abs(target.time - now))) target = n;
     }
@@ -697,7 +798,28 @@
       }
     }
 
+    let enemyTurn = false;
+    if (tune.boss && now >= chart.startTime - 0.15) {
+      const bIdx = Math.floor((now - chart.startTime) / (BEAT * 4));
+      enemyTurn = bIdx === 0 || bIdx === 1 || bIdx === 4 || bIdx === 5;
+      if (enemyTurn !== tune.lastEnemyTurn) {
+        tune.lastEnemyTurn = enemyTurn;
+        const card = document.querySelector(".tuner-card");
+        if (card) card.classList.toggle("enemy-turn", enemyTurn);
+        tune.feedback = enemyTurn ? "BUREAU CALL" : "YOUR ANSWER!";
+        $("tuner-status").textContent = enemyTurn ? "Listen closely — Inspector Mute is playing…" : "Echo the riff back on D / F / J / K!";
+      }
+    }
+
     for (const n of chart.notes) {
+      if (n.enemy) {
+        if (n.state === "pending" && now >= n.time) {
+          n.state = "done";
+          tune.flash[n.lane] = 0.8;
+          audio.fx("clash_enemy", n.lane);
+        }
+        continue;
+      }
       if (n.state === "pending" && now > n.time + 0.18) {
         n.state = "miss"; tune.miss++; tune.combo = 0;
         tune.clarity = Math.max(0.15, tune.clarity - 0.11); tune.feedback = "STATIC";
@@ -748,10 +870,17 @@
     for (const n of chart.notes) {
       if (n.state !== "pending") continue;
       const remain = n.time - now; if (remain > chart.travel || remain < -0.22) continue;
-      const y = lineY - remain * pxPerSec, cx = (n.lane + 0.5) * laneW, col = LANE_COLORS[n.lane];
-      tctx.fillStyle = "#17142a"; tctx.fillRect(cx - 20, y - 9, 40, 18);
-      tctx.strokeStyle = col; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
-      tctx.fillStyle = col; tctx.fillText(SYMS[n.lane], cx, y + 0.5);
+      const y = lineY - remain * pxPerSec, cx = (n.lane + 0.5) * laneW;
+      if (n.enemy) {
+        tctx.fillStyle = "#262530"; tctx.fillRect(cx - 20, y - 9, 40, 18);
+        tctx.strokeStyle = "#d8dce6"; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
+        tctx.fillStyle = "#ffbd59"; tctx.fillText("×", cx, y + 0.5);
+      } else {
+        const col = LANE_COLORS[n.lane];
+        tctx.fillStyle = "#17142a"; tctx.fillRect(cx - 20, y - 9, 40, 18);
+        tctx.strokeStyle = col; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
+        tctx.fillStyle = col; tctx.fillText(SYMS[n.lane], cx, y + 0.5);
+      }
     }
     tctx.font = "700 12px ui-monospace, SFMono-Regular, monospace"; tctx.fillStyle = district.color;
     tctx.fillText(bannerText, tw / 2, 22);
@@ -768,9 +897,23 @@
   }
 
   function finishTuning() {
-    const acc = tuneFinalAccuracy(), r = rankFromAcc(acc), d = tune.district, passed = acc >= 0.6;
+    const isBoss = !!tune.boss;
+    const acc = tuneFinalAccuracy(), r = rankFromAcc(acc), d = tune.district, passed = acc >= (isBoss ? 0.55 : 0.6);
     const rankOrder = { D: 0, C: 1, B: 2, A: 3, S: 4 };
     closeTuning();
+    if (isBoss) {
+      if (passed) {
+        state.muteDefeated = true;
+        saveState(); syncDeckUI(); audio.fx("broadcast");
+        showDialogue("INSPECTOR MUTE", "Impossible… the limiter couldn't hold six live stems. Fine. The dial is yours tonight.", "mute");
+        if (!state.broadcasted) triggerBroadcast();
+        else showToast(`SIGNAL CLASH WON · ${r} (${Math.round(acc * 100)}%)`, 3.6);
+      } else {
+        audio.fx("jam");
+        showDialogue("INSPECTOR MUTE", `Only ${Math.round(acc * 100)}% coherence. The Spire stays under Quiet Hours until you echo back.`, "mute");
+      }
+      return;
+    }
     if (passed) {
       const wasNew = !state.captured[d.stem];
       state.captured[d.stem] = true; state.mutedStems[d.stem] = false;
@@ -861,6 +1004,7 @@
     g.fillStyle = "#bdb2cc"; g.font = "11px ui-monospace, SFMono-Regular, monospace";
     g.fillText(`RELAYS: ${capturedCount()}/${STEM_DISTRICTS.length}  ·  FIELD TAPES: ${tapeCount()}/${FIELD_TAPES.length}  ·  ${state.broadcasted ? "ON AIR" : "TUNING"}`, 70, 610);
     $("sleeve-drop").hidden = !state.broadcasted;
+    $("sleeve-clash").hidden = !state.broadcasted;
     $("sleeve-caption").textContent = state.secretFound
       ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
       : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
@@ -928,10 +1072,14 @@
       playerCar.hornCd = 0.4;
       audio.fx("horn");
       ripples.push({ x: playerCar.x, y: playerCar.y, r: 18, maxR: 130, speed: 320, color: "#ffd86b", alpha: 0.6 });
+      const lured = !state.broadcasted && bureau.lure(bureauState, playerCar.x, playerCar.y, 680);
+      if (lured) showToast(`Horn echoed · ${lured.name} distracted!`, 2.2);
     } else if (vehicle === "boat" && playerBoat.hornCd <= 0) {
       playerBoat.hornCd = 0.75;
       audio.fx("horn", "boat");
       ripples.push({ x: playerBoat.x, y: playerBoat.y, r: 20, maxR: 210, speed: 240, color: "#79d8f0", alpha: 0.65 });
+      const lured = !state.broadcasted && bureau.lure(bureauState, playerBoat.x, playerBoat.y, 760);
+      if (lured) showToast(`Foghorn echoed · ${lured.name} diverted!`, 2.4);
     }
   }
 
@@ -1197,6 +1345,12 @@
         }
       }
     }
+    // Bureau "QUIET HOURS" slap-over posters (E to rip & tag with 00.00 FM sticker!)
+    for (const p of bureau.POSTERS) {
+      if (!state.posters[p.id] && Math.hypot(player.x - p.x, player.y - p.y) < 58) {
+        return { type: "poster", target: p, key: "E", text: `Tag over "${p.label}" poster` };
+      }
+    }
     // Drivable Neon Cruiser car
     if (Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 62) {
       return { type: "enterCar", target: playerCar, key: "E", text: "Drive Neon Cruiser" };
@@ -1230,7 +1384,12 @@
       }
     }
     if (Math.hypot(player.x - TOWER.x, player.y - TOWER.y) < TOWER.interactR) {
-      if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted) return { type: "tower", target: TOWER, key: "E", text: `Go LIVE · Broadcast all ${STEM_DISTRICTS.length} stems` };
+      if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted) {
+        return {
+          type: "tower", target: TOWER, key: "E",
+          text: state.muteDefeated ? `Go LIVE · Broadcast all ${STEM_DISTRICTS.length} stems` : "Signal Clash · Inspector Mute",
+        };
+      }
       if (state.broadcasted) return { type: "sleeve", target: TOWER, key: "E", text: "View city mixtape sleeve" };
     }
     for (const p of SUBWAY_PORTALS) {
@@ -1270,8 +1429,8 @@
     audio.fx("poweron");
     if (d) {
       burstSparks(d.booth.x, d.booth.y, d.color, 36);
-      ripples.push({ x: d.booth.x, y: d.booth.y, r: 24, maxR: 480, speed: 260, color: d.color, alpha: 0.78 });
-      showToast(`${d.label} RELAY ONLINE! Step onto the booth to tune it!`, 4.0);
+      ripples.push({ x: d.booth.x, y: d.booth.y, r: 24, maxR: 640, speed: 300, color: d.color, alpha: 0.85 });
+      showToast(`${d.label} LIBERATED — Bureau limiter cleared! Step on to tune.`, 4.2);
     }
   }
 
@@ -1305,9 +1464,23 @@
       } else {
         showToast(`Place discovered · ${lm.label}`, 2.6);
       }
+    } else if (nearby.type === "poster") {
+      const p = nearby.target;
+      state.posters[p.id] = true; saveState(); syncDeckUI(); audio.fx("tag");
+      burstSparks(p.x, p.y - 12, "#ff85bc", 20);
+      ripples.push({ x: p.x, y: p.y, r: 12, maxR: 190, speed: 280, color: "#ff85bc", alpha: 0.72 });
+      showToast(`Tagged ${p.label}! +${bureau.POSTER_LISTENERS.toLocaleString()} listeners tuned in.`, 3.0);
     } else if (nearby.type === "door") enterInterior(nearby.target);
     else if (nearby.type === "exit") exitInterior();
-    else if (nearby.type === "exhibit") showDialogue(activeInterior.name, nearby.target.note);
+    else if (nearby.type === "exhibit") {
+      const id = activeInterior.id;
+      const isNew = !state.exhibits[id];
+      if (isNew) { state.exhibits[id] = true; saveState(); }
+      showDialogue(activeInterior.name, nearby.target.note);
+      if (isNew && bureau.CLUES.some((c) => c.id === id)) {
+        showToast(`Clue Board updated · ${bureau.clueCount(state)}/6 clues`, 3.4);
+      }
+    }
     else if (nearby.type === "roomStep") {
       advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
     } else if (nearby.type === "outdoorStep") {
@@ -1325,7 +1498,10 @@
       const a = activeStep(q);
       showDialogue(q.npc, a ? `${a.step.hint}.` : q.activeLine);
     } else if (nearby.type === "booth") startTuning(nearby.target);
-    else if (nearby.type === "tower") triggerBroadcast();
+    else if (nearby.type === "tower") {
+      if (!state.muteDefeated) startSignalClash();
+      else triggerBroadcast();
+    }
     else if (nearby.type === "sleeve") openSleeve();
     else if (nearby.type === "portal") openTransit(nearby.target, "subway");
     else if (nearby.type === "ferry") openTransit(nearby.target, "ferry");
@@ -1740,6 +1916,38 @@
 
     if (challenge && mode === "roam" && !helpOpen) updateChallenge(dt);
 
+    // Dead Air Bureau patrols, spotlight jam ramp & zero-GC AM hum
+    if (!state.broadcasted && !helpOpen) {
+      const hit = bureau.update(bureauState, dt, player, { activeInterior, mode, muted: audio.muted });
+      audio.updateBureauHum(audio.running && !activeInterior && mode === "roam" ? bureauState.hum : 0);
+      if (hit) {
+        state.bureauTickets++; saveState(); audio.fx("jam"); camShake = 0.7;
+        if (vehicle === "car") {
+          playerCar.x += hit.pushX; playerCar.y += hit.pushY; playerCar.speed = 0;
+          resolveCircleCollisions(playerCar, 20); player.x = playerCar.x; player.y = playerCar.y;
+        } else if (vehicle === "boat") {
+          playerBoat.speed = -135;
+        } else {
+          player.x += hit.pushX; player.y += hit.pushY; resolveCircleCollisions(player, player.r);
+        }
+        const quip = hit.caught.quips[state.bureauTickets % hit.caught.quips.length];
+        showDialogue(hit.caught.name, quip, hit.caught.portrait);
+      }
+    } else if (bureauState.hum > 0 || bureauState.jam > 0) {
+      bureauState.hum = 0; bureauState.jam = 0; audio.updateBureauHum(0);
+    }
+    const jamPct = Math.round(bureauState.jam * 100);
+    if (jamPct !== lastJamPct) {
+      lastJamPct = jamPct;
+      const jm = $("bureau-jam");
+      if (jamPct > 1 && mode === "roam" && !activeInterior) {
+        jm.hidden = false;
+        $("bureau-jam-fill").style.width = `${jamPct}%`;
+      } else {
+        jm.hidden = true;
+      }
+    }
+
     if (mode !== "title") {
       const lookX = mode === "roam" ? player.vx * 0.18 : 0;
       const lookY = mode === "roam" ? player.vy * 0.18 : 0;
@@ -2054,10 +2262,15 @@
       ctx.fill();
       ctx.strokeStyle = powered ? d.color : "rgba(180,170,200,0.42)"; ctx.lineWidth = cap ? 2.5 : 1.8;
       if (!cap) ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.drawImage(CityArt.receiver(powered ? d.color : "#968298"), d.booth.x-35, d.booth.y-59, 70,61);
+      ctx.drawImage(CityArt.receiver(powered ? d.color : "#6e6e7a"), d.booth.x-35, d.booth.y-59, 70,61);
+      if (!powered && !state.eco && Math.sin(now * 27 + d.index * 5) > 0.35) {
+        ctx.fillStyle = "rgba(216,220,230,0.65)";
+        ctx.fillRect(d.booth.x - 16 + ((now * 89 + d.index * 13) % 28), d.booth.y - 42, 7, 2);
+        ctx.fillRect(d.booth.x - 10 + ((now * 53 + d.index * 19) % 22), d.booth.y - 26, 9, 2);
+      }
       ctx.font = "700 11px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
-      ctx.fillStyle = powered ? d.color : "#bdb2cc";
-      const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · OFFLINE`;
+      ctx.fillStyle = powered ? d.color : "#ffbd59";
+      const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · QUIET HOURS`;
       ctx.fillText(label, d.booth.x, d.booth.y - d.booth.r - 12);
     }
 
@@ -2367,6 +2580,10 @@
       ctx.fillText(ft.stem.toUpperCase(), ft.x, ft.y - 14 + bob);
     }
 
+    // Dead Air Bureau slap-over posters (rip & tag with 00.00 FM stickers!)
+    const viewBounds = { minX, maxX, minY, maxY };
+    for (const p of bureau.POSTERS) bureau.drawPoster(ctx, p, !!state.posters[p.id], viewBounds, now);
+
     // Silhouette ring when occluded behind tall building roof or tree canopy
     let occluded = false;
     for (const b of BUILDINGS) {
@@ -2494,6 +2711,12 @@
         ctx.drawImage(gfx.getShaft(ls.c), -ls.w / 2, 0, ls.w, ls.h); ctx.restore();
       }
       ctx.restore();
+    }
+
+    // Dead Air Bureau roaming patrols & searchlight cones (retire once liberated!)
+    if (!state.broadcasted) {
+      const pBounds = { minX, maxX, minY, maxY };
+      for (const u of bureauState.units) bureau.drawPatrol(ctx, u, pBounds, now, state.eco);
     }
 
     ctx.restore();
@@ -3023,6 +3246,11 @@
     }
     add("car", "vehicle", playerCar, "Neon Cruiser", "#ff91bc");
     add("boat", "vehicle", playerBoat, "Harbor Launch", "#79d8f0");
+    if (!state.broadcasted) {
+      for (const u of bureauState.units) {
+        add(`bureau-${u.def.id}`, "vehicle", u, u.def.name, u.def.color, { pinnable: false });
+      }
+    }
     return markers;
   }
 
@@ -3093,7 +3321,26 @@
       log.append(item);
     }
     openTravelDialog(atlas);
-    renderAtlas();
+    setAtlasTab(clueTab);
+  }
+
+  function renderClueBoard() {
+    clueHits = bureau.drawClueBoard($("clue-canvas"), state, selectedClueId);
+    $("clue-count").textContent = `${bureau.clueCount(state)}/6 clues connected`;
+    const sel = bureau.CLUES.find((c) => c.id === selectedClueId) || bureau.CLUES[0];
+    const found = bureau.isClueFound(sel, state);
+    $("clue-title").textContent = found ? sel.title : "Unknown lead";
+    $("clue-where").textContent = found ? sel.where : "Undiscovered";
+    $("clue-body").textContent = found ? sel.summary : sel.hint;
+  }
+  function setAtlasTab(showClues) {
+    clueTab = !!showClues;
+    $("tab-atlas").setAttribute("aria-selected", String(!clueTab));
+    $("tab-clues").setAttribute("aria-selected", String(clueTab));
+    $("atlas-panel").hidden = clueTab;
+    $("clue-panel").hidden = !clueTab;
+    if (clueTab) renderClueBoard();
+    else renderAtlas();
   }
 
   $("atlas-close").addEventListener("click", () => atlas.close());
@@ -3108,6 +3355,20 @@
   }
 
   $("atlas-layer").addEventListener("change", renderAtlas);
+  $("tab-atlas").addEventListener("click", () => setAtlasTab(false));
+  $("tab-clues").addEventListener("click", () => setAtlasTab(true));
+  $("clue-canvas").addEventListener("click", (event) => {
+    const cc = $("clue-canvas"), bounds = cc.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width * cc.width;
+    const y = (event.clientY - bounds.top) / bounds.height * cc.height;
+    for (const h of clueHits) {
+      if (x >= h.rx && x <= h.rx + h.w && y >= h.ry && y <= h.ry + h.h) {
+        selectedClueId = h.clue.id;
+        renderClueBoard();
+        break;
+      }
+    }
+  });
   atlasDestination.addEventListener("change", renderAtlas);
   atlasCanvas.addEventListener("click", (event) => {
     const bounds = atlasCanvas.getBoundingClientRect();
@@ -3220,6 +3481,10 @@
     closeSleeve();
     launchFinaleDrop(false);
   });
+  $("sleeve-clash").addEventListener("click", () => {
+    closeSleeve();
+    startSignalClash();
+  });
   $("sleeve-save").addEventListener("click", () => {
     const a = document.createElement("a"); a.download = "pirate-radio-city-sleeve.png";
     a.href = $("sleeve-canvas").toDataURL("image/png"); a.click();
@@ -3232,6 +3497,7 @@
     playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
     for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
     lastQuestText = null;
+    bureauState = bureau.createState(); lastJamPct = -1; $("bureau-jam").hidden = true; audio.updateBureauHum(0);
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
     resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y; toggleHelp(false);
     showToast("City reset. Talk to the people near each relay.", 3.2);

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="city.css?v=20261231v">
+<link rel="stylesheet" href="city.css?v=20261231x">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,6 +22,7 @@
         <span id="district-name">00.00 FM Plaza</span>
       </span>
       <span class="chip mono-chip" id="tape-chip" title="Tower-linked overdub tapes">0/6 TAPES</span>
+      <span class="chip mono-chip" id="listener-chip" title="Active listeners tuning into 00.00 FM">120 LIVE</span>
     </div>
     <div class="topbar-right">
       <span class="chip mono-chip" id="fps-chip" hidden>60 FPS</span>
@@ -51,6 +52,12 @@
     </div>
   </section>
 
+  <!-- Bureau spotlight jam meter -->
+  <div class="bureau-jam" id="bureau-jam" hidden aria-live="polite">
+    <span>SIGNAL JAM</span>
+    <div class="bureau-jam-track"><i id="bureau-jam-fill"></i></div>
+  </div>
+
   <!-- Floating world prompt -->
   <div class="prompt" id="prompt" hidden>
     <button type="button" class="prompt-btn" id="prompt-btn">
@@ -59,10 +66,13 @@
     </button>
   </div>
 
-  <!-- NPC speech toast -->
+  <!-- NPC speech toast with crisp 48x48 pixel portrait bust -->
   <div class="dialogue" id="dialogue" hidden aria-live="polite">
-    <span class="dialogue-speaker" id="dialogue-speaker"></span>
-    <p id="dialogue-text"></p>
+    <canvas id="dialogue-portrait" class="dialogue-portrait" width="48" height="48" aria-hidden="true"></canvas>
+    <div class="dialogue-body">
+      <span class="dialogue-speaker" id="dialogue-speaker"></span>
+      <p id="dialogue-text"></p>
+    </div>
   </div>
 
   <!-- Status toast -->
@@ -85,9 +95,13 @@
         <p class="eyebrow">00.00 FM / Street and harbor map</p>
         <h2 id="atlas-title">City atlas</h2>
       </div>
-      <button type="button" class="chip btn-chip" id="atlas-close" title="Close the map (Esc)">Close</button>
+      <div class="atlas-tabs" role="tablist" aria-label="Map views">
+        <button type="button" class="chip btn-chip" id="tab-atlas" role="tab" aria-selected="true">Atlas</button>
+        <button type="button" class="chip btn-chip" id="tab-clues" role="tab" aria-selected="false">Clue Board</button>
+        <button type="button" class="chip btn-chip" id="atlas-close" title="Close the map (Esc)">Close</button>
+      </div>
     </header>
-    <div class="atlas-layout">
+    <div class="atlas-layout" id="atlas-panel">
       <div class="atlas-figure">
         <canvas id="atlas-canvas" width="1000" height="582" aria-hidden="true"></canvas>
         <ul class="atlas-legend" aria-label="Map symbols">
@@ -121,6 +135,15 @@
           <ul id="field-log-records"></ul>
         </details>
         <label class="atlas-checkbox"><input type="checkbox" id="radar-visible" checked> Show local map</label>
+      </div>
+    </div>
+    <div class="clue-layout" id="clue-panel" hidden>
+      <canvas id="clue-canvas" width="1000" height="582" aria-label="Dead Air Bureau clue board"></canvas>
+      <div class="clue-side">
+        <span id="clue-count" class="atlas-location">0/6 clues connected</span>
+        <h3 id="clue-title">Select a lead</h3>
+        <p id="clue-where" class="atlas-detail"></p>
+        <p id="clue-body" class="clue-body">Explore Copper Night Market, East Breakwater, Needle Island, and their shop interiors to trace the relay outages.</p>
       </div>
     </div>
   </dialog>
@@ -208,9 +231,12 @@
   <section class="overlay tuner-overlay" id="tuner-overlay" hidden aria-labelledby="tuner-title">
     <div class="tuner-card">
       <div class="tuner-head">
-        <div>
-          <p class="eyebrow" id="tuner-district">SIGNAL RELAY</p>
-          <h2 id="tuner-title">Tuning…</h2>
+        <div class="tuner-title-row">
+          <canvas id="tuner-portrait" class="tuner-portrait" width="48" height="48" hidden aria-hidden="true"></canvas>
+          <div>
+            <p class="eyebrow" id="tuner-district">SIGNAL RELAY</p>
+            <h2 id="tuner-title">Tuning…</h2>
+          </div>
         </div>
         <div class="tuner-metrics">
           <strong id="tuner-acc">100%</strong>
@@ -245,19 +271,21 @@
       <div class="title-actions">
         <button type="button" class="primary-btn" id="sleeve-save">Save PNG</button>
         <button type="button" class="ghost-btn" id="sleeve-drop">Replay Drop</button>
+        <button type="button" class="ghost-btn" id="sleeve-clash" hidden>Signal Clash</button>
         <button type="button" class="ghost-btn" id="sleeve-close">Keep roaming</button>
       </div>
     </div>
   </section>
 </div>
 
-<script src="city-audio.js?v=20261231v" defer></script>
-<script src="city-expansion.js?v=20261231v" defer></script>
-<script src="city-world.js?v=20261231v" defer></script>
-<script src="city-art.js?v=20261231v" defer></script>
-<script src="city-graphics.js?v=20261231v" defer></script>
-<script src="city-map.js?v=20261231v" defer></script>
-<script src="city-challenges.js?v=20261231v" defer></script>
-<script src="city.js?v=20261231v" defer></script>
+<script src="city-audio.js?v=20261231x" defer></script>
+<script src="city-expansion.js?v=20261231x" defer></script>
+<script src="city-world.js?v=20261231x" defer></script>
+<script src="city-art.js?v=20261231x" defer></script>
+<script src="city-graphics.js?v=20261231x" defer></script>
+<script src="city-map.js?v=20261231x" defer></script>
+<script src="city-challenges.js?v=20261231x" defer></script>
+<script src="city-bureau.js?v=20261231x" defer></script>
+<script src="city.js?v=20261231x" defer></script>
 </body>
 </html>
