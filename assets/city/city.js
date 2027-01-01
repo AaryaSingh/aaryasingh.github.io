@@ -1172,7 +1172,7 @@
       if (trafficVisibility(car) < 0.45) continue;
       const isVan = car.kind === "van";
       if (!driving && player.z >= (isVan ? 42 : 30)) continue;
-      const contact = motion.vehicleContact(entity, driving ? 20 : player.r, car, isVan ? 27 : 23, 13);
+      const contact = motion.vehicleContact(entity, driving ? 20 : player.r, car, isVan ? 27 : 23, 13, car.angle || 0);
       if (!contact || player.bumpCooldown > 0) continue;
       player.bumpCooldown = 0.5;
       player.dashTime = 0;
@@ -1829,7 +1829,23 @@
     return Math.min(1.25, Math.max(1, vw/1050));
   }
 
+  function samplePathCar(car) {
+    const { path, lens } = car;
+    const s = Math.max(0, Math.min(car.totalLen, car.s));
+    let i = 1;
+    while (i < lens.length - 1 && lens[i] < s) i++;
+    const segLen = Math.max(0.001, lens[i] - lens[i - 1]);
+    const t = Math.max(0, Math.min(1, (s - lens[i - 1]) / segLen));
+    const [ax, ay] = path[i - 1], [bx, by] = path[i];
+    car.x = ax + (bx - ax) * t;
+    car.y = ay + (by - ay) * t;
+    car.angle = Math.atan2((by - ay) * car.dir, (bx - ax) * car.dir);
+  }
+
   function trafficVisibility(car) {
+    if (car.path) {
+      return Math.max(0, Math.min(1, car.s / 90, (car.totalLen - car.s) / 90));
+    }
     return Math.max(0, Math.min(1, (car.x - car.minX) / 100, (car.maxX - car.x) / 100));
   }
 
@@ -1848,23 +1864,42 @@
     if (camShake > 0) camShake = Math.max(0, camShake - dt * 3.8);
     for (const c of CARS) {
       if (c.hornTimer > 0) c.hornTimer = Math.max(0, c.hornTimer - dt);
-      const ahead = (player.x - c.x) * c.dir;
-      const dy = Math.abs(player.y - c.y);
       const hw = c.kind === "van" ? 25 : 20;
-      const playerNear = trafficVisibility(c) >= 0.45 && !activeInterior && mode === "roam" && vehicle !== "boat" &&
-        player.z < (c.kind === "van" ? 42 : 30) && dy < 32 && ahead > hw && ahead < 165;
-      const carAhead = (playerCar.x - c.x) * c.dir;
-      const parkedNear = vehicle !== "car" && Math.abs(playerCar.y - c.y) < 32 && carAhead > hw && carAhead < 165;
+      let playerNear, parkedNear;
+      if (c.path) {
+        if (!c._init) { c._init = true; samplePathCar(c); }
+        const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+        const pdx = player.x - c.x, pdy = player.y - c.y;
+        const fwd = pdx * cos + pdy * sin, lat = Math.abs(-pdx * sin + pdy * cos);
+        playerNear = trafficVisibility(c) >= 0.45 && !activeInterior && mode === "roam" && vehicle !== "boat" &&
+          player.z < (c.kind === "van" ? 42 : 30) && lat < 32 && fwd > hw && fwd < 165;
+        const cdx = playerCar.x - c.x, cdy = playerCar.y - c.y;
+        const cfwd = cdx * cos + cdy * sin, clat = Math.abs(-cdx * sin + cdy * cos);
+        parkedNear = vehicle !== "car" && clat < 32 && cfwd > hw && cfwd < 165;
+      } else {
+        const ahead = (player.x - c.x) * c.dir;
+        const dy = Math.abs(player.y - c.y);
+        playerNear = trafficVisibility(c) >= 0.45 && !activeInterior && mode === "roam" && vehicle !== "boat" &&
+          player.z < (c.kind === "van" ? 42 : 30) && dy < 32 && ahead > hw && ahead < 165;
+        const carAhead = (playerCar.x - c.x) * c.dir;
+        parkedNear = vehicle !== "car" && Math.abs(playerCar.y - c.y) < 32 && carAhead > hw && carAhead < 165;
+      }
       c.braking = playerNear || parkedNear;
       const effSpeed = c.braking ? c.speed * 0.34 : c.speed;
       if (playerNear && (!c.hornTimer || c.hornTimer <= 0)) {
         c.hornTimer = 1.8;
         audio.fx("horn");
       }
-      c.x += c.dir * effSpeed * dt;
-      if (c.dir > 0 && c.x > c.maxX) c.x = c.minX;
-      if (c.dir < 0 && c.x < c.minX) c.x = c.maxX;
-
+      if (c.path) {
+        c.s += c.dir * effSpeed * dt;
+        if (c.s >= c.totalLen) { c.s = c.totalLen; c.dir = -1; }
+        else if (c.s <= 0) { c.s = 0; c.dir = 1; }
+        samplePathCar(c);
+      } else {
+        c.x += c.dir * effSpeed * dt;
+        if (c.dir > 0 && c.x > c.maxX) c.x = c.minX;
+        if (c.dir < 0 && c.x < c.minX) c.x = c.maxX;
+      }
     }
 
     for (const p of PEDESTRIANS) {
@@ -2738,7 +2773,9 @@
     for (const c of CARS) {
       if (c.x + 120 < minX || c.x - 120 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
       ctx.save(); ctx.globalAlpha = trafficVisibility(c);
-      ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
+      ctx.translate(c.x, c.y);
+      if (c.path) ctx.rotate(c.angle);
+      else if (c.dir < 0) ctx.scale(-1, 1);
       const width = c.kind === "van" ? 56 : 46;
       ctx.drawImage(CityArt.vehicle(c.kind,c.color),-width/2,-14,width,28);
       ctx.restore();
@@ -3106,9 +3143,11 @@
       const hl = gfx.getHeadlight();
       ctx.globalAlpha = (0.4 + kick * 0.12) * Math.min(1.2, bMul);
       for (const c of CARS) {
-        if (c.x + 140 < minX || c.x - 140 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
+        if (c.x + 140 < minX || c.x - 140 > maxX || c.y + 140 < minY || c.y - 140 > maxY) continue;
         ctx.save(); ctx.globalAlpha *= trafficVisibility(c);
-        ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
+        ctx.translate(c.x, c.y);
+        if (c.path) ctx.rotate(c.angle);
+        else if (c.dir < 0) ctx.scale(-1, 1);
         ctx.drawImage(hl, 16, -36, 112, 72); ctx.restore();
       }
       // Player's Neon Cruiser bright headlights & Harbor Launch bow searchlight!

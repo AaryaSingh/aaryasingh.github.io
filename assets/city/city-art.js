@@ -629,168 +629,247 @@
     const tier = Math.max(0, Math.min(3, Math.floor(opts.tier || 0)));
     const paint = cat.paints.find((p) => p.id === opts.paint) || cat.paints[0];
     const design = cat.designs.find((d) => d.id === opts.design) || cat.designs[0];
-    const { canvas, rect, oval, line } = painter(42, 26);
+    // High-fidelity 56x34 pixel canvas with strictly separated layering zones so ZERO tier/paint/design combos collide!
+    const { canvas, rect, oval, line } = painter(56, 34);
 
     if (kind === "boat") {
-      // Soft hull water shadow
-      oval(21, 15, 19, 8, "#0c152888");
-      // Tier 2+: swept hydrofoil side wings under the midship hull
-      if (tier >= 2) {
-        rect(14, 1, 10, 4, ink); rect(15, 2, 8, 2, tier === 3 ? "#d4ee91" : paint.trim);
-        rect(14, 21, 10, 4, ink); rect(15, 22, 8, 2, tier === 3 ? "#d4ee91" : paint.trim);
-        rect(18, 4, 3, 2, "#8c9bb0"); rect(18, 20, 3, 2, "#8c9bb0");
+      // Soft hull water shadow & subtle bow wake kiss
+      oval(28, 19, 25, 11, "#0b142688");
+      if (tier === 3 || design.id === "royal") {
+        oval(26, 17, 23, 12, design.id === "royal" ? "#ffd16638" : "#79f2e63c");
       }
-      // Tapered outer hull + inner painted hull (3-layer outline/trim/paint)
+      // Tier 2+: sculpted swept-back hydrofoil wings anchored cleanly under mid-hull chines
+      if (tier >= 2) {
+        for (const side of [-1, 1]) {
+          const wy = side < 0 ? 3 : 27;
+          const foilCol = tier === 3 ? "#d4ee91" : paint.trim;
+          rect(18, wy, 13, 4, ink);
+          rect(19, wy + 1, 10, 2, foilCol);
+          rect(17, wy + (side < 0 ? 0 : 2), 4, 2, ink);
+          rect(18, wy + (side < 0 ? 1 : 2), 3, 1, foilCol);
+          rect(22, side < 0 ? 5 : 26, 4, 3, "#5a6b82");
+          rect(23, side < 0 ? 6 : 26, 2, 2, "#a9bbd1");
+        }
+      }
+      // Tapered deep-V hull: dark outer ink -> crisp gunwale trim -> painted hull body
       for (let i = 0; i < 3; i++) {
-        rect(5 + i, 5 + i, 18, 16 - i * 2, [ink, i === 1 ? paint.trim : paint.body, paint.body][i]);
-        for (let x = 0; x < 16 - i; x++) {
-          const r = Math.floor((8 - i) * Math.sqrt(1 - (x / (16 - i)) ** 2));
-          rect(x + 22, 13 - r, 1, r * 2, [ink, paint.trim, paint.body][i]);
+        const col = [ink, i === 1 ? paint.trim : paint.body, paint.body][i];
+        rect(7 + i, 6 + i, 24, 22 - i * 2, col);
+        for (let x = 0; x < 23 - i; x++) {
+          const r = Math.floor((11 - i) * Math.sqrt(Math.max(0, 1 - (x / (23 - i)) ** 2)));
+          rect(x + 30, 17 - r, 1, r * 2, col);
         }
       }
-      // Lower hull shadow band
-      rect(7, 15, 16, 3, paint.shade);
-      for (let x = 0; x < 11; x++) {
-        const r = Math.floor(6 * Math.sqrt(1 - (x / 11) ** 2));
-        if (r > 3) rect(x + 22, 14 + Math.max(0, r - 4), 1, 2, paint.shade);
+      // Curved chine specular (top) & lower hull shadow band (bottom)
+      rect(10, 7, 21, 2, "#fff7df44");
+      rect(9, 22, 22, 4, paint.shade);
+      for (let x = 0; x < 18; x++) {
+        const r = Math.floor(8 * Math.sqrt(Math.max(0, 1 - (x / 18) ** 2)));
+        if (r > 3) rect(x + 30, 19 + Math.max(0, r - 4), 1, 3, paint.shade);
       }
-      // Cedar deck
-      rect(8, 8, 15, 10, "#744145");
-      rect(9, 9, 13, 8, design.id === "royal" ? "#3a284c" : "#b97954");
+      // Mahogany stern transom cap & recessed cockpit deck (clear of bow livery!)
+      rect(8, 8, 2, 18, "#4f2d34");
+      rect(11, 9, 20, 16, "#5c3238");
+      const deckFill = design.id === "royal" ? "#2e2040" : "#b87954";
+      rect(12, 10, 18, 14, deckFill);
       if (design.id !== "royal") {
-        rect(12, 9, 1, 8, "#8c5338"); rect(17, 9, 1, 8, "#8c5338");
+        for (const px of [15, 19, 23, 27]) rect(px, 10, 1, 14, "#8a5338");
+        rect(12, 10, 18, 1, "#d9a074");
       }
-      // Designs / liveries
+      // Cushioned wraparound bench seat in aft cockpit + tiny brass helm wheel
+      rect(13, 11, 4, 12, "#d8c8ae"); rect(14, 12, 2, 10, "#f2e7d3");
+      rect(24, 14, 4, 6, "#2c3447"); rect(25, 15, 2, 4, gold);
+      // Outer gunwale cleats
+      for (const cx of [14, 24]) { rect(cx, 7, 2, 1, cream); rect(cx, 26, 2, 1, cream); }
+
+      // Livery / design zones (kept strictly off stern motors & canopy!)
       if (design.id === "stripe") {
-        rect(9, 12, 24, 2, cream);
+        rect(12, 16, 36, 2, cream);
+        rect(12, 15, 34, 1, paint.trim);
       } else if (design.id === "waves") {
-        line(11, 7, 18, 7, cream); line(15, 7, 23, 6, "#81ded8");
-        line(11, 18, 18, 18, cream); line(15, 18, 23, 19, "#81ded8");
-        rect(25, 11, 5, 4, "#81ded8"); rect(27, 12, 4, 2, cream);
+        line(11, 9, 22, 9, cream); line(18, 9, 30, 8, "#88ece6"); line(30, 9, 41, 11, cream);
+        line(11, 24, 22, 24, cream); line(18, 24, 30, 25, "#88ece6"); line(30, 24, 41, 22, cream);
+        rect(36, 14, 7, 6, "#7ce6df"); rect(38, 15, 5, 4, cream); rect(41, 16, 3, 2, paint.body);
       } else if (design.id === "compass") {
-        rect(25, 12, 7, 2, gold); rect(28, 9, 2, 8, gold);
-        rect(27, 11, 4, 4, cream); rect(28, 12, 2, 2, paint.shade);
-        rect(9, 9, 13, 1, gold); rect(9, 16, 13, 1, gold);
+        rect(36, 16, 11, 2, gold); rect(40, 12, 3, 10, gold);
+        rect(39, 14, 5, 6, cream); rect(40, 15, 3, 4, paint.shade); rect(41, 16, 1, 2, gold);
+        rect(11, 9, 20, 1, gold); rect(11, 24, 20, 1, gold);
       } else if (design.id === "royal") {
-        for (const [bx, bh, bc] of [[10, 6, "#d4ee91"], [12, 4, "#ff85bc"], [14, 6, "#79d8f0"], [16, 5, "#ffd166"], [18, 6, "#d4ee91"]]) {
-          rect(bx, 13 - Math.floor(bh / 2), 1, bh, bc);
+        // Framed glowing EQ panel inside aft cockpit floor (never collides with planks/motors!)
+        rect(17, 11, 11, 12, ink);
+        for (const [bx, bh, bc] of [[18, 8, "#d4ee91"], [20, 6, "#ff85bc"], [22, 10, "#79d8f0"], [24, 7, "#ffd166"], [26, 9, "#d4ee91"]]) {
+          rect(bx, 17 - Math.floor(bh / 2), 1, bh, bc);
         }
-        rect(26, 10, 5, 6, gold); rect(27, 11, 3, 4, cream); rect(29, 12, 4, 2, gold);
-        rect(8, 7, 16, 1, gold); rect(8, 18, 16, 1, gold);
+        // Royal gold crown crest on bow deck
+        rect(37, 13, 8, 8, gold); rect(38, 14, 6, 6, "#3b2354"); rect(39, 15, 4, 4, cream); rect(43, 16, 4, 2, gold);
+        rect(11, 8, 21, 1, gold); rect(11, 25, 21, 1, gold);
       }
-      // Tier 1+: brass bow rail
+
+      // Tier 1+: curved outer bow rail following the gunwale rim (zero overlap with bow livery!)
       if (tier >= 1) {
-        line(24, 7, 34, 10, gold); line(24, 18, 34, 15, gold);
-        rect(34, 11, 2, 4, gold);
+        line(31, 8, 41, 10, gold); line(41, 10, 48, 14, gold);
+        line(31, 25, 41, 23, gold); line(41, 23, 48, 19, gold);
+        rect(48, 15, 2, 4, gold);
       }
-      // Windshield / Tier 2+ sleek canopy
+      // Port (red) & starboard (green) navigation lamps
+      rect(34, 8, 2, 2, "#ff5c5c"); rect(34, 24, 2, 2, "#6df2a4");
+      // Windshield / Tier 2+ swept glass canopy (drawn cleanly above stripe/trim!)
       if (tier >= 2) {
-        rect(20, 7, 8, 12, ink); rect(21, 8, 6, 10, "#4ea9c4");
-        line(21, 9, 25, 13, cream); line(23, 8, 26, 11, "#d8f8ff");
+        rect(27, 9, 9, 16, ink);
+        rect(28, 10, 7, 14, "#3b8fb0");
+        rect(29, 11, 4, 12, "#5cbcd6");
+        line(29, 11, 34, 16, cream); line(31, 10, 35, 14, "#dcfaff");
+        rect(27, 12, 2, 10, "#1c3652");
       } else {
-        rect(21, 8, 5, 10, ink); rect(22, 9, 3, 8, "#5cabc2"); line(22, 10, 24, 12, cream);
+        rect(28, 10, 6, 14, ink);
+        rect(29, 11, 4, 12, "#4ea9c4");
+        line(29, 12, 32, 15, cream); line(31, 11, 33, 13, "#dcfaff");
       }
-      // Stern propulsion by tier
+      // Stern propulsion mounted cleanly behind the transom (x=0..8, zero overlap with hull liveries!)
       if (tier === 0) {
-        rect(2, 10, 4, 6, ink); rect(3, 11, 2, 4, "#745a63");
+        rect(3, 13, 6, 8, ink); rect(4, 14, 4, 6, "#695c68"); rect(5, 15, 2, 4, "#9aa6b5");
       } else if (tier === 1) {
-        for (const oy of [7, 14]) { rect(1, oy, 5, 5, ink); rect(2, oy + 1, 3, 3, "#a8b3c2"); rect(0, oy + 2, 2, 1, gold); }
-      } else if (tier === 2) {
-        for (const oy of [6, 15]) { rect(1, oy, 5, 5, ink); rect(2, oy + 1, 3, 3, paint.trim); rect(0, oy + 2, 2, 1, cream); }
-      } else {
-        // Tier 3 Jetstream twin turbine pods + glowing cyan exhaust nozzles + gold radio fin!
-        for (const oy of [5, 15]) {
-          rect(1, oy, 7, 6, ink); rect(2, oy + 1, 5, 4, "#34445c");
-          rect(2, oy + 1, 4, 1, "#d4ee91");
-          rect(0, oy + 2, 2, 2, "#79f2e6");
+        for (const oy of [9, 19]) {
+          rect(2, oy, 7, 6, ink); rect(3, oy + 1, 5, 4, "#94a3b8"); rect(4, oy + 2, 3, 2, "#d8e2ee");
+          rect(1, oy + 2, 2, 2, gold);
         }
-        rect(11, 12, 6, 2, gold); rect(11, 12, 3, 2, cream);
+      } else if (tier === 2) {
+        for (const oy of [8, 20]) {
+          rect(1, oy, 8, 6, ink); rect(2, oy + 1, 6, 4, paint.trim); rect(3, oy + 2, 4, 2, "#2f3d52");
+          rect(0, oy + 2, 2, 2, cream);
+        }
+      } else {
+        // Tier 3 Jetstream twin recessed turbine pods + glowing cyan exhausts + sleek stern radio fin
+        for (const oy of [7, 20]) {
+          rect(2, oy, 9, 7, ink); rect(3, oy + 1, 7, 5, "#2b3952");
+          rect(4, oy + 1, 5, 1, "#d4ee91"); rect(4, oy + 4, 4, 1, "#79f2e6");
+          rect(0, oy + 2, 3, 3, "#79f2e6"); rect(0, oy + 3, 2, 1, cream);
+        }
+        rect(11, 15, 8, 4, ink); rect(12, 16, 6, 2, gold); rect(12, 16, 3, 2, cream);
       }
-      // Bow spotlight lamp
-      rect(33, 11, 3, 4, cream);
+      // Bow spotlight lamp bezel
+      rect(47, 14, 4, 6, ink); rect(48, 15, 3, 4, cream);
       return canvas;
     }
 
-    // Car (`kind === "car"`): 42×26 crisp top-down 2.5D cruiser with visual tier & livery mods!
-    oval(21, 14, 18, 9, tier === 3 ? "#79f2e650" : "#110f2499");
+    // Car (`kind === "car"`): crisp 56x34 sculpted 2.5D cruiser with zero-collision tier/livery zones!
+    oval(28, 18, 24, 12, tier === 3 ? "#79f2e644" : "#0e0c1faa");
     if (tier === 3 || design.id === "royal") {
-      rect(6, 3, 30, 1, design.id === "royal" ? "#ffd16688" : "#d4ee9188");
-      rect(6, 22, 30, 1, design.id === "royal" ? "#ffd16688" : "#d4ee9188");
+      rect(10, 3, 38, 1, design.id === "royal" ? "#ffd16699" : "#d4ee9199");
+      rect(10, 30, 38, 1, design.id === "royal" ? "#ffd16699" : "#d4ee9199");
     }
-    // Wheels (wider on tier 2+)
-    const wheelH = tier >= 2 ? 4 : 3;
-    for (const wx of [10, 27]) {
-      rect(wx, 4 - (wheelH - 3), 6, wheelH, ink);
-      rect(wx, 19, 6, wheelH, ink);
-      if (tier >= 1) { rect(wx + 2, 4, 2, 1, paint.trim); rect(wx + 2, 21, 2, 1, paint.trim); }
-    }
-    // Exhaust pipes sticking out rear (left edge x=1..4)
+    // Exhaust pipes tucked cleanly inside rear bumper band (y=11..13 & 20..22, never swallowed by GT wing!)
     if (tier === 1) {
-      rect(2, 8, 3, 2, "#c8d0dc"); rect(2, 16, 3, 2, "#c8d0dc");
+      rect(4, 11, 4, 3, "#b8c3d4"); rect(4, 20, 4, 3, "#b8c3d4");
+      rect(3, 12, 2, 1, "#455166"); rect(3, 21, 2, 1, "#455166");
     } else if (tier === 2) {
-      for (const py of [7, 10, 14, 17]) rect(1, py, 4, 2, "#dce4f0");
+      for (const py of [10, 13, 19, 22]) rect(3, py, 5, 2, "#dce4f0");
     } else if (tier === 3) {
-      for (const py of [7, 16]) {
-        rect(2, py, 4, 3, "#505a6e"); rect(0, py, 3, 3, "#ff914d"); rect(0, py + 1, 2, 1, "#fff6b8");
+      for (const py of [10, 20]) {
+        rect(4, py, 5, 4, "#3b4559");
+        rect(0, py, 4, 4, "#ff7d3b"); rect(0, py + 1, 3, 2, "#ffd166"); rect(1, py + 1, 1, 2, "#fff9cc");
       }
     }
-    // Front lip splitter (tier 1+)
-    if (tier >= 1) rect(35, 6, 3, 14, tier === 3 ? "#d4ee91" : paint.trim);
-    // Main chassis body
-    rect(5, 6, 32, 14, ink); rect(7, 4, 28, 18, ink);
-    rect(6, 7, 30, 12, paint.body); rect(8, 5, 26, 16, paint.body);
-    rect(7, 6, 28, 2, paint.trim);
-    rect(7, 18, 28, 3, paint.shade);
-    // Tier 2+ sculpted side skirts
+    // Wheels with tire treads & alloy rims aligned cleanly inside fenders regardless of tier!
+    const wheelW = 8, wheelH = tier >= 2 ? 4 : 3;
+    const topWY = 6 - wheelH, botWY = 28;
+    for (const wx of [13, 36]) {
+      rect(wx, topWY, wheelW, wheelH + 1, ink);
+      rect(wx, botWY - 1, wheelW, wheelH + 1, ink);
+      if (tier >= 1) {
+        rect(wx + 2, topWY + 1, 4, 1, "#cbd5e1");
+        rect(wx + 2, botWY + wheelH - 2, 4, 1, "#cbd5e1");
+      }
+    }
+    // Front lip splitter (tier 1+) extending cleanly past nose bumper
+    if (tier >= 1) {
+      rect(48, 7, 4, 20, ink);
+      rect(49, 8, 2, 18, tier === 3 ? "#d4ee91" : paint.trim);
+    }
+    // Sculpted main chassis body (rounded corners, fender bevels, specular crest, shaded skirt)
+    rect(7, 8, 42, 18, ink); rect(9, 6, 38, 22, ink);
+    rect(8, 9, 40, 16, paint.body); rect(10, 7, 36, 20, paint.body);
+    rect(10, 8, 36, 2, paint.trim);
+    rect(11, 8, 34, 1, "#fff6df44");
+    rect(10, 24, 36, 3, paint.shade);
+    // Side wing mirrors matching paint body
+    rect(30, 4, 3, 3, ink); rect(31, 5, 2, 2, paint.trim);
+    rect(30, 27, 3, 3, ink); rect(31, 27, 2, 2, paint.shade);
+    // Tier 2+ sculpted widebody side skirts between wheels
     if (tier >= 2) {
-      rect(13, 4, 14, 2, paint.shade); rect(13, 20, 14, 2, paint.shade);
+      rect(21, 5, 14, 2, ink); rect(22, 6, 12, 1, paint.trim);
+      rect(21, 27, 14, 2, ink); rect(22, 27, 12, 1, paint.shade);
     }
-    // Designs / liveries
+    // Panel seam lines framing hood & trunk
+    rect(34, 8, 1, 18, "#00000038"); rect(15, 8, 1, 18, "#00000038");
+
+    // Liveries / designs placed on fender flanks, hood edges & trunk (strictly clear of center hood scoop!)
     if (design.id === "stripe") {
-      rect(7, 10, 28, 2, cream); rect(7, 14, 28, 2, cream);
+      rect(9, 13, 38, 2, cream); rect(9, 19, 38, 2, cream);
+      rect(9, 15, 38, 1, "#00000028"); rect(9, 18, 38, 1, "#00000028");
     } else if (design.id === "flames") {
-      for (const fy of [6, 18]) {
-        rect(22, fy, 8, 2, "#ff6b3d"); rect(16, fy, 7, 2, "#ffb347");
-        rect(11, fy, 6, 1, "#fff2a6");
+      for (const fy of [8, 24]) {
+        rect(36, fy, 9, 2, "#ff6536"); rect(28, fy, 10, 2, "#ffad42");
+        rect(20, fy + (fy === 8 ? 0 : 1), 9, 1, "#fff1a0");
       }
-      rect(29, 10, 5, 6, "#ff7d40"); rect(31, 11, 4, 4, "#ffe28a");
+      // Nose flames wrapping left/right of center scoop
+      rect(42, 9, 5, 3, "#ff7638"); rect(44, 10, 3, 2, "#ffe184");
+      rect(42, 22, 5, 3, "#ff7638"); rect(44, 22, 3, 2, "#ffe184");
     } else if (design.id === "checker") {
-      for (let cx = 7; cx < 34; cx += 3) {
-        rect(cx, 6, 2, 2, (cx % 6 === 1) ? cream : ink);
-        rect(cx, 18, 2, 2, (cx % 6 === 1) ? ink : cream);
+      for (let cx = 10; cx < 46; cx += 4) {
+        rect(cx, 8, 2, 2, (cx % 8 === 2) ? cream : ink);
+        rect(cx + 2, 8, 2, 2, (cx % 8 === 2) ? ink : cream);
+        rect(cx, 24, 2, 2, (cx % 8 === 2) ? ink : cream);
+        rect(cx + 2, 24, 2, 2, (cx % 8 === 2) ? cream : ink);
       }
-      rect(29, 12, 5, 2, gold); rect(31, 10, 2, 6, gold);
+      rect(41, 16, 4, 2, gold); rect(42, 11, 2, 3, gold); rect(42, 20, 2, 3, gold);
     } else if (design.id === "royal") {
-      for (const [bx, bh, bc] of [[8, 6, "#d4ee91"], [10, 8, "#ff85bc"], [12, 6, "#79d8f0"], [29, 6, "#ffd166"], [31, 8, "#d4ee91"]]) {
-        rect(bx, 13 - Math.floor(bh / 2), 1, bh, bc);
+      // Side fender EQ bars + gold trim (visible even with Tier 3 supercharger!)
+      for (const [bx, bc] of [[11, "#d4ee91"], [13, "#ff85bc"], [37, "#79d8f0"], [39, "#ffd166"], [41, "#d4ee91"]]) {
+        rect(bx, 9, 1, 4, bc);
+        rect(bx, 21, 1, 4, bc);
       }
-      rect(7, 5, 28, 1, gold); rect(7, 20, 28, 1, gold);
+      rect(9, 7, 38, 1, gold); rect(9, 26, 38, 1, gold);
     }
-    // Cabin / windshield / roof
-    rect(12, 6, 16, 14, ink);
-    rect(13, 7, 14, 12, "#294361");
-    line(22, 7, 26, 11, "#79c2d0"); line(24, 7, 26, 9, cream);
-    rect(16, 7, 7, 12, design.id === "royal" ? "#3b2354" : paint.trim);
-    if (design.id === "stripe") { rect(16, 10, 7, 2, cream); rect(16, 14, 7, 2, cream); }
-    if (design.id === "royal") { rect(18, 10, 3, 6, gold); rect(19, 11, 2, 4, cream); }
-    // Hood scoop / supercharger (tier 2+)
+
+    // Cabin greenhouse, slanted windshield, rear window & painted roof
+    rect(16, 8, 20, 18, ink);
+    rect(17, 9, 18, 16, "#243b59");
+    rect(29, 10, 5, 14, "#3b7699"); line(30, 10, 33, 14, "#92d7e8"); line(32, 10, 34, 12, cream);
+    rect(17, 10, 3, 14, "#1a2f47");
+    rect(20, 9, 9, 16, design.id === "royal" ? "#3b2354" : paint.trim);
+    rect(21, 10, 7, 14, design.id === "royal" ? "#4c2c6b" : paint.body);
+    rect(21, 10, 7, 2, "#fff6df44");
+    if (design.id === "stripe") { rect(20, 13, 9, 2, cream); rect(20, 19, 9, 2, cream); }
+    if (design.id === "royal") { rect(22, 13, 5, 8, gold); rect(23, 14, 3, 6, "#3b2354"); rect(24, 15, 1, 4, cream); }
+    // Subtle rear-seat headrest hints behind windshield
+    rect(28, 12, 1, 3, "#132033"); rect(28, 19, 1, 3, "#132033");
+
+    // Center-hood scoop / supercharger (strictly inside y=13..21, clear of side liveries!)
     if (tier === 2) {
-      rect(28, 10, 5, 6, ink); rect(29, 11, 3, 4, "#4b5a70"); rect(32, 11, 1, 4, cream);
+      rect(36, 13, 7, 8, ink); rect(37, 14, 5, 6, "#46556b"); rect(41, 14, 1, 6, cream);
+      rect(37, 15, 3, 4, "#243042");
     } else if (tier === 3) {
-      rect(27, 9, 6, 8, ink); rect(28, 10, 4, 6, "#3a4559");
-      rect(29, 11, 3, 4, "#79f2e6"); rect(32, 11, 1, 4, cream);
+      rect(35, 13, 9, 8, ink); rect(36, 14, 7, 6, "#313b4f");
+      rect(38, 15, 4, 4, "#79f2e6"); rect(42, 14, 1, 6, cream);
+      rect(36, 14, 1, 6, "#d4ee91");
     }
-    // Rear wing / spoiler (tier 1 lip, tier 2 wing, tier 3 wide GT wing!)
+    // Rear wing / GT spoiler anchored cleanly on outer trunk corners (keeps exhaust pipes unobstructed!)
     if (tier === 1) {
-      rect(5, 7, 2, 12, ink); rect(5, 8, 2, 10, paint.trim);
+      rect(8, 9, 2, 16, ink); rect(8, 10, 2, 14, paint.trim);
     } else if (tier === 2) {
-      rect(4, 5, 3, 16, ink); rect(5, 6, 2, 14, gold);
+      rect(7, 7, 3, 20, ink); rect(8, 8, 2, 18, gold);
+      rect(7, 7, 3, 2, ink); rect(7, 25, 3, 2, ink);
     } else if (tier === 3) {
-      rect(3, 3, 4, 20, ink); rect(4, 4, 2, 18, "#d4ee91");
-      rect(3, 3, 4, 2, ink); rect(3, 21, 4, 2, ink);
+      rect(6, 4, 4, 26, ink); rect(7, 5, 2, 24, "#d4ee91");
+      rect(5, 4, 6, 2, ink); rect(5, 28, 6, 2, ink);
+      rect(6, 5, 4, 1, cream); rect(6, 28, 4, 1, cream);
     }
-    // Headlights & taillights
-    for (const ly of [7, 16]) { rect(35, ly, 2, 3, cream); rect(5, ly, 2, 3, "#ff554c"); }
+    // Projector headlights & glowing LED taillights
+    for (const ly of [9, 21]) {
+      rect(47, ly, 2, 4, cream); rect(46, ly + 1, 1, 2, "#b5f2ff");
+      rect(7, ly, 2, 4, "#ff4f47"); rect(7, ly + 1, 1, 2, "#ffc2b8");
+    }
     return canvas;
   }
 

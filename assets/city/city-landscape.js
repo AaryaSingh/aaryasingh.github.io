@@ -95,7 +95,7 @@ window.CityLandscape = (() => {
       { name: "Harbor Service Road", width: 52, points: curve(southKnots)
         .map(([x, y]) => [x, Math.max(4150, Math.min(y, terrain.southShoreY(x) - 92))]) },
       { name: "Upper Terrace Road", width: 74, points: curve([
-        [9388, 580], [9370, 740], [9680, 914], [10180, 850], [10820, 972],
+        [9388, 634], [9520, 790], [9780, 910], [10220, 860], [10820, 972],
         [11568, 1100], [12060, 1136], [12690, 1110], [13100, 1125], [13398, 1134],
       ]) },
       { name: "Foothills Road", width: 56, points: curve([
@@ -121,15 +121,39 @@ window.CityLandscape = (() => {
       p.bounds = [Math.min(...xs) - p.width, Math.min(...ys) - p.width, Math.max(...xs) + p.width, Math.max(...ys) + p.width];
     }
 
+    // Only fill interior asphalt where roads meet, preserving rounded outer L-corners!
     const junctions = roads.flatMap((h) => h.orient !== "h" ? [] : roads
       .filter((v) => v.orient === "v" && v.x + v.w >= h.x && v.x <= h.x + h.w &&
         h.y + h.h >= v.y && h.y <= v.y + v.h)
-      .map((v) => [v.x + v.w / 2, h.y + h.h / 2, v.w, h.h]));
+      .map((v) => {
+        const cx = v.x + v.w / 2, cy = h.y + h.h / 2;
+        const n = v.y < h.y - 8, s = v.y + v.h > h.y + h.h + 8;
+        const wArm = h.x < v.x - 8, eArm = h.x + h.w > v.x + v.w + 8;
+        return [cx, cy, v.w, h.h, n, s, wArm, eArm];
+      }));
+
+    // Blend pads for every curved local path crossing/merging with a road or stop!
+    const pathJunctions = [];
+    for (const p of paths) {
+      const seen = new Set();
+      for (const [px, py] of p.points) {
+        for (const r of roads) {
+          const hit = r.orient === "h"
+            ? (px >= r.x - r.h * 0.6 && px <= r.x + r.w + r.h * 0.6 && Math.abs(py - (r.y + r.h / 2)) < (r.h + p.width) * 0.52)
+            : (py >= r.y - r.w * 0.6 && py <= r.y + r.h + r.w * 0.6 && Math.abs(px - (r.x + r.w / 2)) < (r.w + p.width) * 0.52);
+          if (!hit) continue;
+          const key = `${r.name}:${Math.round(px / 140)}:${Math.round(py / 140)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          pathJunctions.push({ x: px, y: py, r: Math.max(p.width, r.orient === "h" ? r.h : r.w) * 0.48 });
+        }
+      }
+    }
 
     const waterfront = terrain.southBank.filter(([x]) => x >= 470 && x <= 13430)
       .map(([x, y]) => [x, y - 58]);
 
-    return { paths, stops, junctions, waterfront };
+    return { paths, stops, junctions, pathJunctions, waterfront };
   }
 
   const ZONES = [

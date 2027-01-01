@@ -709,28 +709,57 @@
       g.save();
       g.lineCap = "round"; g.lineJoin = "round";
       const asphalt = g.createPattern(this.patterns.asphalt, "repeat") || "#211c30";
+      // Draw cul-de-sac outer curbs & rims BEFORE road asphalt so incoming road mouths stay completely open!
+      for (const end of streets.stops) {
+        if (end.x + end.r + 12 < x0 || end.x - end.r - 12 > x0 + CHUNK || end.y + end.r + 12 < y0 || end.y - end.r - 12 > y0 + CHUNK) continue;
+        g.beginPath(); g.arc(end.x, end.y, end.r + 10, 0, Math.PI * 2);
+        g.fillStyle = "#414052"; g.fill();
+        g.beginPath(); g.arc(end.x, end.y, end.r + 6, 0, Math.PI * 2);
+        g.fillStyle = "#727078"; g.fill();
+      }
       for (const [width, fill] of [[20, "#414052"], [12, "#727078"], [0, asphalt]]) {
         for (const road of roadPaint) {
           landscape.path(g, road.points);
           g.strokeStyle = fill; g.lineWidth = road.width + width; g.stroke();
         }
       }
-      for (const end of streets.stops) {
-        if (end.x + end.r < x0 || end.x - end.r > x0 + CHUNK || end.y + end.r < y0 || end.y - end.r > y0 + CHUNK) continue;
-        g.beginPath(); g.arc(end.x, end.y, end.r, 0, Math.PI * 2);
-        g.fillStyle = asphalt; g.fill(); g.strokeStyle = "#8f8386"; g.lineWidth = 4; g.stroke();
-        g.beginPath(); g.arc(end.x, end.y, end.r * 0.33, 0, Math.PI * 2);
-        g.fillStyle = "#354342"; g.fill(); g.strokeStyle = end.color; g.lineWidth = 2; g.stroke();
-      }
-      // Road paint gives intersections room for turning vehicles.
+      // Dashed centerlines across arterial and wide local roads
       for (const road of [...arterial, ...local.filter((road) => road.width >= 70)]) {
         landscape.path(g, road.points);
         g.strokeStyle = "#e2cf8b53"; g.lineWidth = 2;
         g.setLineDash([17, 25]); g.stroke(); g.setLineDash([]);
       }
-      for (const [x, y, w, h] of streets.junctions) {
+      // Seamless interior asphalt intersection clearing preserving outer rounded L-corners!
+      for (const j of streets.junctions) {
+        const [x, y, w, h, n = true, s = true, wArm = true, eArm = true] = j;
         if (x + w < x0 || x - w > x0 + CHUNK || y + h < y0 || y - h > y0 + CHUNK) continue;
-        g.fillStyle = asphalt; g.fillRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 4);
+        const r = Math.min(w, h) * 0.48;
+        const tl = (!n && !wArm) ? r : 0;
+        const tr = (!n && !eArm) ? r : 0;
+        const br = (!s && !eArm) ? r : 0;
+        const bl = (!s && !wArm) ? r : 0;
+        const px = x - w / 2 + (wArm ? -6 : 1);
+        const py = y - h / 2 + (n ? -6 : 1);
+        const pw = w + (wArm ? 6 : -1) + (eArm ? 6 : -1);
+        const ph = h + (n ? 6 : -1) + (s ? 6 : -1);
+        g.fillStyle = asphalt;
+        g.beginPath();
+        g.roundRect(px, py, pw, ph, [tl, tr, br, bl]);
+        g.fill();
+      }
+      // Clear stray dashes at every local path × arterial road merge
+      for (const pj of (streets.pathJunctions || [])) {
+        if (pj.x + pj.r < x0 || pj.x - pj.r > x0 + CHUNK || pj.y + pj.r < y0 || pj.y - pj.r > y0 + CHUNK) continue;
+        g.fillStyle = asphalt;
+        g.beginPath(); g.arc(pj.x, pj.y, pj.r * 0.82, 0, Math.PI * 2); g.fill();
+      }
+      // Cul-de-sac asphalt fills AFTER centerlines so zero curb ring or dash cuts across turnaround mouths!
+      for (const end of streets.stops) {
+        if (end.x + end.r < x0 || end.x - end.r > x0 + CHUNK || end.y + end.r < y0 || end.y - end.r > y0 + CHUNK) continue;
+        g.beginPath(); g.arc(end.x, end.y, end.r, 0, Math.PI * 2);
+        g.fillStyle = asphalt; g.fill();
+        g.beginPath(); g.arc(end.x, end.y, end.r * 0.33, 0, Math.PI * 2);
+        g.fillStyle = "#354342"; g.fill(); g.strokeStyle = end.color; g.lineWidth = 2; g.stroke();
       }
       g.restore();
 
@@ -742,9 +771,10 @@
         else { for (let y = cw.y + 6; y < cw.y + cw.h - 8; y += 14) g.fillRect(cw.x + 3, y, cw.w - 6, 7); }
       }
 
-      // Plazas, terraces, park & boardwalk
+      // Plazas, terraces, park & boardwalk (skip island-matching rectangles so organic/circular islands have zero box artifacts!)
       for (const p of PLAZAS) {
-        if (["garden", "court", "market", "yard", "foundry", "zen", "beach", "lake", "foothills", "shore", "promenade"].includes(p.style)) continue;
+        const isIslandBox = (ISLANDS || [ISLAND]).some((isl) => isl.x === p.x && isl.y === p.y && isl.w === p.w && isl.h === p.h);
+        if (isIslandBox || ["garden", "court", "market", "yard", "foundry", "zen", "beach", "lake", "foothills", "shore", "promenade"].includes(p.style)) continue;
         if (p.x + p.w < x0 - 4 || p.x > x0 + CHUNK + 4 || p.y + p.h < y0 - 4 || p.y > y0 + CHUNK + 4) continue;
         if (p.style === "brick") g.fillStyle = g.createPattern(this.patterns.brick, "repeat") || p.color;
         else if (p.style === "park") g.fillStyle = g.createPattern(this.patterns.park, "repeat") || p.color;
@@ -1147,17 +1177,19 @@
                 g.fillStyle = i % 9 === 0 ? "#fff4dc" : i % 5 === 0 ? "#f2cfa0" : "#c79a5e";
                 g.fillRect(sx, sy, i % 5 === 0 ? 10 : 4, 2);
               }
-              g.fillStyle = "#a87954";
-              g.fillRect(470, 6764, 1550, 52);
-              g.fillRect(1272, 6120, 56, 1340);
-              if (terrain.driftwoodTrail) {
-                landscape.path(g, terrain.driftwoodTrail);
-                g.lineCap = "round"; g.lineJoin = "round";
-                g.strokeStyle = "#f7e6c4"; g.lineWidth = 56; g.stroke();
-                g.strokeStyle = "#a87954"; g.lineWidth = 48; g.stroke();
+              // Unified Driftwood boardwalk pass: outer cream trim first, then inner cedar fill (zero crossing lines!)
+              g.save();
+              g.lineCap = "round"; g.lineJoin = "round";
+              const dwPaths = [
+                [[470, 6790], [2020, 6790]],
+                [[1300, 6148], [1300, 7432]],
+                ...(terrain.driftwoodTrail ? [terrain.driftwoodTrail] : []),
+              ];
+              for (const [bw, col] of [[56, "#f7e6c4"], [48, "#a87954"]]) {
+                g.strokeStyle = col; g.lineWidth = bw;
+                for (const pts of dwPaths) { landscape.path(g, pts); g.stroke(); }
               }
-              g.strokeStyle = "#f7e6c4"; g.lineWidth = 2;
-              g.strokeRect(470, 6764, 1550, 52);
+              g.restore();
               g.fillStyle = "rgba(255,133,188,0.2)";
               g.beginPath(); g.arc(1210, 6810, 92, 0, Math.PI * 2); g.fill();
               g.strokeStyle = "#ff85bc"; g.lineWidth = 3; g.stroke();
@@ -1211,17 +1243,25 @@
         }
       }
 
-      // Paved Saltpine Reserve residential avenue + garden roundabout drawn ABOVE dune transition!
+      // Paved Saltpine Reserve residential avenue + garden roundabout seamlessly blended into Foothills Rd & Driftwood!
       if (terrain.westTrail && terrain.saltpine && x0 < 620 && x0 + CHUNK > -1060 && y0 < 6920 && y0 + CHUNK > 3040) {
         g.save();
         g.lineCap = "round"; g.lineJoin = "round";
         const asphalt = g.createPattern(this.patterns.asphalt, "repeat") || "#211c30";
+        const wt = terrain.westTrail;
+        const wtEnd = wt.at(-1);
         for (const [w, col] of [[78, "#414052"], [70, "#7c7985"], [58, asphalt]]) {
-          landscape.path(g, terrain.westTrail);
+          landscape.path(g, wt);
           g.strokeStyle = col; g.lineWidth = w; g.stroke();
         }
-        landscape.path(g, terrain.westTrail);
+        // Smooth curb-free asphalt join disk merging westTrail into Foothills Rd at (-820, 3110)
+        g.fillStyle = asphalt;
+        g.beginPath(); g.arc(wt[0][0], wt[0][1], 36, 0, Math.PI * 2); g.fill();
+        landscape.path(g, wt);
         g.strokeStyle = "#e2cf8b66"; g.lineWidth = 2.5; g.setLineDash([16, 20]); g.stroke(); g.setLineDash([]);
+        // Re-cover join centerlines cleanly at both Foothills merge and Driftwood transition apron
+        g.fillStyle = asphalt;
+        g.beginPath(); g.arc(wt[0][0], wt[0][1], 28, 0, Math.PI * 2); g.fill();
         if (terrain.saltpinePlaza) {
           const pl = terrain.saltpinePlaza;
           g.fillStyle = "#414052"; g.beginPath(); g.arc(pl.x, pl.y, pl.r + 10, 0, Math.PI * 2); g.fill();
@@ -1233,6 +1273,13 @@
           g.strokeStyle = "rgba(249,240,219,0.22)"; g.lineWidth = 2;
           g.beginPath(); g.arc(pl.x, pl.y, pl.r * 0.48 - 10, 0, Math.PI * 2); g.stroke();
         }
+        // Warm timber/sand transition apron smoothing asphalt into the Driftwood boardwalk
+        const apron = g.createLinearGradient(wtEnd[0] - 110, 0, wtEnd[0] - 20, 0);
+        apron.addColorStop(0, "rgba(168,121,84,0)");
+        apron.addColorStop(0.55, "rgba(168,121,84,0.85)");
+        apron.addColorStop(1, "#a87954");
+        g.fillStyle = apron;
+        g.beginPath(); g.roundRect(wtEnd[0] - 120, wtEnd[1] - 32, 130, 64, 24); g.fill();
         g.restore();
       }
       // Scattered petals and a diagonal shadow anchor each tree to the paving.

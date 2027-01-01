@@ -445,31 +445,95 @@ window.expandPirateCity = function expandPirateCity(world) {
     [-1470, 5860, 270, 156, "apartment", "#f2b6a0", "TERRACE HOME", 56],
     [-480, 5840, 265, 152, "bodega", "#e6d68a", "SALT COTTAGE", 52],
     [-1390, 6460, 260, 148, "apartment", "#9edcf2", "DUNE LODGE", 52],
+    // Dense neighborhood infill: corner shops, coastal townhomes, vinyl & bookshop!
+    [-1560, 4190, 250, 144, "bodega", "#b9dfbc", "BAKERY", 50],
+    [-510, 4175, 270, 148, "ramen", "#f7c29e", "PINE CAFE", 52],
+    [-1600, 4845, 248, 140, "bodega", "#d4ee91", "FLORIST", 48],
+    [-490, 4800, 258, 146, "apartment", "#a5abff", "BAYVIEW", 56],
+    [-1600, 5495, 252, 144, "vinyl", "#f59ab1", "PORCH VINYL", 50],
+    [-490, 6220, 262, 148, "apartment", "#ffd166", "CEDAR MEWS", 54],
+    [-140, 6080, 240, 142, "bodega", "#ffe5a3", "SEA MARKET", 48],
+    [-1550, 6920, 255, 146, "apartment", "#a8c7a0", "SOUTH PINES", 54],
+    [-1050, 6920, 260, 146, "bodega", "#79d8f0", "TIDE BOOKS", 50],
+    [-480, 6920, 265, 148, "apartment", "#f7a8c4", "DRIFT HOUSE", 56],
   ]) building(bx, by, bw, bh, kind, col, sign, hgt);
+  // Neighborhood pocket parks framing Saltpine's residential avenues
+  for (const [px, py, pw, ph, border] of [
+    [-1600, 6100, 420, 270, "#89b88e"],
+    [-340, 5420, 360, 340, "#a5d995"],
+    [-1280, 7120, 740, 220, "#9edcf2"],
+  ]) PLAZAS.push({ x: px, y: py, w: pw, h: ph, style: "park", color: "#2c4546", border });
+  // Saltpine Reserve metro entrance beside the gazebo roundabout & Clubhouse!
+  station("sub-saltpine", "Saltpine Reserve", -560, 5405, "#a5d995");
   site("saltpine-gazebo", "Saltpine Gazebo", -820, 5600, "#a5d995",
     "Neighbors meet under this gazebo whenever the Bureau posts another Quiet Hours fine.", "chimes");
+  site("saltpine-overlook", "South Pine Bluffs", -920, 7250, "#89b88e",
+    "Benches facing the outer breakers where locals bring thermoses and portable cassette players.", "scope");
+  site("saltpine-mailboxes", "Porch Post Box", -1290, 5580, "#a5d995",
+    "Someone taped hand-drawn 00.00 FM frequency stickers to every mailbox on the block.", "radio");
   person("Clara", -630, 5580, "#a5d995",
     "Welcome to Saltpine Reserve! Quiet folks live here, sure—doesn't mean we want the Bureau silencing our porch radios.");
+  person("Arthur", -1310, 6280, "#ffe5a3",
+    "Try the new Saltpine metro stop by the gazebo! Beats lugging groceries past Ironcrag Foothills.");
+  person("Maya", -240, 6465, "#f7a8c4",
+    "Follow this lane east and the pines melt right into Driftwood Cove's boardwalk.");
+  for (const [mx, my, mc] of [
+    [-1260, 4390, "#c77d63"], [-310, 4380, "#509e94"],
+    [-1280, 5710, "#9b6aa8"], [-200, 6290, "#d9a34a"],
+  ]) PROPS.push({ kind: "market-stall", x: mx, y: my, c: mc });
   for (const [lx, ly, c] of [
     [-935, 5495, "#ffe5a3"], [-705, 5495, "#ffe5a3"], [-935, 5705, "#ffe5a3"], [-705, 5705, "#ffe5a3"],
     [-900, 4740, "#ffe5a3"], [-735, 4740, "#ffe5a3"], [-900, 6160, "#ffe5a3"], [-735, 6160, "#ffe5a3"],
     [-490, 6575, "#f7e6c4"], [60, 6670, "#f7e6c4"],
+    [-900, 4350, "#ffe5a3"], [-735, 4350, "#ffe5a3"], [-900, 5050, "#ffe5a3"], [-735, 5050, "#ffe5a3"],
+    [-1200, 6190, "#a5d995"], [-1200, 6840, "#9edcf2"], [-560, 6840, "#f7a8c4"], [-140, 6630, "#f7e6c4"],
+    [-1120, 7220, "#9edcf2"], [-720, 7220, "#9edcf2"], [-300, 5580, "#a5d995"], [-40, 5580, "#a5d995"],
+    [-1480, 4760, "#ffe5a3"], [-1480, 5410, "#f59ab1"], [-1480, 6080, "#ffe5a3"], [-1480, 6780, "#9edcf2"],
   ]) LAMPS.push({ x: lx, y: ly, c });
-  for (const [bx, by] of [[-935, 5575], [-715, 5650], [-1280, 4765], [-380, 4725], [-1260, 6060], [-360, 6040]]) {
+  for (const [bx, by] of [
+    [-935, 5575], [-715, 5650], [-1280, 4765], [-380, 4725], [-1260, 6060], [-360, 6040],
+    [-1390, 6230], [-1110, 7260], [-740, 7260], [-220, 5640], [-360, 6460], [-1170, 5390],
+    [-360, 4390], [-1220, 6860], [-560, 6860],
+  ]) {
     BENCHES.push({ x: bx, y: by, orient: "h" });
   }
   STRING_LIGHTS.push(
     { x1: -935, y1: 5470, x2: -705, y2: 5470, c: "#ffe5a3" },
-    { x1: -935, y1: 5690, x2: -705, y2: 5690, c: "#a5d995" }
+    { x1: -935, y1: 5690, x2: -705, y2: 5690, c: "#a5d995" },
+    { x1: -1560, y1: 4370, x2: -1290, y2: 4370, c: "#f7c29e" },
+    { x1: -510, y1: 4360, x2: -220, y2: 4360, c: "#ffe5a3" },
+    { x1: -1160, y1: 7160, x2: -680, y2: 7160, c: "#9edcf2" },
+    { x1: -310, y1: 5460, x2: -10, y2: 5460, c: "#a5d995" }
   );
+  if (world.PEDESTRIANS) {
+    world.PEDESTRIANS.push(
+      { x0: -1260, y0: 4430, x1: -940, y1: 4430, speed: 34, t: 0.2, color: "#a5d995", coat: "#324f45" },
+      { x0: -1240, y0: 5740, x1: -1020, y1: 5740, speed: 30, t: 0.6, color: "#f59ab1", coat: "#4a2c44" },
+      { x0: -1140, y0: 7180, x1: -690, y1: 7180, speed: 32, t: 0.4, color: "#9edcf2", coat: "#283e54" },
+      { x0: -430, y0: 6440, x1: -40, y1: 6440, speed: 36, t: 0.8, color: "#ffe5a3", coat: "#4c3e2a" }
+    );
+  }
 
   const westSpitTrees = [
     [-1580, 4440, 27, "pine"], [-1120, 4590, 24, "sakura"], [-140, 4470, 25, "pine"], [-110, 4740, 23, "gold"],
     [-1590, 5040, 28, "pine"], [-1120, 5190, 24, "teal"], [-110, 5140, 25, "pine"], [-110, 5480, 24, "sakura"],
-    [-1580, 5780, 27, "teal"], [-1115, 5920, 24, "gold"], [-110, 5880, 25, "pine"], [-100, 6150, 24, "teal"],
+    [-1580, 5780, 27, "teal"], [-1115, 5920, 24, "gold"], [-110, 5880, 25, "pine"], [140, 6150, 24, "teal"],
     [-1550, 6390, 26, "pine"], [-1060, 6540, 24, "sakura"], [-1380, 6860, 27, "pine"], [-1080, 7090, 25, "pine"],
     [-580, 7100, 26, "gold"], [-180, 7060, 24, "pine"], [80, 7090, 23, "gold"],
-    [-420, 6290, 24, "gold"], [80, 6410, 23, "sakura"],
+    [-580, 6360, 24, "gold"], [80, 6410, 23, "sakura"],
+    // Lush extra canopy framing Saltpine blocks, pocket parks & coastline!
+    [-1240, 4210, 24, "pine"], [-1020, 4290, 23, "sakura"], [-160, 4210, 26, "pine"], [120, 4340, 24, "gold"],
+    [-1620, 4660, 25, "teal"], [-1050, 4770, 24, "gold"], [-140, 4920, 25, "sakura"], [60, 4960, 22, "pine"],
+    [-1630, 5290, 26, "pine"], [-1080, 5390, 22, "gold"], [-60, 5300, 24, "teal"], [80, 5580, 23, "pine"],
+    [-1280, 5740, 23, "sakura"], [-160, 5700, 25, "gold"], [90, 5860, 24, "sakura"], [-1500, 6160, 26, "pine"],
+    [-1240, 6250, 24, "teal"], [-980, 6340, 23, "sakura"], [-1500, 6670, 26, "pine"], [-980, 6750, 24, "gold"],
+    [-1220, 6760, 23, "teal"], [-1520, 7180, 26, "pine"], [-1320, 7250, 24, "sakura"], [-580, 7260, 25, "pine"],
+    [-220, 7240, 24, "teal"], [260, 7230, 24, "gold"], [300, 6940, 23, "pine"], [320, 6460, 22, "sakura"],
+    [290, 6140, 22, "gold"], [-620, 4380, 22, "teal"], [-600, 4980, 23, "gold"], [-600, 6080, 23, "sakura"],
+    [-640, 6770, 24, "pine"], [-260, 6860, 23, "gold"], [20, 6900, 22, "teal"], [-120, 5960, 24, "pine"],
+    [-1080, 4980, 24, "pine"], [-1040, 6100, 22, "gold"], [-1020, 6640, 24, "sakura"], [-360, 5350, 22, "sakura"],
+    [-10, 5380, 23, "pine"], [-40, 5780, 22, "teal"], [-1040, 5690, 22, "pine"], [-1140, 5020, 22, "teal"],
+    [-180, 4640, 23, "pine"], [-160, 4740, 22, "gold"], [-1400, 4390, 23, "gold"], [-1620, 6990, 25, "teal"],
   ];
   for (const [x, y, r, kind] of westSpitTrees) TREES.push({ x, y, r, kind });
 

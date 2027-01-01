@@ -1343,7 +1343,7 @@
   }
   const expansion = window.expandPirateCity({
     WORLD, CANAL_Y: newCANAL_Y, RIDGE_Y: newRIDGE_Y, RIDGE_H, ROADS, BRIDGES, STAIRS, DISTRICTS, PLAZAS,
-    BUILDINGS, TREES, LAMPS, BENCHES, STRING_LIGHTS, PROPS, NPCS, LANDMARKS, ISLANDS, SUBWAY_PORTALS, BOATS, INTERIORS,
+    BUILDINGS, TREES, LAMPS, BENCHES, STRING_LIGHTS, PROPS, NPCS, PEDESTRIANS, LANDMARKS, ISLANDS, SUBWAY_PORTALS, BOATS, INTERIORS,
   });
   const DOORS = [...QUESTS, ...expansion.doors];
   const FERRY_STOPS = expansion.ferryStops;
@@ -1375,12 +1375,70 @@
     }
   }
   const northernOcean = { id: "northern-ocean", name: window.CityLandscape.OCEAN_NAME, color: "#85cee0" };
+  // Populate eastern districts & sparse boulevards so Copper Market, East Breakwater & Highlands feel alive immediately!
+  CARS.push(
+    { y: 1666, dir: 1, speed: 175, x: 10050, color: "#a5d995", kind: "sedan" },
+    { y: 1704, dir: -1, speed: 185, x: 12100, color: "#a5abff", kind: "van" },
+    { y: 1666, dir: 1, speed: 175, x: 1100, color: "#f7a8c4", kind: "taxi" },
+    { y: 2110, dir: 1, speed: 205, x: 10200, color: "#ffc284", kind: "taxi" },
+    { y: 2158, dir: -1, speed: 215, x: 12400, color: "#81ded8", kind: "sedan" },
+    { y: 2712, dir: 1, speed: 200, x: 10450, color: "#ffc284", kind: "van" },
+    { y: 2768, dir: -1, speed: 210, x: 12350, color: "#a5abff", kind: "taxi" },
+    { y: 3356, dir: 1, speed: 195, x: 1950, color: "#ffbd80", kind: "sedan" },
+    { y: 3356, dir: 1, speed: 195, x: 4950, color: "#91e9ed", kind: "taxi" },
+    { y: 3356, dir: 1, speed: 195, x: 10250, color: "#ffc284", kind: "van" },
+    { y: 3392, dir: -1, speed: 200, x: 12200, color: "#81ded8", kind: "sedan" },
+    { y: 4014, dir: 1, speed: 320, x: 9950, color: "#81ded8", kind: "sedan" },
+    { y: 4072, dir: -1, speed: 345, x: 12150, color: "#ffc284", kind: "taxi" },
+    { y: 4014, dir: 1, speed: 320, x: 11400, color: "#a5abff", kind: "van" }
+  );
   for (const car of CARS) {
     const lane = ROADS.find((road) => road.orient === "h" && car.y >= road.y && car.y <= road.y + road.h);
     car.minX = lane ? lane.x + 42 : 0;
     car.maxX = lane ? lane.x + lane.w - 42 : WORLD.w - 42;
     if (car.x < car.minX || car.x > car.maxX) car.x = (car.minX + car.maxX) / 2;
   }
+  // Curved-path scenic traffic for newer areas (Rookery/Prism Upper Terrace, North Bluff, Foothills & Saltpine Reserve!)
+  function addPathCar(pts, frac, dir, speed, color, kind) {
+    if (!pts || pts.length < 2) return;
+    const lens = [0];
+    for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const totalLen = lens[lens.length - 1];
+    if (totalLen < 200) return;
+    const s = Math.max(0, Math.min(totalLen, frac * totalLen));
+    CARS.push({ path: pts, lens, totalLen, s, dir, speed, x: pts[0][0], y: pts[0][1], angle: 0, color, kind, minX: -1e9, maxX: 1e9 });
+  }
+  const upperTerrace = streets.paths.find((p) => p.name === "Upper Terrace Road")?.points;
+  const northBluff = streets.paths.find((p) => p.name === "North Bluff Road")?.points;
+  const foothills = streets.paths.find((p) => p.name === "Foothills Road")?.points;
+  addPathCar(upperTerrace, 0.18, 1, 165, "#a5d995", "sedan");
+  addPathCar(upperTerrace, 0.62, -1, 175, "#a5abff", "taxi");
+  addPathCar(northBluff, 0.25, 1, 185, "#91e9ed", "van");
+  addPathCar(northBluff, 0.72, -1, 190, "#f7a8c4", "sedan");
+  addPathCar(foothills, 0.35, 1, 115, "#f0a46d", "van");
+  // Route Saltpine Drive smoothly around the gazebo roundabout asphalt ring (r = 102, clear of center island & outer benches!)
+  const pl = terrain.saltpinePlaza;
+  const rawWt = terrain.westTrail || [];
+  const saltpineDrive = [];
+  if (pl && rawWt.length > 6) {
+    const wtTrim = rawWt.slice(0, rawWt.length - 4);
+    let inserted = false;
+    for (const [wx, wy] of wtTrim) {
+      if (Math.hypot(wx - pl.x, wy - pl.y) < pl.r + 8) {
+        if (!inserted) {
+          inserted = true;
+          for (let i = 0; i <= 12; i++) {
+            const ang = -Math.PI / 2 + (i / 12) * Math.PI;
+            saltpineDrive.push([pl.x + Math.cos(ang) * 102, pl.y + Math.sin(ang) * 102]);
+          }
+        }
+      } else {
+        saltpineDrive.push([wx, wy]);
+      }
+    }
+  }
+  addPathCar(saltpineDrive, 0.18, 1, 130, "#89b88e", "sedan");
+  addPathCar(saltpineDrive, 0.72, -1, 135, "#ffd86b", "taxi");
 
   function resolveCircleCollisionsExpanded(entity, radius) {
     const minWorldX = WORLD.minX || 0;

@@ -196,18 +196,11 @@ window.CityMap = class CityMap {
 
     for (const p of PLAZAS) {
       if (!["park", "tile", "brick", "plaza"].includes(p.style)) continue;
+      const isIslandBox = ISLANDS.some((land) => land.x === p.x && land.y === p.y && land.w === p.w && land.h === p.h);
+      if (isIslandBox) continue;
       const onIsland = p.y >= CANAL_Y;
       ctx.fillStyle = onIsland || p.style === "park" ? "#4e735b99" : "#5043597b";
-      const island = onIsland && ISLANDS.find((land) => p.x + p.w / 2 >= land.x &&
-        p.x + p.w / 2 <= land.x + land.w && p.y + p.h / 2 >= land.y && p.y + p.h / 2 <= land.y + land.h);
-      if (island && (island.id === "juniper" || island.id === "needle" || island.id === "far-lantern")) continue;
-      if (island) {
-        ctx.save();
-        tracePoly(ctx, terrain.islandShapes.get(island.id).points);
-        ctx.clip();
-      }
       ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, Math.min(58, p.h * 0.19)); ctx.fill();
-      if (island) ctx.restore();
     }
     ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.strokeStyle = "#96919a";
