@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="assets/site/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/city/city.css?v=20270101q">
+<link rel="stylesheet" href="assets/city/city.css?v=20270101s">
 </head>
 <body>
 <div class="app" id="app">
@@ -189,6 +189,7 @@
     <ul class="help-list touch-guide">
       <li>Use the joystick to move or steer.</li>
       <li>Tap Dash to increase speed.</li>
+      <li>Tap Jump with Spring Boots. Hold Fly with the jetpack.</li>
       <li>Tap the action button to talk or enter a building.</li>
       <li>When a note reaches the line, tap its pad.</li>
       <li>Tap a track to switch it on or off.</li>
@@ -196,9 +197,10 @@
     </ul>
     <ul class="help-list keyboard-guide">
       <li><kbd>WASD</kbd> or <kbd>Arrows</kbd> Move or steer.</li>
-      <li><kbd>Shift</kbd> Dash or accelerate. Press on the beat for more speed.</li>
+      <li><kbd>Shift</kbd> Dash on foot or boost a vehicle during free travel.</li>
       <li><kbd>E</kbd> Use the action on the screen.</li>
       <li><kbd>Space</kbd> Jump over the north wall (with Spring Boots).</li>
+      <li><kbd>J</kbd> Hold to fly with the jetpack. Release to land.</li>
       <li><kbd>H</kbd> Sound the horn.</li>
       <li><kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> Press the key when the note reaches the line.</li>
       <li><kbd>1</kbd>–<kbd>6</kbd> Switch a track on or off.</li>
@@ -237,6 +239,14 @@
     <div class="touch-knob" id="touch-knob"></div>
   </div>
   <button type="button" class="touch-dash" id="touch-dash" hidden aria-label="Dash">DASH</button>
+  <div class="touch-gear" id="touch-gear" hidden>
+    <button type="button" id="touch-jump" hidden>Jump</button>
+    <button type="button" id="touch-fly" hidden>Fly</button>
+  </div>
+  <div class="fuel-hud" id="fuel-hud" hidden>
+    <span>Jetpack</span>
+    <meter id="fuel-meter" min="0" max="100" value="100" aria-label="Jetpack fuel"></meter>
+  </div>
 
   <!-- Title / audio unlock overlay -->
   <section class="overlay title-overlay" id="title-overlay" aria-labelledby="title-heading">
@@ -287,6 +297,22 @@
     </div>
   </section>
 
+  <dialog class="arcade-dialog" id="arcade-dialog" aria-labelledby="arcade-title">
+    <div class="arcade-head">
+      <h2 id="arcade-title">Tape Runner</h2>
+      <button type="button" class="chip btn-chip" id="arcade-exit">Exit cabinet</button>
+    </div>
+    <div class="arcade-readout"><span>Score <b id="arcade-score">0</b></span><span>Best <b id="arcade-best">0</b></span></div>
+    <canvas id="arcade-screen" width="360" height="260" role="img" aria-label="A three lane track with tapes and static"></canvas>
+    <p id="arcade-status">Catch tapes. Avoid static.</p>
+    <div class="arcade-actions">
+      <button type="button" class="chip btn-chip" data-arcade-direction="-1" aria-label="Move left">←</button>
+      <button type="button" class="primary-btn small-btn" id="arcade-start">Start</button>
+      <button type="button" class="chip btn-chip" data-arcade-direction="1" aria-label="Move right">→</button>
+    </div>
+    <a href="mixtape.html" target="_blank" rel="noopener">Play Midnight Mixtape in a new tab</a>
+  </dialog>
+
   <!-- Postcard / Broadcast Sleeve modal -->
   <section class="overlay sleeve-overlay" id="sleeve-overlay" hidden aria-labelledby="sleeve-title">
     <div class="sleeve-card">
@@ -305,15 +331,19 @@
 </div>
 
 <script src="assets/city/city-audio.js?v=20270101j" defer></script>
-<script src="assets/city/city-expansion.js?v=20270101j" defer></script>
-<script src="assets/city/city-world.js?v=20270101p" defer></script>
-<script src="assets/city/city-art.js?v=20270101q" defer></script>
-<script src="assets/city/city-graphics.js?v=20270101l" defer></script>
-<script src="assets/city/city-map.js?v=20270101i" defer></script>
-<script src="assets/city/city-challenges.js?v=20270101p" defer></script>
+<script src="assets/city/city-expansion.js?v=20270101s" defer></script>
+<script src="assets/city/city-terrain.js?v=20270101s" defer></script>
+<script src="assets/city/city-world.js?v=20270101s" defer></script>
+<script src="assets/city/city-art.js?v=20270101s" defer></script>
+<script src="assets/city/city-graphics.js?v=20270101s" defer></script>
+<script src="assets/city/city-map.js?v=20270101s" defer></script>
+<script src="assets/city/city-challenges.js?v=20270101s" defer></script>
 <script src="assets/city/city-bureau.js?v=20270101p" defer></script>
-<script src="assets/city/city-save.js?v=20270101p" defer></script>
+<script src="assets/city/city-save.js?v=20270101s" defer></script>
 <script src="assets/city/city-tuner.js?v=20270101p" defer></script>
-<script src="assets/city/city.js?v=20270101q" defer></script>
+<script src="assets/city/city-motion.js?v=20270101r" defer></script>
+<script src="assets/city/city-interiors.js?v=20270101s" defer></script>
+<script src="assets/city/city-arcade.js?v=20270101s" defer></script>
+<script src="assets/city/city.js?v=20270101s" defer></script>
 </body>
 </html>

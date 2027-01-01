@@ -13,7 +13,7 @@ window.CityMap = class CityMap {
   }
 
   drawBase() {
-    const { WORLD, CANAL_Y, RIDGE_Y, RIDGE_H, STAIRS, ISLANDS, BRIDGES, ROADS, PLAZAS, BUILDINGS,
+    const { WORLD, CANAL_Y, RIDGE_Y, RIDGE_H, STAIRS, ISLANDS, BRIDGES, ROADS, PLAZAS, BUILDINGS, terrain,
       PIER, WEST_PIER, FERRY_STOPS } = this.world;
     const minX = WORLD.minX || 0, minY = WORLD.minY || 0;
     const spanW = WORLD.w - minX, spanH = WORLD.h - minY;
@@ -61,7 +61,10 @@ window.CityMap = class CityMap {
     ctx.fillRect(NE_OCEAN_X, NE_OCEAN_Y - 16, 13720 - NE_OCEAN_X, 16);
     // Western Ironcrag Peaks mountain range border (layered dark granite + snow ridges + cyan waterfalls!)
     ctx.fillStyle = "#2b3042";
-    ctx.fillRect(minX, minY, MOUNTAIN_X - minX, CANAL_Y - minY);
+    ctx.beginPath(); ctx.moveTo(minX, minY);
+    for (let y = minY; y < CANAL_Y; y += 48) ctx.lineTo(terrain.mountainFaceX(y), y);
+    ctx.lineTo(terrain.mountainFaceX(CANAL_Y), CANAL_Y);
+    ctx.lineTo(minX, CANAL_Y); ctx.closePath(); ctx.fill();
     for (let py = minY + 260; py < CANAL_Y - 120; py += 520) {
       ctx.fillStyle = "#4a546d";
       ctx.beginPath(); ctx.moveTo(minX + 60, py + 260); ctx.lineTo(MOUNTAIN_X - 330, py - 40); ctx.lineTo(MOUNTAIN_X - 30, py + 260); ctx.closePath(); ctx.fill();
@@ -77,33 +80,25 @@ window.CityMap = class CityMap {
       ctx.stroke();
     }
     // Organic Northwest Mirror Lake + stone rim + rounded Echo Pine Islet + footbridge
-    const { coastWaveY, organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
+    const { organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
     if (LAKE) {
       const lcx = LAKE.x + LAKE.w / 2, lcy = LAKE.y + LAKE.h / 2;
       tracePoly(ctx, organicEllipsePoly(lcx, lcy, LAKE.w * 0.5 + 28, LAKE.h * 0.5 + 28, 2.1, 0.09, 44));
       ctx.fillStyle = "#cfc3ab"; ctx.fill();
-      tracePoly(ctx, organicEllipsePoly(lcx, lcy, LAKE.w * 0.52, LAKE.h * 0.52, 2.1, 0.09, 44));
+      tracePoly(ctx, terrain.lakeWater.points);
       ctx.fillStyle = "#45b2c9"; ctx.fill();
       tracePoly(ctx, organicEllipsePoly(lcx, lcy, LAKE.w * 0.42, LAKE.h * 0.42, 2.1, 0.08, 40));
       ctx.fillStyle = "#1c6c87"; ctx.fill();
-      const icx = LAKE.islet.x + LAKE.islet.w / 2, icy = LAKE.islet.y + LAKE.islet.h / 2;
-      tracePoly(ctx, organicEllipsePoly(icx, icy, LAKE.islet.w * 0.52, LAKE.islet.h * 0.52, 5.4, 0.08, 28));
+      tracePoly(ctx, terrain.lakeIslet.points);
       ctx.fillStyle = "#3f7a5b"; ctx.fill();
-      ctx.fillStyle = "#9a765f"; ctx.fillRect(LAKE.x - 16, LAKE.bridgeY, LAKE.w + 32, LAKE.bridgeH);
+      const bridge = terrain.lakeBridge;
+      ctx.fillStyle = "#9a765f"; ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
     }
-    // Organic scalloped coastal silhouette along North Shore!
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(minX, minY); ctx.lineTo(NE_OCEAN_X, minY);
-    for (let fx = NE_OCEAN_X; fx >= MOUNTAIN_X; fx -= 240) ctx.lineTo(fx, coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46));
-    ctx.lineTo(minX, NORTH_SHORE_Y); ctx.closePath();
-    ctx.fillStyle = "#102e46"; ctx.fill();
-    ctx.restore();
     // Organic biome-colored harbor islands matching live world polygons!
     for (const [idx, island] of ISLANDS.entries()) {
       const seed = (idx + 1) * 1.7 + island.x * 0.001;
       const halo = organicIslandPoly(island.x, island.y, island.w, island.h, seed, 52, 30);
-      const poly = organicIslandPoly(island.x, island.y, island.w, island.h, seed, 10, 24);
+      const poly = terrain.islandShapes.get(island.id).points;
       if (island.id === "driftwood") {
         tracePoly(ctx, halo); ctx.fillStyle = "rgba(86,206,208,0.45)"; ctx.fill();
         tracePoly(ctx, poly); ctx.fillStyle = "#e0b878"; ctx.fill();
@@ -135,7 +130,15 @@ window.CityMap = class CityMap {
         p.style === "garden" ? "#2d5345" :
         onIsland || p.style === "park" ? "#2c5f4c" :
         p.style === "promenade" ? "#6e5650" : "#443a58";
+      const island = onIsland && ISLANDS.find((land) => p.x + p.w / 2 >= land.x &&
+        p.x + p.w / 2 <= land.x + land.w && p.y + p.h / 2 >= land.y && p.y + p.h / 2 <= land.y + land.h);
+      if (island) {
+        ctx.save();
+        tracePoly(ctx, terrain.islandShapes.get(island.id).points);
+        ctx.clip();
+      }
       ctx.fillRect(p.x, p.y, p.w, p.h);
+      if (island) ctx.restore();
     }
     ctx.fillStyle = "#7d7885";
     for (const road of ROADS) ctx.fillRect(road.x, road.y, road.w, road.h);
@@ -157,6 +160,15 @@ window.CityMap = class CityMap {
       ctx.fillRect(b.x, b.y, b.w, 15);
       ctx.fillStyle = "#252536";
     }
+
+    ctx.save();
+    tracePoly(ctx, terrain.northWater.points);
+    ctx.fillStyle = "#102e46"; ctx.fill(); ctx.clip();
+    ctx.beginPath();
+    for (const [x, y] of terrain.northBank) ctx.lineTo(x, y);
+    ctx.strokeStyle = "#246377"; ctx.lineWidth = 110; ctx.stroke();
+    ctx.strokeStyle = "#9ec1b8"; ctx.lineWidth = 17; ctx.stroke();
+    ctx.restore();
 
     ctx.strokeStyle = "#81ded87a";
     ctx.lineWidth = 18;

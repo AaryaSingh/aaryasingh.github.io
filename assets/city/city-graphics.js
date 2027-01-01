@@ -557,7 +557,7 @@
         TRAIN_TRACKS, RAILYARD } = this.W;
 
       // Canal water base (south) + North Shore Ocean + Northeast Ocean!
-      const { NORTH_SHORE_Y = -360, NE_OCEAN_X = 9520, NE_OCEAN_Y = 720, MOUNTAIN_X = -1760, LAKE } = this.W.WORLD;
+      const { NORTH_SHORE_Y = -360, MOUNTAIN_X = -1760, LAKE } = this.W.WORLD;
       if (y0 + CHUNK > CANAL_Y) {
         const wg = g.createLinearGradient(0, CANAL_Y, 0, this.W.WORLD.h);
         wg.addColorStop(0, "#185263");
@@ -574,94 +574,7 @@
           if (i%5===0) g.fillRect(x+8,y+4,8,2);
         }
       }
-      // Organic winding North Shore coastline, rocky pebble bluff & sweeping Northeast Ocean!
-      const { coastWaveY, organicIslandPoly, organicEllipsePoly, tracePoly } = this.W;
-      if (y0 < NORTH_SHORE_Y + 260 || (x0 + CHUNK > NE_OCEAN_X - 90 && y0 < NE_OCEAN_Y + 90) || (x0 + CHUNK > 13640 && y0 < RIDGE_Y + 40)) {
-        // Organic North Shore Bluff cedar promenade & scalloped pebble coves!
-        if (x0 < NE_OCEAN_X + 40 && y0 < 140 && y0 + CHUNK > NORTH_SHORE_Y - 80) {
-          g.save();
-          g.beginPath();
-          g.moveTo(x0 - 20, 140);
-          for (let fx = x0 - 20; fx <= x0 + CHUNK + 20; fx += 32) {
-            g.lineTo(fx, coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46));
-          }
-          g.lineTo(x0 + CHUNK + 20, 140); g.closePath();
-          g.fillStyle = "#918c7d"; g.fill();
-          g.clip();
-          g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#6b5044";
-          g.fillRect(x0 - 20, NORTH_SHORE_Y + 122, CHUNK + 40, 96);
-          g.strokeStyle = "#f2dfb8"; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(x0 - 20, NORTH_SHORE_Y + 122); g.lineTo(x0 + CHUNK + 20, NORTH_SHORE_Y + 122); g.stroke();
-          g.restore();
-          // Scalloped sea-foam hugging the organic curve!
-          g.strokeStyle = "rgba(220,248,255,0.68)"; g.lineWidth = 8;
-          g.beginPath();
-          for (let fx = x0 - 20; fx <= x0 + CHUNK + 20; fx += 24) {
-            const sy = coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46) - 4;
-            if (fx === x0 - 20) g.moveTo(fx, sy); else g.lineTo(fx, sy);
-          }
-          g.stroke();
-        }
-        // Deep North Shore Ocean curving smoothly into the pebble shore
-        if (y0 < NORTH_SHORE_Y + 70) {
-          g.save();
-          g.beginPath();
-          g.moveTo(x0 - 20, y0 - 20);
-          g.lineTo(x0 + CHUNK + 20, y0 - 20);
-          for (let fx = x0 + CHUNK + 20; fx >= x0 - 20; fx -= 32) {
-            g.lineTo(fx, coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46));
-          }
-          g.closePath();
-          const ng = g.createLinearGradient(0, -1500, 0, NORTH_SHORE_Y + 40);
-          ng.addColorStop(0, "#0c2038"); ng.addColorStop(0.7, "#133a57"); ng.addColorStop(1, "#1e6178");
-          g.fillStyle = ng; g.fill();
-          g.clip();
-          for (let i = 0; i < 200; i++) {
-            const wx = x0 + Math.floor(hash(i * 41 + x0) * 240) * 2;
-            const wy = y0 + Math.floor(hash(i * 23 + y0) * 250) * 2;
-            g.fillStyle = i % 3 === 0 ? "rgba(182,235,248,0.28)" : "rgba(10,24,44,0.35)";
-            g.fillRect(wx, wy, 14 + (i % 8) * 3, 2.5);
-          }
-          g.restore();
-        }
-        // Sweeping curved Northeast Ocean cape!
-        if (x0 + CHUNK > NE_OCEAN_X - 70 && y0 < NE_OCEAN_Y + 80) {
-          g.save();
-          g.beginPath();
-          g.moveTo(NE_OCEAN_X - 60, y0 - 20);
-          g.lineTo(x0 + CHUNK + 20, y0 - 20);
-          g.lineTo(x0 + CHUNK + 20, NE_OCEAN_Y + 60);
-          for (let fx = x0 + CHUNK + 20; fx >= NE_OCEAN_X - 60; fx -= 48) {
-            g.lineTo(fx, coastWaveY(fx, NE_OCEAN_Y - 12, 4.7, 34));
-          }
-          g.closePath();
-          const eg = g.createLinearGradient(NE_OCEAN_X, -1500, NE_OCEAN_X, NE_OCEAN_Y);
-          eg.addColorStop(0, "#0c2038"); eg.addColorStop(0.6, "#143c59"); eg.addColorStop(1, "#1e647a");
-          g.fillStyle = eg; g.fill();
-          g.strokeStyle = "rgba(220,248,255,0.62)"; g.lineWidth = 8; g.stroke();
-          g.clip();
-          for (let i = 0; i < 160; i++) {
-            const wx = NE_OCEAN_X - 40 + Math.floor(hash(i * 37 + x0) * (CHUNK + 120));
-            const wy = y0 + Math.floor(hash(i * 53 + y0) * CHUNK);
-            g.fillStyle = i % 3 === 0 ? "rgba(182,235,248,0.26)" : "rgba(10,24,44,0.34)";
-            g.fillRect(wx, wy, 16, 2.5);
-          }
-          g.restore();
-        }
-        if (x0 + CHUNK > 13640 && y0 < RIDGE_Y + 20) {
-          g.save();
-          g.beginPath();
-          g.moveTo(x0 + CHUNK + 20, y0 - 20); g.lineTo(x0 + CHUNK + 20, RIDGE_Y + 20);
-          for (let fy = RIDGE_Y + 20; fy >= y0 - 20; fy -= 44) {
-            g.lineTo(13720 + Math.sin(fy * 0.008) * 28, fy);
-          }
-          g.closePath();
-          g.fillStyle = "#15425e"; g.fill();
-          g.strokeStyle = "rgba(218,248,255,0.58)"; g.lineWidth = 7; g.stroke();
-          g.restore();
-        }
-      }
-
+      const { terrain, organicIslandPoly, organicEllipsePoly, tracePoly } = this.W;
       // Distinct per-region ground biomes baked ONCE per cached chunk (fixes "samey" city feel at 0ms/frame!)
       const bi = (bx, by, bw, bh, tint, pat, patAlpha, gridCol, mode) => {
         if (bx > x0 + CHUNK || bx + bw < x0 || by > y0 + CHUNK || by + bh < y0) return;
@@ -818,7 +731,7 @@
       // Organic Northwest `Mirror Lake` alpine water basin + rounded `Echo Pine Islet` + wooden arched bridge!
       if (LAKE && x0 + CHUNK > LAKE.x - 80 && x0 < LAKE.x + LAKE.w + 80 && y0 + CHUNK > LAKE.y - 80 && y0 < LAKE.y + LAKE.h + 80) {
         const lcx = LAKE.x + LAKE.w / 2, lcy = LAKE.y + LAKE.h / 2;
-        const shorePoly = organicEllipsePoly(lcx, lcy, LAKE.w * 0.52, LAKE.h * 0.52, 2.1, 0.09, 56);
+        const shorePoly = terrain.lakeWater.points;
         const rimPoly = organicEllipsePoly(lcx, lcy, LAKE.w * 0.5 + 24, LAKE.h * 0.5 + 24, 2.1, 0.09, 56);
         const deepPoly = organicEllipsePoly(lcx, lcy, LAKE.w * 0.42, LAKE.h * 0.42, 2.1, 0.08, 48);
         tracePoly(g, rimPoly); g.fillStyle = "#c9bfa8"; g.fill();
@@ -844,21 +757,29 @@
         const icx = isl.x + isl.w / 2, icy = isl.y + isl.h / 2;
         tracePoly(g, organicEllipsePoly(icx, icy, isl.w * 0.52 + 10, isl.h * 0.52 + 10, 5.4, 0.08, 32));
         g.fillStyle = "#d9c89f"; g.fill();
-        tracePoly(g, organicEllipsePoly(icx, icy, isl.w * 0.52, isl.h * 0.52, 5.4, 0.08, 32));
+        tracePoly(g, terrain.lakeIslet.points);
         g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#2e5c4e"; g.fill();
         g.strokeStyle = "#8ee6a8"; g.lineWidth = 3; g.stroke();
         // Wooden arched footbridge spanning cleanly across Mirror Lake & Echo Pine Islet
-        g.fillStyle = "rgba(10,14,24,0.4)"; g.fillRect(LAKE.x - 16, LAKE.bridgeY + 8, LAKE.w + 32, LAKE.bridgeH);
+        const walk = terrain.lakeBridge;
+        g.fillStyle = "rgba(10,14,24,0.4)"; g.fillRect(walk.x, walk.y + 8, walk.w, walk.h);
         g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#6b4735";
-        g.fillRect(LAKE.x - 16, LAKE.bridgeY, LAKE.w + 32, LAKE.bridgeH);
+        g.fillRect(walk.x, walk.y, walk.w, walk.h);
         g.strokeStyle = "#f0d3a1"; g.lineWidth = 3;
-        g.strokeRect(LAKE.x - 16, LAKE.bridgeY, LAKE.w + 32, LAKE.bridgeH);
+        g.strokeRect(walk.x, walk.y, walk.w, walk.h);
       }
 
       // Dramatic Western `Ironcrag Peaks` Mountain Range Natural Border + Carved Gorge Waterfalls!
       if (x0 < MOUNTAIN_X + 120 && y0 < CANAL_Y + 80) {
+        const top = Math.floor(y0 / 24) * 24, bottom = Math.min(CANAL_Y, y0 + CHUNK + 24);
+        g.beginPath();
+        g.moveTo(x0 - 32, top);
+        for (let y = top; y < bottom; y += 24) g.lineTo(terrain.mountainFaceX(y), y);
+        g.lineTo(terrain.mountainFaceX(bottom), bottom);
+        g.lineTo(x0 - 32, bottom);
+        g.closePath();
         g.fillStyle = "#262b3b";
-        g.fillRect(x0, y0, Math.min(MOUNTAIN_X + 24, x0 + CHUNK) - x0, Math.min(CANAL_Y, y0 + CHUNK) - y0);
+        g.fill();
         for (let py = Math.floor(Math.max(-1400, y0 - 240) / 210) * 210; py < Math.min(CANAL_Y + 60, y0 + CHUNK + 260); py += 210) {
           const px = MOUNTAIN_X - 240 - Math.floor(hash(py * 13 + 7) * 220);
           const w = 310 + Math.floor(hash(py * 31) * 140), h = 230 + Math.floor(hash(py * 17) * 90);
@@ -869,9 +790,9 @@
         }
         // Winding rocky cliff edge along `MOUNTAIN_X`
         for (let cy = Math.floor(y0 / 44) * 44; cy < Math.min(CANAL_Y, y0 + CHUNK + 44); cy += 44) {
-          const sway = Math.round(Math.sin(cy * 0.011) * 14 + Math.cos(cy * 0.027) * 9);
-          g.fillStyle = "#586077"; g.beginPath(); g.ellipse(MOUNTAIN_X - 18 + sway, cy + 20, 26, 28, 0.2, 0, Math.PI * 2); g.fill();
-          g.fillStyle = "#7a849c"; g.beginPath(); g.ellipse(MOUNTAIN_X - 24 + sway, cy + 12, 12, 14, -0.1, 0, Math.PI * 2); g.fill();
+          const face = terrain.mountainFaceX(cy + 20);
+          g.fillStyle = "#586077"; g.beginPath(); g.ellipse(face - 23, cy + 20, 23, 28, 0.2, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#7a849c"; g.beginPath(); g.ellipse(face - 27, cy + 12, 12, 14, -0.1, 0, Math.PI * 2); g.fill();
         }
         // Authentic alpine waterfalls carved DOWN THROUGH a mountain gorge ravine!
         for (const wy of [845, 4210]) {
@@ -1216,7 +1137,7 @@
             const seed = (idx + 1) * 1.7 + isl.x * 0.001;
             const haloPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, isl.id === "driftwood" ? 48 : 30, 30);
             const foamPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
-            const landPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 6, 22);
+            const landPoly = terrain.islandShapes.get(isl.id).points;
             if (isl.id === "driftwood") {
               // Sunny organic sandy lagoon island (no sharp rectangle!)
               tracePoly(g, haloPoly); g.fillStyle = "rgba(86, 206, 208, 0.4)"; g.fill();
@@ -1299,6 +1220,34 @@
         g.beginPath(); g.arc(d.booth.x, d.booth.y, d.booth.r + 38, 0, Math.PI * 2); g.stroke();
       }
 
+      // Cut roads and paving at the same sampled shoreline in every chunk.
+      if (terrain.nearNorthWater(x0 + CHUNK, y0, 70)) {
+        g.save();
+        g.beginPath();
+        for (const [x, y] of terrain.northBank) g.lineTo(x, y);
+        g.lineJoin = "round";
+        g.strokeStyle = "#746c66"; g.lineWidth = 28; g.stroke();
+        g.strokeStyle = "#ccc09e"; g.lineWidth = 12; g.stroke();
+        tracePoly(g, terrain.northWater.points);
+        g.clip();
+        const sea = g.createLinearGradient(0, this.W.WORLD.minY, 0, RIDGE_Y);
+        sea.addColorStop(0, "#142d47"); sea.addColorStop(0.55, "#17485d"); sea.addColorStop(1, "#20576c");
+        g.fillStyle = sea;
+        g.fillRect(x0, y0, CHUNK, CHUNK);
+        g.beginPath();
+        for (const [x, y] of terrain.northBank) g.lineTo(x, y);
+        g.strokeStyle = "#287187"; g.lineWidth = 96; g.stroke();
+        g.strokeStyle = "#4d9da4"; g.lineWidth = 32; g.stroke();
+        g.strokeStyle = "#b1dacf"; g.lineWidth = 6; g.stroke();
+        for (let y = y0 + 3; y < y0 + CHUNK; y += 15) {
+          for (let x = x0 + 4; x < x0 + CHUNK; x += 35) {
+            const value = hash(x * 7 + y * 19);
+            g.fillStyle = value > 0.64 ? "#ade7df28" : "#12294a42";
+            g.fillRect(x + value * 9, y + value * 9, 5 + value * 13, 2);
+          }
+        }
+        g.restore();
+      }
       g.restore();
 
       // Enforce LRU cache cap for bounded memory

@@ -13,6 +13,7 @@
   const CHUNK = window.PIRATE_CHUNK;
   const challenges = window.CityChallenges;
   const bureau = window.CityBureau;
+  const motion = window.CityMotion;
   const WIDEST_ZOOM = 0.72;
   const MARGIN_X = 70, MARGIN_Y = 90;
 
@@ -34,6 +35,12 @@
     audio,
     rgba: (color, alpha) => gfx.rgba(color, alpha),
     onFinish: finishTuning,
+  });
+  const arcade = window.createCityArcade({
+    getBest: () => state.arcadeBest,
+    saveBest: (score) => { state.arcadeBest = score; saveState(); },
+    playFx: (kind) => audio.fx(kind),
+    onClose: () => { mode = "roam"; },
   });
   const grainPattern = ctx.createPattern(gfx.getGrain(), "repeat");
   const canopyPattern = ctx.createPattern(gfx.getCanopyMask(), "repeat");
@@ -232,7 +239,8 @@
   const player = {
     x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, vx: 0, vy: 0, facing: -Math.PI / 2, r: 14,
     stepTimer: 0, walkPhase: 0, dashTime: 0, dashCooldown: 0, syncDash: false,
-    bumpVx: 0, bumpVy: 0, bumpCooldown: 0, bumpHits: 0,
+    bumpVx: 0, bumpVy: 0, bumpCooldown: 0,
+    flying: false, thrust: false, fuel: 1, takeoffX: SPAWN.x, takeoffY: SPAWN.y,
   };
   let activeInterior = null; // null outdoors, or INTERIORS[id] object
   let returnDoor = null;
@@ -247,11 +255,17 @@
   const wakes = [];       // boat foam rings
   const tireGlows = [];   // car taillight boost streaks
   const scarf = Array.from({ length: 10 }, () => ({ x: SPAWN.x, y: SPAWN.y - 12 }));
-  const afterimages = [];
+  const playerTrail = [];
   const stepDust = [];
   const cam = { x: SPAWN.x, y: SPAWN.y - Math.min(64, vh*.09/cameraZoom()) };
   const keys = new Set();
   const touchVec = { x: 0, y: 0, active: false };
+  const touchGear = $("touch-gear");
+  const touchJump = $("touch-jump");
+  const touchFly = $("touch-fly");
+  const fuelHud = $("fuel-hud");
+  const fuelMeter = $("fuel-meter");
+  const gearShop = DOORS.find((door) => door.interiorId === "boot-shop");
   const ripples = [];
   const particles = [];
   const steam = [];
@@ -658,6 +672,7 @@
       return;
     }
     if (vehicle === "boat") {
+      if (challenge) return;
       if (playerBoat.boost > 0.1) return;
       playerBoat.boost = 0.65 + Math.min(3, state.boatTier || 0) * 0.1;
       audio.fx("syncdash");
@@ -896,6 +911,9 @@
       : state.secretFound
       ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
       : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
+    if (state.broadcasted && !state.hasJetpack) {
+      $("sleeve-caption").textContent += " Collect your jetpack at Springstep Kicks.";
+    }
   }
   function openSleeve() { if (challenge) return; mode = "sleeve"; renderSleeve(); $("sleeve-overlay").hidden = false; $("prompt").hidden = true; }
   function closeSleeve() { $("sleeve-overlay").hidden = true; mode = "roam"; }
@@ -977,16 +995,106 @@
     }
   }
 
+  function canUseGear() {
+    return mode === "roam" && !vehicle && !activeInterior && !warpBusy && !challenge && !helpOpen;
+  }
+
   function triggerJump() {
-    if (mode !== "roam" || vehicle || activeInterior || !state.hasJumpBoots || player.z > 0) return;
+    if (!canUseGear() || !state.hasJumpBoots || player.z > 0 || player.vz > 0) return;
     player.vz = 430;
     audio.fx("jump");
     burstSparks(player.x, player.y, "#d4ee91", 8);
   }
+
+  function startJetpack() {
+    if (!canUseGear() || !state.hasJetpack || player.fuel < 0.18 || player.z > 0 || player.vz > 0) return;
+    player.flying = true;
+    player.fuel -= 0.12;
+    player.takeoffX = player.x;
+    player.takeoffY = player.y;
+    player.vz = 240;
+    audio.fx("syncdash");
+  }
+
+  function updateAltitude(dt) {
+    player.thrust = player.flying && !helpOpen && keys.has("j") && player.fuel > 0;
+    if (player.thrust) {
+      player.fuel = Math.max(0, player.fuel - dt / 1.55);
+      player.vz = Math.min(260, player.vz + 720 * dt);
+      player.z = Math.min(108, player.z + player.vz * dt);
+      if (player.z >= 108) player.vz = 0;
+    } else if (player.z > 0 || player.vz > 0) {
+      player.z = Math.max(0, player.z + player.vz * dt);
+      player.vz -= (player.flying ? 620 : 1080) * dt;
+    }
+  }
+
+  function finishLanding() {
+    if (!player.flying && player.vz >= 0) return;
+    if (player.z > 0 || player.vz > 0) return;
+    if (player.flying && !pointOnDeck(player.x, player.y)) {
+      player.x = player.takeoffX;
+      player.y = player.takeoffY;
+      resetPlayerTrail(player.x, player.y);
+      showToast("Out over water. Returned to your launch point.", 3.1);
+      return;
+    }
+    player.flying = false;
+    player.thrust = false;
+    player.vz = 0;
+    if (!reduceMotion) burstSparks(player.x, player.y, state.hasJetpack ? "#9ceaf2" : "#d4ee91", 7);
+  }
+
+  function trailKind() {
+    if (player.flying) return "jet";
+    if (player.dashTime > 0) return player.syncDash ? "sync" : "dash";
+    if (state.hasJumpBoots && (player.z > 0 || Math.hypot(player.vx, player.vy) > 32)) return "spring";
+    return "";
+  }
+
+  function syncGearHud() {
+    const usable = started && canUseGear();
+    const gearHidden = !isTouch || !usable || (!state.hasJumpBoots && !state.hasJetpack);
+    const fuelHidden = !usable || !state.hasJetpack || (!player.flying && player.fuel >= 1);
+    if (touchGear.hidden !== gearHidden) touchGear.hidden = gearHidden;
+    if (touchJump.hidden === state.hasJumpBoots) touchJump.hidden = !state.hasJumpBoots;
+    if (touchFly.hidden === state.hasJetpack) touchFly.hidden = !state.hasJetpack;
+    if (fuelHud.hidden !== fuelHidden) fuelHud.hidden = fuelHidden;
+    const fuel = Math.round(player.fuel * 100);
+    if (fuelMeter.value !== fuel) fuelMeter.value = fuel;
+  }
+
   function resetPlayerTrail(x, y) {
     player.vx = 0; player.vy = 0; player.z = 0; player.vz = 0; player.bumpVx = 0; player.bumpVy = 0;
-    afterimages.length = 0;
+    player.flying = false; player.thrust = false;
+    playerTrail.length = 0;
     for (let i = 0; i < scarf.length; i++) { scarf[i].x = x - Math.cos(player.facing) * i * 2; scarf[i].y = y - 13; }
+  }
+
+  function resolveTrafficContacts(entity, driving) {
+    for (const car of CARS) {
+      const isVan = car.kind === "van";
+      if (!driving && player.z >= (isVan ? 42 : 30)) continue;
+      const contact = motion.vehicleContact(entity, driving ? 20 : player.r, car, isVan ? 27 : 23, 13);
+      if (!contact || player.bumpCooldown > 0) continue;
+      player.bumpCooldown = 0.5;
+      player.dashTime = 0;
+      if (!reduceMotion) camShake = 0.55;
+      audio.fx("bump");
+      burstSparks(entity.x, entity.y - player.z, "#ffd86b", 10);
+      if (driving) {
+        entity.speed *= -0.35;
+      } else {
+        player.bumpVx = contact.x * 230 + car.dir * 85;
+        player.bumpVy = contact.y * 250;
+      }
+      showToast("Watch for traffic.", 1.8);
+    }
+    if (!driving && player.z < 30) motion.vehicleContact(entity, player.r, playerCar, 25, 13, playerCar.angle);
+    if (!driving && player.z < 23) {
+      motion.vehicleContact(entity, player.r, playerBoat, 26, 13, playerBoat.angle);
+    }
+    resolveCircleCollisions(entity, driving ? 20 : player.r);
   }
 
   const challengeHud = $("challenge-hud");
@@ -1005,6 +1113,7 @@
     checkpointKey = "";
     challengeEvent.hidden = true;
     challengeCheckpoints.replaceChildren();
+    challengeCheckpoints.classList.toggle("long-route", challenges.gatesFor(challenge.kind).length > 10 && challenge.kind !== "bus");
     raceProgress.hidden = !challenge.rival;
     if (challenge.rival) audio.fx("count", 1);
     const labels = challenge.kind === "bus"
@@ -1016,7 +1125,7 @@
       cell.textContent = label;
       challengeCheckpoints.append(cell);
     }
-    updateChallengeHud(0);
+    updateChallengeHud();
   }
 
   function placeChallengePlayer(position) {
@@ -1045,10 +1154,8 @@
       : challenges.buoyColor;
     challengeHud.style.setProperty("--challenge-color", accent);
     challengeHeading.textContent = step.label;
-    const best = state.challengeBest[step.kind];
-    $("challenge-best").textContent = Number.isFinite(best)
-      ? (step.kind === "harbor" ? `Best · ${best}/${challenges.gateCount} on beat` : `Best · ${best} s`)
-      : "";
+    const best = state.challengeBest[challenges.scoreKey(step.kind)];
+    $("challenge-best").textContent = Number.isFinite(best) ? `Best · ${best} s` : "";
     challengeHud.hidden = false;
     $("app").classList.add("challenge-active");
     $("dialogue").hidden = true;
@@ -1127,14 +1234,12 @@
       return;
     }
 
-    const previous = state.challengeBest[run.kind];
-    const isTimed = run.kind !== "harbor";
-    const roundedTime = Math.round(run.elapsed * 10) / 10;
-    const result = isTimed ? `${roundedTime.toFixed(1)} s`
-      : `${run.onBeat}/${challenges.gateCount} on beat · Best streak ${run.bestStreak}`;
-    const score = isTimed ? roundedTime : run.onBeat;
-    const best = !Number.isFinite(previous) || (isTimed ? score < previous : score > previous);
-    if (best) state.challengeBest[run.kind] = score;
+    const scoreKey = challenges.scoreKey(run.kind);
+    const previous = state.challengeBest[scoreKey];
+    const score = Math.round(run.elapsed * 10) / 10;
+    const best = !Number.isFinite(previous) || score < previous;
+    if (best) state.challengeBest[scoreKey] = score;
+    const result = `${score.toFixed(1)} s`;
     if (isQuestStep && run.kind === "car-race") {
       state.tubeAtFinish = true;
       saveState();
@@ -1149,7 +1254,7 @@
     showToast(`${result} · ${message}`, 6.0);
   }
 
-  function updateChallengeHud(beatPhase) {
+  function updateChallengeHud() {
     const run = challenge;
     let count, tip, meter;
     if (run.kind === "bus") {
@@ -1168,19 +1273,15 @@
       const status = gap > 0.012 ? "Ahead" : gap < -0.012 ? "Behind" : "Even";
       count = run.countdown > 0 ? `Starts in ${Math.ceil(run.countdown)}`
         : `${run.elapsed.toFixed(1)} s · ${status}`;
-      const onBeat = beatPhase < 0.23 || beatPhase > 0.77;
       tip = run.countdown > 0 ? `Race ${run.rival.name} through ${total} gates.`
-        : `Gate ${run.crossed + 1}/${total}. Cross on the beat for a boost.`;
-      meter = run.countdown > 0 ? 0 : onBeat ? 1 : beatPhase;
+        : gateInstruction(run, total);
+      meter = run.countdown > 0 ? 0 : mine;
       setChallengeMeter(playerRaceMeter, mine);
       setChallengeMeter(rivalRaceMeter, theirs);
     } else {
-      count = `${run.crossed}/${challenges.gateCount} gates · ${run.onBeat} on beat`;
-      const pulse = beatPhase < 0.23 || beatPhase > 0.77;
-      tip = run.crossed === 0
-        ? "Steer between the buoys. Cross when the gate lights up for a bonus."
-        : "Follow the numbered gates. Cross on the beat for a bonus.";
-      meter = pulse ? 1 : beatPhase;
+      count = `${run.crossed}/${challenges.gateCount} gates · ${run.elapsed.toFixed(1)} s`;
+      tip = gateInstruction(run, challenges.gateCount);
+      meter = challenges.progress(run, player);
     }
     if (challengeCount.textContent !== count) challengeCount.textContent = count;
     if (challengeTip.textContent !== tip) challengeTip.textContent = tip;
@@ -1202,10 +1303,16 @@
     if (el.style.transform !== scale) el.style.transform = scale;
   }
 
+  function gateInstruction(run, total) {
+    const gate = challenges.target(run);
+    const pastGate = (player.x - gate.x) * gate.dx + (player.y - gate.y) * gate.dy > 54;
+    if (pastGate) return `Missed gate ${run.crossed + 1}. Turn back and enter from the arrow side.`;
+    return `Gate ${run.crossed + 1}/${total}. Pass between the markers in the direction of the arrow.`;
+  }
+
   function updateChallenge(dt) {
-    const beat = audio.clockInfo().beat;
     const countdown = Math.ceil(challenge.countdown || 0);
-    const event = challenges.update(challenge, dt, player, beat, BEAT);
+    const event = challenges.update(challenge, dt, player);
     const remaining = Math.ceil(challenge.countdown || 0);
     if (countdown > remaining) {
       audio.fx("count", remaining ? 1 : 0);
@@ -1225,27 +1332,23 @@
       return;
     }
     if (event) {
-      if (event.onBeat && challenge.kind === "car-race") playerCar.boost = Math.max(playerCar.boost, 0.48);
-      if (event.onBeat && challenge.kind === "boat-race") playerBoat.boost = Math.max(playerBoat.boost, 0.48);
-      const color = event.onBeat ? "#fff4a6"
-        : challenge.kind === "bus" ? challenges.busColor
+      const color = challenge.kind === "bus" ? challenges.busColor
         : challenge.kind === "car-race" ? challenges.carRaceColor
         : challenge.kind === "boat-race" ? challenges.boatRaceColor
         : challenges.buoyColor;
-      burstSparks(event.x, event.y, color, event.onBeat ? 20 : 14);
-      audio.fx("hit", { stem: challenge.entry.quest.stem, lane: event.lane ?? (event.onBeat ? 2 : 0) });
+      burstSparks(event.x, event.y, color, 14);
+      audio.fx("hit", { stem: challenge.entry.quest.stem, lane: event.lane ?? 0 });
       if (event.complete) {
         finishChallenge(true);
         return;
       }
       challengeEvent.textContent = event.fragment ? `${event.fragment} recorded`
-        : event.onBeat ? `On beat${challenge.rival ? " · Boost" : ""} · Streak ${challenge.streak}`
         : `Gate ${event.gate} clear`;
       challengeEvent.hidden = false;
       challenge.eventUntil = challenge.elapsed + 1.35;
       mapDirty = true;
     }
-    updateChallengeHud(beat % 1);
+    updateChallengeHud();
   }
 
   function tryExitCar() {
@@ -1297,14 +1400,8 @@
       }
     }
     for (const isl of ISLANDS) {
-      if (playerBoat.x >= isl.x - 105 && playerBoat.x <= isl.x + isl.w + 105 &&
-          playerBoat.y >= isl.y - 105 && playerBoat.y <= isl.y + isl.h + 105) {
-        return dockAt(
-          Math.max(isl.x + 32, Math.min(isl.x + isl.w - 32, playerBoat.x)),
-          Math.max(isl.y + 32, Math.min(isl.y + isl.h - 32, playerBoat.y)),
-          `LANDED ON ${(isl.name || "ISLAND").toUpperCase()}`
-        );
-      }
+      const landing = W.terrain.islandLanding(isl, playerBoat.x, playerBoat.y);
+      if (landing) return dockAt(landing.x, landing.y, `LANDED ON ${isl.name.toUpperCase()}`);
     }
     showToast("To dock, move closer to a pier, the seawall or an island.", 2.2);
     return false;
@@ -1327,8 +1424,14 @@
           return { type: "roomStep", target: rs, key: "E", text: rs.step.prompt };
         }
       }
-      const exhibit = activeInterior.exhibit;
-      if (exhibit && Math.hypot(inPlayer.x - exhibit.x, inPlayer.y - exhibit.y) < 58) {
+      for (const cabinet of activeInterior.props) {
+        if (cabinet.game === "tape-runner" &&
+            Math.hypot(inPlayer.x - cabinet.x - cabinet.w / 2, inPlayer.y - cabinet.y - cabinet.h) < 51) {
+          return { type: "arcade", key: "E", text: "Play Tape Runner" };
+        }
+      }
+      const exhibit = activeInterior.exhibits?.find((item) => Math.hypot(inPlayer.x - item.x, inPlayer.y - item.y) < 58);
+      if (exhibit) {
         return { type: "exhibit", target: exhibit, key: "E", text: exhibit.label };
       }
       if (Math.hypot(inPlayer.x - activeInterior.exit.x, inPlayer.y - activeInterior.exit.y) < 52) {
@@ -1336,6 +1439,7 @@
       }
       return null;
     }
+    if (player.flying || player.z > 12) return null;
     if (!state.secretFound && Math.hypot(player.x - SECRET_CASSETTE.x, player.y - SECRET_CASSETTE.y) < 58) {
       return { type: "secret", target: SECRET_CASSETTE, key: "E", text: "Pick up hidden Side C cassette" };
     }
@@ -1468,6 +1572,12 @@
     mapDirty = true;
     if (nearby.type === "challenge") {
       startChallenge(nearby.target);
+    } else if (nearby.type === "arcade") {
+      mode = "arcade";
+      keys.clear();
+      $("prompt").hidden = true;
+      $("dialogue").hidden = true;
+      arcade.open();
     } else if (nearby.type === "tubeCrate") {
       state.tubeAtFinish = false;
       advanceQuest(tubeRace.quest, tubeCrate.x, tubeCrate.y);
@@ -1513,6 +1623,21 @@
     else if (nearby.type === "exit") exitInterior();
     else if (nearby.type === "exhibit") {
       const id = activeInterior.id;
+      if (nearby.target.jetpack) {
+        if (!state.broadcasted) {
+          showDialogue("Cobbler Pip", "Bring the city back on air to unlock the jetpack.", "crew");
+          return;
+        }
+        if (!state.hasJetpack) {
+          state.hasJetpack = true;
+          player.fuel = 1;
+          saveState();
+          audio.fx("unlock");
+          burstSparks(inPlayer.x, inPlayer.y, "#79d8f0", 24);
+        }
+        showDialogue("Cobbler Pip", nearby.target.note, "crew");
+        return;
+      }
       if (nearby.target.boots) {
         const cap = capturedCount();
         if (!state.hasJumpBoots && cap < STEM_DISTRICTS.length) {
@@ -1527,7 +1652,7 @@
         if (!state.hasJumpBoots) {
           state.hasJumpBoots = true; saveState(); audio.fx("unlock");
           burstSparks(inPlayer.x, inPlayer.y, "#d4ee91", 28);
-          showToast("SPRING BOOTS EQUIPPED! Press [Space] outside to jump over the north wall!", 4.5);
+          showToast(isTouch ? "Spring Boots equipped. Tap Jump outside." : "Spring Boots equipped. Press Space outside.", 4.5);
         }
         showDialogue(activeInterior.name, nearby.target.note, "archive");
         return;
@@ -1642,7 +1767,8 @@
       const ahead = (player.x - c.x) * c.dir;
       const dy = Math.abs(player.y - c.y);
       const hw = c.kind === "van" ? 25 : 20;
-      const playerNear = !activeInterior && mode === "roam" && vehicle !== "boat" && dy < 32 && ahead > hw && ahead < 165;
+      const playerNear = !activeInterior && mode === "roam" && vehicle !== "boat" &&
+        player.z < (c.kind === "van" ? 42 : 30) && dy < 32 && ahead > hw && ahead < 165;
       const carAhead = (playerCar.x - c.x) * c.dir;
       const parkedNear = vehicle !== "car" && Math.abs(playerCar.y - c.y) < 32 && carAhead > hw && carAhead < 165;
       c.braking = playerNear || parkedNear;
@@ -1657,29 +1783,6 @@
       if (c.dir > 0 && c.x > maxCarX) c.x = minCarX;
       if (c.dir < 0 && c.x < minCarX) c.x = maxCarX;
 
-      // Bumper collision knockback (pushes safely perpendicular out of lane!)
-      if (!activeInterior && inMotion && vehicle !== "boat" && player.bumpCooldown <= 0 &&
-          Math.abs(player.x - c.x) < hw + (vehicle === "car" ? 22 : player.r - 2) &&
-          Math.abs(player.y - c.y) < (vehicle === "car" ? 22 : 19 + player.r * 0.45)) {
-        const pushDirY = player.y >= c.y ? 1 : -1;
-        player.bumpCooldown = 0.65;
-        player.bumpHits++;
-        camShake = 0.85;
-        audio.fx("bump");
-        burstSparks(player.x, player.y, "#ffd86b", 12);
-        if (vehicle === "car") {
-          playerCar.speed = -playerCar.speed * 0.35;
-          playerCar.x += c.dir * 10;
-          playerCar.y += pushDirY * 18;
-          resolveCircleCollisions(playerCar, 20);
-          player.x = playerCar.x; player.y = playerCar.y;
-          showToast("BUMP! WATCH TRAFFIC!", 1.8);
-        } else {
-          player.bumpVx = c.dir * 260;
-          player.bumpVy = pushDirY * 360;
-          showToast(player.bumpHits % 2 === 1 ? "WHOA! WATCH THE LANE!" : "TIP: USE CROSSWALKS OR SHIFT-DASH!", 2.2);
-        }
-      }
     }
 
     for (const p of PEDESTRIANS) {
@@ -1732,9 +1835,7 @@
       p.vx *= Math.exp(-dt * 2.2); p.vy *= Math.exp(-dt * 2.2);
       if ((p.life -= dt) <= 0) particles.splice(i, 1);
     }
-    for (let i = afterimages.length - 1; i >= 0; i--) {
-      if ((afterimages[i].life -= dt) <= 0) afterimages.splice(i, 1);
-    }
+    motion.ageTrail(playerTrail, dt);
     for (let i = stepDust.length - 1; i >= 0; i--) {
       stepDust[i].x += stepDust[i].vx * dt; stepDust[i].y += stepDust[i].vy * dt;
       if ((stepDust[i].life -= dt) <= 0) stepDust.splice(i, 1);
@@ -1811,7 +1912,7 @@
       const prevX = playerCar.x, prevY = playerCar.y;
       playerCar.x += Math.cos(playerCar.angle) * playerCar.speed * dt;
       playerCar.y += Math.sin(playerCar.angle) * playerCar.speed * dt;
-      resolveCircleCollisions(playerCar, 20);
+      resolveTrafficContacts(playerCar, true);
       const movedCar = Math.hypot(playerCar.x - prevX, playerCar.y - prevY);
       if (movedCar < Math.abs(playerCar.speed * dt) * 0.35) {
         // Gentle rail slide instead of wedging dead on narrow bridges
@@ -1844,34 +1945,16 @@
       if (playerBoat.boost > 0) playerBoat.boost = Math.max(0, playerBoat.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
       const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
-      const boatT = Math.min(3, state.boatTier || 0);
+      const boatT = challenge ? 0 : Math.min(3, state.boatTier || 0);
       const boatMul = 1 + boatT * 0.18;
-      const maxSpd = challenge?.kind === "harbor" ? (playerBoat.boost > 0 ? 320 : 248)
-        : (playerBoat.boost > 0 ? 440 : 300) * boatMul;
+      const maxSpd = (playerBoat.boost > 0 ? 440 : 300) * boatMul;
       if (Math.abs(accel) > 0.05) playerBoat.speed += accel * 420 * (1 + boatT * 0.2) * dt;
       else playerBoat.speed *= Math.exp(-dt * 2.1);
       playerBoat.speed = Math.max(-130 * boatMul, Math.min(maxSpd, playerBoat.speed));
       playerBoat.angle += steer * (2.5 + boatT * 0.22) * dt;
       playerBoat.x += Math.cos(playerBoat.angle) * playerBoat.speed * dt;
       playerBoat.y += Math.sin(playerBoat.angle) * playerBoat.speed * dt;
-      // Keep boat strictly inside navigable harbor water (glides under all 5 bridges!)
-      playerBoat.x = Math.max((WORLD.minX || 0) + 48, Math.min(WORLD.w - 48, playerBoat.x));
-      playerBoat.y = Math.max(CANAL_Y + 26, Math.min(WORLD.h - 32, playerBoat.y));
-      const dockBoxes = [
-        { x: PIER.x - 16, y: PIER.y, w: PIER.w + 32, h: PIER.h + 14 },
-        { x: WEST_PIER.x - 16, y: WEST_PIER.y, w: WEST_PIER.w + 32, h: WEST_PIER.h + 14 },
-        ...ISLANDS.map((isl) => ({ x: isl.x - 16, y: isl.y - 16, w: isl.w + 32, h: isl.h + 32 })),
-      ];
-      for (const box of dockBoxes) {
-        const cx = Math.max(box.x, Math.min(playerBoat.x, box.x + box.w));
-        const cy = Math.max(box.y, Math.min(playerBoat.y, box.y + box.h));
-        const dx = playerBoat.x - cx, dy = playerBoat.y - cy, d2 = dx * dx + dy * dy;
-        if (d2 < 24 * 24) {
-          if (d2 > 0.01) { const d = Math.sqrt(d2); playerBoat.x += (dx / d) * (24 - d); playerBoat.y += (dy / d) * (24 - d); }
-          else { playerBoat.y = box.y + box.h + 24; }
-          playerBoat.speed *= 0.45;
-        }
-      }
+      if (W.terrain.resolveBoat(playerBoat)) playerBoat.speed *= 0.45;
       // Solid boat-vs-boat collision with moored canal boats!
       for (const bt of BOATS) {
         const bx = bt.x + (bt.ox || 0), by = bt.y + (bt.oy || 0);
@@ -1918,9 +2001,6 @@
       if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
       if (player.dashTime > 0) {
         player.dashTime = Math.max(0, player.dashTime - dt);
-        if (afterimages.length < 18) {
-          afterimages.push({ x: player.x, y: player.y, life: 0.24, max: 0.24, c: player.syncDash ? "#d4ee91" : "#ff85bc" });
-        }
       }
 
       let ix = 0, iy = 0;
@@ -1931,7 +2011,7 @@
       if (touchVec.active) { ix += touchVec.x; iy += touchVec.y; }
 
       const mag = Math.hypot(ix, iy);
-      const speed = player.dashTime > 0 ? (player.syncDash ? 540 : 470) : 290;
+      const speed = player.dashTime > 0 ? (player.syncDash ? 540 : 470) : player.flying ? 365 : 290;
       if (mag > 0.05) {
         const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
         player.vx = nx * speed; player.vy = ny * speed;
@@ -1946,20 +2026,15 @@
         player.vx *= Math.exp(-dt * 14); player.vy *= Math.exp(-dt * 14);
       }
 
-      // Decay bumper knockback smoothly + snappy Spring Boots jump arc
-      if (player.z > 0 || player.vz > 0) {
-        player.z += player.vz * dt;
-        player.vz -= 1080 * dt;
-        if (player.z <= 0) {
-          player.z = 0; player.vz = 0;
-          burstSparks(player.x, player.y, "#e8dcc4", 6);
-        }
-      }
+      updateAltitude(dt);
       player.x += (player.vx + player.bumpVx) * dt;
       player.y += (player.vy + player.bumpVy) * dt;
       player.bumpVx *= Math.exp(-dt * 9);
       player.bumpVy *= Math.exp(-dt * 9);
-      resolveCircleCollisions(player, player.r);
+      finishLanding();
+      resolveTrafficContacts(player, false);
+      const trail = trailKind();
+      if (!reduceMotion && trail) motion.sampleTrail(playerTrail, player, trail);
 
       // Auto-mark subway stations & ferry stops visited when approaching them!
       for (const s of [...SUBWAY_PORTALS, ...FERRY_STOPS]) {
@@ -1979,7 +2054,7 @@
       const spdMag = Math.hypot(player.vx, player.vy);
       const perpX = -Math.sin(player.facing), perpY = Math.cos(player.facing);
       scarf[0].x = player.x - Math.cos(player.facing) * 5;
-      scarf[0].y = player.y - 14 - Math.sin(player.facing) * 3;
+      scarf[0].y = player.y - player.z - 20 - Math.sin(player.facing) * 3;
       for (let i = 1; i < scarf.length; i++) {
         const wave = Math.sin(nowSec * (spdMag > 20 ? 11 : 4.2) - i * 0.72) * (1.2 + i * 0.38);
         const targetX = scarf[i - 1].x - Math.cos(player.facing) * 3.2 + perpX * wave * 0.32;
@@ -2013,6 +2088,10 @@
     }
 
     if (challenge && mode === "roam" && !helpOpen) updateChallenge(dt);
+    if (mode === "roam" && !player.flying && player.z === 0 && player.vz <= 0 && player.fuel < 1) {
+      player.fuel = Math.min(1, player.fuel + dt * 0.55);
+    }
+    syncGearHud();
 
     // Dead Air Bureau patrols, spotlight jam ramp & zero-GC AM hum
     if (!state.broadcasted && !helpOpen) {
@@ -2203,7 +2282,7 @@
     if (maxY > CANAL_Y - 12) {
       renderCanalWater(now, kick, minX, maxX, minY, maxY);
       if (challenge?.kind === "harbor" || challenge?.kind === "boat-race") {
-        challenges.drawBuoys(ctx, challenge, challengeBounds, beatPhase);
+        challenges.drawBuoys(ctx, challenge, challengeBounds);
       }
       if (challenge?.kind === "boat-race") challenges.drawRival(ctx, challenge, challengeBounds, now);
       for (const wk of wakes) {
@@ -2494,7 +2573,7 @@
 
     // Draw player's drivable Neon Cruiser car
     if (challenge?.kind === "car-race") {
-      challenges.drawBuoys(ctx, challenge, challengeBounds, beatPhase);
+      challenges.drawBuoys(ctx, challenge, challengeBounds);
       challenges.drawRival(ctx, challenge, challengeBounds, now);
     }
     if (playerCar.x + 80 > minX && playerCar.x - 80 < maxX && playerCar.y + 80 > minY && playerCar.y - 80 < maxY) {
@@ -2523,14 +2602,10 @@
       }
     }
 
-    // Footstep dust puffs & dash afterimages
+    // Footstep dust
     for (const df of stepDust) {
       ctx.globalAlpha = (df.life / df.max) * 0.42; ctx.fillStyle = "#f9f0db";
       ctx.fillRect(Math.round(df.x) - 2, Math.round(df.y) - 2, 4, 4);
-    }
-    for (const img of afterimages) {
-      ctx.globalAlpha = (img.life / img.max) * 0.34; ctx.fillStyle = img.c;
-      ctx.beginPath(); ctx.ellipse(img.x, img.y - 12, 11, 16, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
 
@@ -2791,9 +2866,9 @@
         if (Math.hypot(player.x - tr.x, player.y - (tr.y - tr.r*2)) < tr.r*2 && player.y < tr.y) { occluded = true; break; }
       }
     }
-    if (occluded) {
+    if (occluded && !vehicle) {
       ctx.globalAlpha = 0.52; ctx.strokeStyle = "#f9f0db"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(player.x, player.y - 14, 11, 16, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(player.x, player.y - player.z - 14, 11, 16, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
@@ -2990,14 +3065,25 @@
     const sprite = CityArt.person(opt,phase,!!opt.back);
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
-    ctx.drawImage(gfx.getBlobShadow(),-19,-6,38,16);
+    if (opt.shadow !== false) ctx.drawImage(gfx.getBlobShadow(),-19,-6,38,16);
     if(opt.dir<0) ctx.scale(-1,1);
     ctx.drawImage(sprite,-20,-48+Math.round(opt.bob || 0),40,52);
     ctx.restore();
   }
 
   function drawPlayer(beatPhase) {
-    // Tapered wind-fluttering ribbon scarf with subtle neon edge glow!
+    if (playerTrail.length) {
+      const drawEcho = state.eco ? null : (sample, color) => {
+        const sprite = CityArt.person({ coat: color, accent: color, hair: "#37244a", headphones: true }, 0,
+          Math.sin(sample.facing) < -0.6);
+        ctx.save();
+        ctx.translate(Math.round(sample.x), Math.round(sample.y - sample.z));
+        if (Math.cos(sample.facing) < 0) ctx.scale(-1, 1);
+        ctx.drawImage(sprite, -20, -48, 40, 52);
+        ctx.restore();
+      };
+      motion.drawTrail(ctx, playerTrail, player, trailKind(), drawEcho);
+    }
     const scColor = player.dashTime > 0 && player.syncDash ? "#d4ee91" : state.shimmer ? "#91e9ed" : "#ff85bc";
     const glowBoost = player.dashTime > 0 ? 1.4 : 1;
     for (let i = 0; i < scarf.length - 1; i++) {
@@ -3017,7 +3103,7 @@
     const facingX = Math.cos(player.facing) >= 0 ? 1 : -1;
     const lean = moving ? Math.max(-0.1, Math.min(0.1, player.vx / 2600)) : 0;
 
-    // Ground shadow shrinks smoothly while airborne with Spring Boots!
+    // Draw the shadow at ground height and the sprite at its actual height.
     const jumpLift = player.z || 0;
     if (jumpLift > 0.5) {
       const shS = Math.max(0.45, 1 - jumpLift / 135);
@@ -3026,14 +3112,26 @@
     ctx.save();
     ctx.translate(player.x, player.y - jumpLift);
     ctx.rotate(lean);
+    if (player.flying) {
+      const packX = -facingX * 12;
+      ctx.fillStyle = "#222a45"; ctx.fillRect(packX - 5, -28, 10, 21);
+      ctx.fillStyle = "#72c2dc"; ctx.fillRect(packX - 4, -25, 8, 13);
+      ctx.fillStyle = "#ebfaf3"; ctx.fillRect(packX - 2, -26, 2, 13);
+      if (player.thrust) {
+        const height = reduceMotion ? 13 : 11 + Math.round(beatPhase * 8);
+        ctx.fillStyle = "#5ac6e1"; ctx.fillRect(packX - 4, -10, 8, height);
+        ctx.fillStyle = "#ffdb99"; ctx.fillRect(packX - 2, -8, 4, height - 3);
+        ctx.fillStyle = "#fff8de"; ctx.fillRect(packX - 1, -7, 2, height - 4);
+      }
+    }
     drawStandingCharacter(0, 0, {
       coat: "#f9f0db",
-      accent: state.hasJumpBoots && jumpLift > 0 ? "#d4ee91" : state.shimmer ? "#91e9ed" : "#ff85bc",
+      accent: player.flying ? "#79d8f0" : state.hasJumpBoots && jumpLift > 0 ? "#d4ee91" : state.shimmer ? "#91e9ed" : "#ff85bc",
       hair: "#1a142d",
       headphones: true,
       bob: jumpLift > 0 ? 0 : bob,
       walk: moving && jumpLift <= 0 ? player.walkPhase : 0,
-      dir: facingX, back: Math.sin(player.facing) < -0.6,
+      dir: facingX, back: Math.sin(player.facing) < -0.6, shadow: jumpLift <= 0.5,
     });
     if (state.hasJumpBoots) {
       ctx.fillStyle = "#d4ee91";
@@ -3284,8 +3382,7 @@
       const col = colors[Math.abs((x / 96) | 0) % colors.length];
       for (let i = firstStripe; i <= lastStripe; i++) {
         const y = CANAL_Y + 28 + i * 140;
-        if (ISLANDS.some((island) => x >= island.x - 52 && x <= island.x + island.w + 33 &&
-            y >= island.y - 10 && y <= island.y + island.h + 22)) continue;
+        if (W.terrain.onDeck(x + 12, y)) continue;
         const fade = Math.min(i, 8);
         if (y > WORLD.h - 20) break;
         const w = 36 + Math.sin(now * 1.8 + x * 0.02 + i) * 18 + kick * 12;
@@ -3313,151 +3410,81 @@
     ctx.restore();
   }
 
-  // Cozy handcrafted interior room renderer (Pokémon/Octopath indoor vibe!)
+  const roomDrawables = new WeakMap();
+
+  function interiorDrawables(room) {
+    if (!roomDrawables.has(room)) {
+      const furniture = room.props.map((prop) => ({ y: prop.y + prop.h, prop }));
+      const exhibits = (room.exhibits || []).map((item) => ({ y: item.y, item }));
+      const questObjects = QUESTS.flatMap((quest) => quest.steps
+        .filter((step) => step.interiorId === room.id && step.art)
+        .map((step) => ({ y: step.y, item: step, color: quest.itemColor, quest })));
+      const drawables = [...furniture, ...exhibits, ...questObjects];
+      drawables.sort((a, b) => a.y - b.y);
+      roomDrawables.set(room, drawables);
+    }
+    return roomDrawables.get(room);
+  }
+
   function renderInterior(room, now, kick, beatPhase) {
-    const scale = Math.min(1.25, (vw - 44) / room.w, (vh - 160) / room.h);
+    const scale = Math.min(1.25, (vw - 36) / room.w, Math.max(0.25, (vh - 148) / room.h));
+    const art = window.CityInteriors;
     ctx.save();
     ctx.translate(vw / 2, vh / 2 - 6);
     ctx.scale(scale, scale);
     ctx.translate(-room.w / 2, -room.h / 2);
+    ctx.fillStyle = "#0d0a19aa";
+    ctx.fillRect(-9, -9, room.w + 18, room.h + 21);
+    ctx.drawImage(art.backdrop(room), 0, 0);
+    ctx.font = "700 11px monospace";
+    ctx.fillStyle = room.color;
+    ctx.textAlign = "left";
+    ctx.fillText(room.name, 36, 40, 144);
 
-    // Outer room shadow & walls
-    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(-10, -10, room.w + 26, room.h + 28);
-    ctx.fillStyle = room.wall; ctx.fillRect(0, 0, room.w, room.h);
-    if(!room.scene){
-      const scene=document.createElement("canvas");
-      scene.width=room.w;scene.height=room.h;
-      const g=scene.getContext("2d");
-      for(let y=56;y<room.h-20;y+=12) for(let x=24-(y%24?36:0);x<room.w-24;x+=72){
-        g.fillStyle=(x+y)%7<4?"#613a38":"#74433b";g.fillRect(x,y,71,11);
-        g.fillStyle="#a4694f";g.fillRect(x,y,70,1);
-        g.fillStyle="#38203866";g.fillRect(x+10,y+5,24,2);
+    let beforePlayer = true;
+    for (const entry of interiorDrawables(room)) {
+      if (beforePlayer && entry.y > inPlayer.y) {
+        drawInteriorPlayer(beatPhase);
+        beforePlayer = false;
       }
-      for(const x of [0,room.w-24]){
-        g.fillStyle="#271a2c";g.fillRect(x,0,24,room.h);
-        for(let y=45;y<room.h-20;y+=72) {
-          g.fillStyle="#af704f";g.fillRect(x+2,y,20,49);
-          g.fillStyle="#ffe396";g.fillRect(x+5,y+4,14,37);
-          g.fillStyle="#69403c";g.fillRect(x+10,y+4,3,37);g.fillRect(x+4,y+20,16,3);
-          g.globalAlpha=.55; g.drawImage(gfx.getGlow("#ffa345"),x-72,y-58,168,168);g.globalAlpha=1;
-        }
+      if (entry.prop) {
+        art.drawFurniture(ctx, room, entry.prop);
+        continue;
       }
-      g.fillStyle="#281c39";g.fillRect(207,191,246,134);
-      g.fillStyle=gfx.rgba(room.color,.22);g.fillRect(212,196,236,124);
-      g.strokeStyle=room.color;g.strokeRect(217,201,226,114);
-      for(let j=0;j<3;j++){g.beginPath();g.arc(330,258,15+j*13,0,Math.PI*2);g.stroke();}
-      room.scene=scene;
-    }
-    ctx.drawImage(room.scene,0,0);
-    // Interior wall accent molding
-    ctx.strokeStyle = room.color; ctx.lineWidth = 2; ctx.strokeRect(24, 56, room.w - 48, room.h - 76);
-    ctx.fillStyle = gfx.rgba(room.color, 0.14); ctx.fillRect(24, 18, room.w - 48, 38);
-    // Room header title
-    ctx.font = "700 11px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-    ctx.fillStyle = room.color; ctx.textAlign = "left";
-    ctx.fillText(room.name.toUpperCase(), 38, 41);
-
-    // Room furniture props
-    for (const p of room.props) {
-      ctx.fillStyle="#180e23a8"; ctx.fillRect(p.x+5,p.y+7,p.w,p.h);
-      ctx.fillStyle="#371d2a";ctx.fillRect(p.x,p.y+5,p.w,p.h);
-      ctx.fillStyle="#ce9469";ctx.fillRect(p.x,p.y-2,p.w,2);
-      if (p.kind === "board") {
-        ctx.fillStyle = "#110d20"; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.strokeStyle = p.c; ctx.lineWidth = 1.4; ctx.strokeRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = p.c; ctx.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-        ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + 18);
-      } else if (p.kind === "gate") {
-        ctx.fillStyle = "rgba(212,238,145,0.14)"; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = p.c;
-        for (let gx = p.x; gx < p.x + p.w; gx += 46) ctx.fillRect(gx, p.y, 12, p.h);
-      } else if (p.kind === "washer") {
-        ctx.fillStyle = "#2b213d"; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
-        ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2 + 2, 16, 0, Math.PI * 2);
-        ctx.fillStyle = "#150e24"; ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2 + 2, 10, now * 3.5 + p.x, now * 3.5 + p.x + 2.1);
-        ctx.strokeStyle = p.c; ctx.stroke();
-      } else if (p.kind === "cabinet" || p.kind === "jukebox") {
-        ctx.fillStyle = "#1b142d"; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = gfx.rgba(p.c, 0.55 + kick * 0.35);
-        ctx.fillRect(p.x + 8, p.y + 8, p.w - 16, p.h * 0.45);
-        ctx.fillStyle="#1a1830";
-        for(let j=0;j<6;j++) ctx.fillRect(p.x+10+j*5,p.y+18+(j%3)*3,4,4);
-        ctx.fillStyle="#986456";ctx.fillRect(p.x+3,p.y+p.h-19,p.w-6,11);
-        ctx.fillStyle="#ffe2a3";ctx.fillRect(p.x+9,p.y+p.h-20,4,8);
-        ctx.fillStyle=p.c;ctx.fillRect(p.x+p.w-14,p.y+p.h-16,6,3);
-      } else if (p.kind === "turntable") {
-        ctx.fillStyle = "#3f2f38"; ctx.fillRect(p.x, p.y, p.w, p.h);
-        for (const ox of [44, 116]) {
-          ctx.fillStyle = "#110d20"; ctx.beginPath(); ctx.arc(p.x + ox, p.y + 24, 17, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x + ox, p.y + 24, 5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "#f9f0db"; ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.arc(p.x + ox, p.y + 24, 11, now * 2.5, now * 2.5 + 1.2); ctx.stroke();
-        }
-      } else {
-        ctx.fillStyle = p.c || "#4d3838"; ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.5; ctx.strokeRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle="#ffdb8855";ctx.fillRect(p.x+2,p.y+2,p.w-4,3);
-        ctx.fillStyle="#140e2799";ctx.fillRect(p.x+1,p.y+p.h-9,p.w-2,8);
-        for(let i=8;i<p.w-8;i+=20){ctx.fillStyle="#cd9266";ctx.fillRect(p.x+i,p.y+p.h-7,8,2);}
-        if (p.label) {
-          ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-          ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 + 3);
-        }
+      const { item, quest } = entry;
+      const active = quest && activeStep(quest)?.step === item;
+      // Equipment stays in place. A quest document appears when its step is active.
+      if (quest && !active && item.art === "paper") continue;
+      const color = entry.color || room.color;
+      if (active || nearby?.target === item) {
+        ctx.globalAlpha = reduceMotion ? 0.35 : 0.35 + kick * 0.22;
+        ctx.drawImage(gfx.getGlow(color), item.x - 43, item.y - 61, 86, 86);
+        ctx.globalAlpha = 1;
+      }
+      art.drawObject(ctx, item.art, item.x, item.y, color);
+      if (active) {
+        ctx.font = "700 11px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = color;
+        ctx.fillText("▼", item.x, item.y - 45 + (reduceMotion ? 0 : Math.sin(now * 4) * 2));
       }
     }
-
-    // ALL active simultaneous quest pickups & breaker switches inside this room!
-    for (const rs of activeInteriorSteps(room.id)) {
-      const ix = rs.step.x, iy = rs.step.y + Math.sin(now * 4.5 + rs.idx) * 3.5;
-      ctx.save(); ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.45 + kick * 0.2;
-      ctx.drawImage(gfx.getGlow(rs.quest.itemColor), ix - 48, iy - 48, 96, 96);
-      ctx.restore();
-      if (rs.step.type === "switch") {
-        ctx.fillStyle = "#1a142d"; ctx.fillRect(ix - 11, rs.step.y - 11, 22, 22);
-        ctx.strokeStyle = rs.quest.itemColor; ctx.lineWidth = 2.2; ctx.strokeRect(ix - 11, rs.step.y - 11, 22, 22);
-        ctx.fillStyle = rs.quest.itemColor; ctx.fillRect(ix - 4, rs.step.y - 7 + Math.sin(now * 6) * 2, 8, 8);
-      } else {
-        ctx.fillStyle = rs.quest.itemColor; ctx.beginPath(); ctx.arc(ix, iy, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 2; ctx.stroke();
-      }
-      ctx.font = "700 9.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-      ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
-      ctx.fillText(rs.step.label.toUpperCase(), ix, iy - 18);
-    }
-
-    if (room.exhibit) {
-      const { x, y } = room.exhibit;
-      ctx.fillStyle = "#312039";
-      ctx.fillRect(x - 9, y - 5, 18, 9);
-      ctx.fillStyle = room.color;
-      ctx.fillRect(x - 7, y - 4, 14, 2);
-      ctx.fillRect(x - 4, y, 8, 2);
-    }
-
-    // Exit door mat
-    ctx.fillStyle = gfx.rgba(room.color, 0.34); ctx.fillRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
-    ctx.strokeStyle = room.color; ctx.lineWidth = 1.8; ctx.strokeRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
-    ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-    ctx.textAlign = "center"; ctx.fillText("EXIT", room.exit.x, room.exit.y + 3);
-
-    // Standing player inside room
-    const moving = Math.hypot(inPlayer.vx, inPlayer.vy) > 12;
-    drawStandingCharacter(inPlayer.x, inPlayer.y, {
-      coat: "#f9f0db", accent: state.shimmer ? "#91e9ed" : "#ff85bc", hair: "#1a142d",
-      headphones: true,
-      bob: moving ? Math.abs(Math.sin(inPlayer.walkPhase)) * -2 : Math.sin(beatPhase * Math.PI * 2) * 1.2,
-      walk: moving ? inPlayer.walkPhase : 0,
-      back: Math.sin(inPlayer.facing)<-0.6,
-      dir: Math.cos(inPlayer.facing) >= 0 ? 1 : -1,
-    });
+    if (beforePlayer) drawInteriorPlayer(beatPhase);
     ctx.restore();
     gfx.drawThresholdBloom(ctx, canvas, vw, vh);
     ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
     ctx.imageSmoothingEnabled = false;
+  }
+
+  function drawInteriorPlayer(beatPhase) {
+    const moving = Math.hypot(inPlayer.vx, inPlayer.vy) > 12;
+    drawStandingCharacter(inPlayer.x, inPlayer.y, {
+      coat: "#f9f0db", accent: state.shimmer ? "#91e9ed" : "#ff85bc", hair: "#1a142d", headphones: true,
+      bob: moving ? Math.abs(Math.sin(inPlayer.walkPhase)) * -2 : Math.sin(beatPhase * Math.PI * 2) * 1.2,
+      walk: moving ? inPlayer.walkPhase : 0,
+      back: Math.sin(inPlayer.facing) < -0.6,
+      dir: Math.cos(inPlayer.facing) >= 0 ? 1 : -1,
+    });
   }
 
   function renderCompassPips(zoom) {
@@ -3509,6 +3536,13 @@
     }
 
     add("spire", "landmark", TOWER, "00.00 FM Spire", "#fff2ab");
+    const arcadeDoor = questForStem("arp").door;
+    add("tape-runner", "landmark", arcadeDoor, "Tape Runner · Sky Arcade", "#d4ee91",
+      { detail: "Play the green cabinet inside Sky Arcade." });
+    if (state.broadcasted && !state.hasJetpack && gearShop) {
+      add("jetpack-shop", "landmark", gearShop.door, "Jetpack · Springstep Kicks", "#79d8f0",
+        { detail: "Visit Springstep Kicks to collect your postgame jetpack." });
+    }
     for (const place of LANDMARKS) {
       const done = !!state.landmarks[place.id];
       const island = ISLANDS.find((item) => !item.bridgeW && place.x >= item.x &&
@@ -3860,7 +3894,8 @@
     lastQuestText = null;
     bureauState = bureau.createState(); lastJamPct = -1; $("bureau-jam").hidden = true; audio.updateBureauHum(0);
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
-    resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y; toggleHelp(false);
+    resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y;
+    player.fuel = 1; resetPlayerTrail(player.x, player.y); toggleHelp(false);
     showToast("City reset. Talk to the people near each relay.", 3.2);
   });
   $("tuner-exit").addEventListener("click", closeTuning);
@@ -3869,6 +3904,16 @@
   $("challenge-exit").addEventListener("click", () => finishChallenge());
 
   $("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDash(); });
+  touchJump.addEventListener("click", triggerJump);
+  touchFly.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    touchFly.setPointerCapture(event.pointerId);
+    keys.add("j");
+    startJetpack();
+  });
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    touchFly.addEventListener(event, () => keys.delete("j"));
+  }
 
   const touchPad = $("touch-pad"), touchKnob = $("touch-knob");
   let joyId = null;
@@ -3887,6 +3932,7 @@
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
+    if (mode === "arcade") return;
     if (mode === "navigation") {
       if (!e.repeat && (k === "escape" || (k === "m" && atlas.open))) {
         e.preventDefault();
@@ -3911,6 +3957,7 @@
     if (challenge && k === "r") restartChallenge();
     else if (challenge && k === "escape" && !helpOpen) finishChallenge();
     else if (k === "shift") triggerDash();
+    else if (k === "j" && state.hasJetpack) startJetpack();
     else if (k === "h") honkHorn();
     else if (k === " " && vehicle) honkHorn();
     else if (k === " " && state.hasJumpBoots && !activeInterior) triggerJump();

@@ -665,7 +665,7 @@
       turnInLine: "Grid's live! Tune Relay 01 to drop the drums.",
       steps: [
         {
-          type: "item", interiorId: "metro", x: 536, y: 160, label: "Dead Fuse Box",
+          type: "item", interiorId: "metro", x: 536, y: 160, art: "fuse", label: "Dead Fuse Box",
           hint: "Check Dead Fuse Box (METRO)",
           prompt: "Inspect dead Fuse Box",
           doneLine: "Bureau slammed a master cutoff switch! A sticker says: 'Override held by rail yard switchman.' Ask RAILBIRD at Westside Railyard.",
@@ -677,7 +677,7 @@
           doneLine: "RAILBIRD: Those Quiet Hours clowns locked our whole loop! Take the override code—flip the Ticket Breaker inside METRO.",
         },
         {
-          type: "switch", interiorId: "metro", x: 180, y: 168, label: "Ticket Breaker",
+          type: "switch", interiorId: "metro", x: 180, y: 168, art: "breaker", label: "Ticket Breaker",
           hint: "Flip Ticket Breaker (METRO)",
           prompt: "Flip Ticket Hall breaker",
           doneLine: "The Ticket Breaker restored power. Tune Relay 01 at Subway Grate.",
@@ -698,7 +698,7 @@
       turnInLine: "You actually outran Vale? Tune Relay 02 to drop the chords!",
       steps: [
         {
-          type: "item", interiorId: "wash", x: 548, y: 162, label: "Bureau Limiter",
+          type: "item", interiorId: "wash", x: 548, y: 162, art: "limiter", label: "Bureau Limiter",
           hint: "Inspect Bureau Limiter (WASH & SPIN)",
           prompt: "Inspect Bureau Limiter",
           doneLine: "Its manifest puts CLERK VALE on Overpass Hwy hauling the real Vintage Tube. Beat him in a race!",
@@ -725,7 +725,7 @@
       turnInLine: "Soaked, salty, and booming! Tune Relay 03 to drop the bass.",
       steps: [
         {
-          type: "item", interiorId: "diner", x: 595, y: 145, label: "Shipping Slip",
+          type: "item", interiorId: "diner", x: 595, y: 145, art: "paper", label: "Shipping Slip",
           hint: "Read Shipping Slip (24H DINER)",
           prompt: "Read Bureau Shipping Slip",
           doneLine: "Bureau agents dumped Relay 03's Sub-Amp Coil off Central Pier! Alert MARINER to borrow his launch.",
@@ -734,7 +734,7 @@
           type: "npc", npc: "MARINER",
           hint: "Alert MARINER (Central Pier)",
           prompt: "Alert MARINER about the dumped coil",
-          doneLine: "MARINER: Pass through the gates in order to reach the coil. Cross on the beat for a bonus.",
+          doneLine: "MARINER: Follow the buoy gates around the islands to reach the coil. Ease off the throttle before tight turns.",
         },
         {
           type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Harbor Run",
@@ -758,7 +758,7 @@
       turnInLine: "Cipher cracked—zero static! Tune Relay 04 to drop the arpeggio.",
       steps: [
         {
-          type: "item", interiorId: "arcade", x: 544, y: 162, label: "Sync Terminal",
+          type: "item", interiorId: "arcade", x: 544, y: 162, art: "terminal", label: "Sync Terminal",
           hint: "Inspect Sync Terminal (SKY ARCADE)",
           prompt: "Inspect jammed Sync Terminal",
           doneLine: "Locked behind a 3-tone Bureau cipher! Ask ASTRONOMER at Starlight Observatory—their scope tracks Bureau transmissions.",
@@ -864,7 +864,7 @@
       props: [
         { kind: "cabinet", x: 86, y: 96, w: 52, h: 58, c: "#ff85bc" },
         { kind: "cabinet", x: 152, y: 96, w: 52, h: 58, c: "#91e9ed" },
-        { kind: "cabinet", x: 218, y: 96, w: 52, h: 58, c: "#d4ee91" },
+        { kind: "cabinet", game: "tape-runner", x: 218, y: 96, w: 52, h: 58, c: "#d4ee91" },
         { kind: "cabinet", x: 284, y: 96, w: 52, h: 58, c: "#c2a8ff" },
         { kind: "counter", x: 180, y: 255, w: 220, h: 40, c: "#263d59", label: "PRIZES" },
         { kind: "board", x: 240, y: 22, w: 200, h: 28, c: "#91e9ed", label: "HIGH SCORE: 00.00 FM" },
@@ -1350,90 +1350,23 @@
   WORLD.MOUNTAIN_X = MOUNTAIN_X_VAL;
   WORLD.LAKE = LAKE_BOX;
 
-  function pointOnDeckExpanded(x, y) {
-    if (y >= OUT_CANAL_Y) {
-      for (const isl of ISLANDS) {
-        if (x >= isl.x && x <= isl.x + isl.w && y >= isl.y && y <= isl.y + isl.h) return true;
-      }
-      for (const br of BRIDGES) {
-        if (x >= br.x && x <= br.x + br.w && y >= br.y && y <= br.y + br.h) return true;
-      }
-      if (x >= PIER.x && x <= PIER.x + PIER.w && y >= PIER.y && y <= PIER.y + PIER.h) return true;
-      if (x >= WEST_PIER.x && x <= WEST_PIER.x + WEST_PIER.w && y >= WEST_PIER.y && y <= WEST_PIER.y + WEST_PIER.h) return true;
-      return false;
-    }
-    return true;
-  }
+  const terrain = window.createCityTerrain({
+    world: WORLD, canalY: OUT_CANAL_Y, ridgeY: OUT_RIDGE_Y,
+    islands: ISLANDS, bridges: BRIDGES, piers: [PIER, WEST_PIER],
+    coastWaveY, organicIslandPoly, organicEllipsePoly,
+  });
 
   function resolveCircleCollisionsExpanded(entity, radius) {
     const minWorldX = WORLD.minX || 0;
     const minWorldY = WORLD.minY || 0;
-    const northY = typeof WORLD.NORTH_SHORE_Y === "number" ? WORLD.NORTH_SHORE_Y : minWorldY;
     entity.x = Math.max(minWorldX + radius + 20, Math.min(WORLD.w - radius - 20, entity.x));
     entity.y = Math.max(minWorldY + radius + 20, Math.min(WORLD.h - radius - 20, entity.y));
-    // Natural western mountain border (`Ironcrag Peaks`) on land, North Shore cliff edge, and NE Ocean shoreline!
-    if (entity.y < OUT_CANAL_Y) {
-      if (typeof MOUNTAIN_X_VAL !== "undefined" && entity.x - radius < MOUNTAIN_X_VAL) entity.x = MOUNTAIN_X_VAL + radius;
-      if (entity.y - radius < northY + 24) entity.y = northY + 24 + radius;
-      if (entity.x > 9520 && entity.y - radius < 735) entity.y = 735 + radius;
-      if (entity.x + radius > 13720 && entity.y < OUT_RIDGE_Y) entity.x = 13720 - radius;
-    }
-    // Northwest `Mirror Lake` containment (keep players dry outside the arched footbridge & Echo Pine Islet!)
-    if (LAKE_BOX && entity.x + radius > LAKE_BOX.x && entity.x - radius < LAKE_BOX.x + LAKE_BOX.w &&
-        entity.y + radius > LAKE_BOX.y && entity.y - radius < LAKE_BOX.y + LAKE_BOX.h) {
-      const onBridge = entity.y >= LAKE_BOX.bridgeY + radius * 0.3 && entity.y <= LAKE_BOX.bridgeY + LAKE_BOX.bridgeH - radius * 0.3;
-      const isl = LAKE_BOX.islet;
-      const onIslet = entity.x >= isl.x && entity.x <= isl.x + isl.w && entity.y >= isl.y && entity.y <= isl.y + isl.h;
-      if (!onBridge && !onIslet) {
-        const l = Math.abs((entity.x + radius) - LAKE_BOX.x);
-        const r = Math.abs((LAKE_BOX.x + LAKE_BOX.w) - (entity.x - radius));
-        const t = Math.abs((entity.y + radius) - LAKE_BOX.y);
-        const bt = Math.abs((LAKE_BOX.y + LAKE_BOX.h) - (entity.y - radius));
-        const m = Math.min(l, r, t, bt);
-        if (m === l) entity.x = LAKE_BOX.x - radius;
-        else if (m === r) entity.x = LAKE_BOX.x + LAKE_BOX.w + radius;
-        else if (m === t) entity.y = LAKE_BOX.y - radius;
-        else entity.y = LAKE_BOX.y + LAKE_BOX.h + radius;
-      }
-    }
-
     const cliffTop = OUT_RIDGE_Y, cliffBot = OUT_RIDGE_Y + RIDGE_H;
     // With Spring Boots mid-jump (z > 18), players gracefully leap right OVER the Northern Ridge wall!
     if ((entity.z || 0) <= 18 && entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
       const onStairs = STAIRS.some((s) => entity.x >= s.x + radius * 0.6 && entity.x <= s.x + s.w - radius * 0.6);
       if (!onStairs) {
         entity.y = Math.abs(entity.y - cliffTop) < Math.abs(entity.y - cliffBot) ? cliffTop - radius : cliffBot + radius;
-      }
-    }
-
-    if (entity.y + radius > OUT_CANAL_Y) {
-      // Exact vertical + horizontal island containment so stacked islands never hijack each other!
-      const hitIsland = ISLANDS.find((isl) => entity.y >= isl.y && entity.y <= isl.y + isl.h + 24 && entity.x >= isl.x && entity.x <= isl.x + isl.w);
-      if (hitIsland) {
-        const hasBridge = hitIsland.bridgeW > 0;
-        const onBrX = hasBridge && entity.x >= hitIsland.bridgeX + radius * 0.6 && entity.x <= hitIsland.bridgeX + hitIsland.bridgeW - radius * 0.6;
-        entity.x = Math.max(hitIsland.x + radius, Math.min(hitIsland.x + hitIsland.w - radius, entity.x));
-        entity.y = Math.min(hitIsland.y + hitIsland.h - radius, entity.y);
-        if (entity.y - radius < hitIsland.y && !onBrX) entity.y = hitIsland.y + radius;
-      } else {
-        let allowed = null;
-        for (const br of BRIDGES) {
-          if (entity.x >= br.x + 6 && entity.x <= br.x + br.w - 6 && entity.y <= br.y + br.h + radius) {
-            allowed = { minX: br.x + radius, maxX: br.x + br.w - radius, maxY: Math.min(WORLD.h - radius - 20, br.y + br.h - 10) };
-            break;
-          }
-        }
-        if (!allowed && entity.x >= PIER.x + 6 && entity.x <= PIER.x + PIER.w - 6 && entity.y <= PIER.y + PIER.h + radius) {
-          allowed = { minX: PIER.x + radius, maxX: PIER.x + PIER.w - radius, maxY: PIER.y + PIER.h - radius - 8 };
-        }
-        if (!allowed && entity.x >= WEST_PIER.x + 6 && entity.x <= WEST_PIER.x + WEST_PIER.w - 6 && entity.y <= WEST_PIER.y + WEST_PIER.h + radius) {
-          allowed = { minX: WEST_PIER.x + radius, maxX: WEST_PIER.x + WEST_PIER.w - radius, maxY: WEST_PIER.y + WEST_PIER.h - radius - 8 };
-        }
-        if (!allowed) entity.y = OUT_CANAL_Y - radius;
-        else {
-          entity.x = Math.max(allowed.minX, Math.min(allowed.maxX, entity.x));
-          entity.y = Math.min(allowed.maxY, entity.y);
-        }
       }
     }
 
@@ -1460,6 +1393,7 @@
       const dx = entity.x - cyl.x, dy = entity.y - cyl.y, d = Math.hypot(dx, dy), minD = cyl.r + radius;
       if (d < minD && d > 0.0001) { entity.x = cyl.x + (dx / d) * minD; entity.y = cyl.y + (dy / d) * minD; }
     }
+    terrain.constrainLand(entity, radius);
   }
 
   function currentDistrictExpanded(x, y) {
@@ -1593,7 +1527,7 @@
     INTERIORS,
     PLAYER_CAR_START,
     PLAYER_BOAT_START,
-    pointOnDeck: pointOnDeckExpanded,
+    pointOnDeck: terrain.onDeck, terrain,
     resolveCircleCollisions: resolveCircleCollisionsExpanded,
     currentDistrict: currentDistrictExpanded,
     coastWaveY, organicIslandPoly, organicEllipsePoly, tracePoly,

@@ -702,6 +702,28 @@
     return c;
   }
 
+  function withHeadphones(canvas, color, cushion) {
+    const g = canvas.getContext("2d");
+    const block = (x, y, w, h, fill) => {
+      g.fillStyle = fill;
+      g.fillRect(x, y, w, h);
+    };
+    block(10, 3, 12, 3, ink);
+    block(10, 3, 12, 1, color);
+    for (const [x, side] of [[4, 1], [27, -1]]) {
+      const at = (offset) => x + offset * side;
+      block(Math.min(at(4), at(6)), 4, 3, 2, color);
+      block(Math.min(at(2), at(4)), 5, 3, 2, color);
+      block(Math.min(at(1), at(2)), 7, 2, 5, color);
+      const left = side > 0 ? x : x - 5;
+      block(left, 11, 6, 9, ink);
+      block(left + 1, 12, 4, 7, cushion);
+      block(at(1), 13, 1, 5, color);
+      block(at(2), 13, 1, 2, "#fff3d4");
+    }
+    return canvas;
+  }
+
   const crewPalettes = [
     { S: "#ffd4b4", s: "#d59379", B: "#ec929e", H: "#392431", J: "#67404b" },
     { S: "#d39a75", s: "#a8685e", B: "#db828c", H: "#241d34", J: "#4d3b5b" },
@@ -976,65 +998,67 @@
     }
 
     if (id === "dj") {
-      return plotGrid([
-        "................................",
-        "................................",
-        "..........KKKKKKKKKKKK..........",
-        "........KKAAAAAAAAAAAAKK........",
-        ".......KAAKKKKKKKKKKKKAAK.......",
-        "......KAKKHHHHHHHHHHHHKKAK......",
-        ".....KAKHHAAHHHHHHHHHHHHHKAK....",
-        ".....KAKHAAAHHHHHHHHHHHHHKAK....",
-        "....KAKKHHHHHHHHHHHHHHHHHHKKAK..",
-        "...KAAKHHHSSHHSSSSHHSSHHHHKAAK..",
-        "...KAAKHSSSSSSSSSSSSSSSSSSHKAAK.",
-        "..KAWAKHSSSSSSSSSSSSSSSSSSHKAWAK",
-        "..KAAAKHSSSssSSSSSSSssSSSHKAAAK.",
-        "..KAAAKHSSSWeESSSSSWeESSSHKAAAK.",
-        "..KAAAKHSSSeeESSSSSeeESSSHKAAAK.",
-        "..KAAAKHSSSBBSSSSSSSBBSSSHKAAAK.",
-        "..KaaAKHSSSSSSSSSSSSSSSSSSHKaaAK",
-        "...KKKHSSSSSKKKKKKKKSSSSSSSHKKK.",
-        "....KKHSSSSSKRRRRRRKSSSSSSSHKK..",
-        ".....KKHSSSSKKKKKKKKSSSSSSHKK...",
-        "....KK.KHSSSSSSSSSSSSSSSSHK.....",
-        "....KAAKKKSSssssssssSSSSKK......",
-        ".....KKJJJKKAAAAAAAAAKKJJJKK....",
-        "...KKJJJJJJJKCCCCCCCKJJJJJJJKK..",
-        "..KJJJJJJjjjKCCCCCCCKjjjJJJJJJK.",
-        "..KJJJJJjjjjKCCCCCCCKjjjjJJJJJK.",
-        "..KJJJJjjjjjKCCCCCCCKjjjjjJJJJK.",
-        "..KJJJjjjjjjKCCCCCCCKjjjjjjJJJK.",
-        "..KJJJjjjjjjKCCCCCCCKjjjjjjJJJK.",
+      const studio = plotGrid([
         "................................",
         "................................",
         "................................",
-      ], { K, W, C: "#fbf0d9", S: "#ffd8b8", s: "#eba98a", B: "#ff8fa8", R: "#d84f6f", H: "#2a1b42", e: "#47303b", E: "#2a1b26", A: "#ff85bc", a: "#c94c87", J: "#4b2d68", j: "#2f1b45" });
+        "................................",
+        "...........HHHHHHHHH............",
+        "..........HHVVVVHHHHHH..........",
+        ".........HHVVVVVVHHHHHH.........",
+        "........HHHVVVHVVHHHHHHH........",
+        "........HHHHHHVVVHHHHHHH........",
+        "........HHSHHHHHSSHHHHHH........",
+        "........HHSSHHHSSSSSHHHH........",
+        "........HKTTTTTTTTTTTTKH........",
+        "........HKGGTTTTTGGTTTKH........",
+        "........HKTTTTDDTTTTTTKH........",
+        "........HSSSTSSSSSSTSSSH........",
+        "........HSSBBSSsSSBBSSSH........",
+        "........HSSSSSssSSSSSSSH........",
+        "........HSSSSSWWSSSSSSSH........",
+        "........HHSSSSKKKSSSSSHH........",
+        ".........HHSSSSSSSSSSHH.........",
+        "..........HHssSSSSssHH..........",
+        "..........KKsssssssKK...........",
+        ".........KKMMsSSssMMKK..........",
+        "......KKMMMMKKPCCPKKMMMMKK......",
+        "....KKMMMMMMPPCCCCPPMMMMMMKK....",
+        "....KMMMmMMMMPCCCCPMMMMmMMMK....",
+        "....KMMmMMMMMPCTTCPMMMMMmMMK....",
+        "....KMmMMmmMMPCTTCPMMmmMMmMK....",
+        "....KMMmmMMMMPCCCCPMMMmmMMMK....",
+        "....KKKKKKKKKKKKKKKKKKKKKKKK....",
+        "................................",
+        "................................",
+      ], { K, S: "#bd805d", s: "#87504c", B: "#db858b", H: "#242138",
+        V: "#685077", T: "#42627f", G: "#ffda87", D: "#2d3d60", W: "#fff3d4",
+        M: "#8a3170", m: "#572954", P: "#ff85bc", C: "#272842" });
+      return withHeadphones(studio, "#ffc888", "#4a375e");
     }
 
-    // Keep the chin below the headphones and leave space above the shoulders.
-    return plotGrid([
+    const crew = plotGrid([
+      "................................",
       "................................",
       "................................",
       "................................",
       "...........HHHHHHHHH............",
       "..........HHJJJJHHHHHH..........",
       ".........HHJJJJJJHHHHHH.........",
-      "......KKKKHHJJHHJJHHHKKKK.......",
-      "......KAAKKHHHHJJHHHHKKAAK......",
-      "......KAKHHHSSHHSSSHHHKAK.......",
-      "......KAKHHSSSSSSSSHSHKAK.......",
-      "......KAKHSSSSSSSSSSSSHKAK......",
-      "......KAKHSSEESSSSEESSHKAK......",
-      ".....KKAKHSWESSSSWESSHKAKK......",
-      ".....KaaKHSWESSsSWESSHKaaK......",
-      ".....KaaKHBSSSSsSSSSBHKaaK......",
-      ".....KAAKHSSSSssSSSSSHKAAK......",
-      ".....KKKKHSSSSSSSSSSSHKKKK......",
-      ".........KHSsSKKSSSSSHK.........",
-      ".........KHSsSSsSSSSHK..........",
-      ".........KHHsSSSSSSHKK..........",
-      ".........KKHssSSssHHKK..........",
+      ".........HHJJHHJJHHHHHH.........",
+      ".........HHHHJJHHHHHHHH.........",
+      ".........HHHSSHHSSSHHHH.........",
+      ".........HHSSSSSSSSSSHH.........",
+      "........HSSSSSSSSSSSSSSH........",
+      ".........HSSEESSSSEESSH.........",
+      ".........HSWESSSSWESSH..........",
+      ".........HSWESSsSWESSH..........",
+      ".........HBSSSSsSSSSBH..........",
+      ".........HSSSSssSSSSSH..........",
+      ".........HSSSSSSSSSSSH..........",
+      "..........HSsSSKKSSSSH..........",
+      "..........HSSSSSSSSSSH..........",
+      "...........HHssSSssHH...........",
       "..........KKsssssssKK...........",
       ".........KKLLsSSssLLKK..........",
       ".......KKLLLLKAAccKLLLLKK.......",
@@ -1048,6 +1072,7 @@
       "................................",
     ], { ...crewPalettes[crewVariant], K, W: "#fff4df", E: "#281b29",
       A, a: "#546375", L: "#526780", l: "#2c3d56", c: "#d4c8b7" });
+    return withHeadphones(crew, A, "#474155");
   }
 
   const sprites = new Map();

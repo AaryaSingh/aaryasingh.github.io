@@ -16,6 +16,7 @@ window.CitySave = (() => {
       exhibits: {},
       visitedStops: {},
       hasJumpBoots: false,
+      hasJetpack: false,
       carTier: 0,
       boatTier: 0,
       muteDefeated: false,
@@ -24,6 +25,7 @@ window.CitySave = (() => {
       bureauTickets: 0,
       waypoint: null,
       challengeBest: {},
+      arcadeBest: 0,
       quests: {}, // { drums: "idle" | "active" | "hasItem" | "powered" }
       questProgress: {}, // { drums: 0..3 } multi-stage simultaneous quest step index
       secretFound: false,
@@ -48,11 +50,13 @@ window.CitySave = (() => {
       if (!raw || typeof raw !== "object") return defaultState();
       const merged = { ...defaultState(), ...raw };
       if (!merged.challengeBest || typeof merged.challengeBest !== "object") merged.challengeBest = {};
+      if (!Number.isFinite(merged.arcadeBest) || merged.arcadeBest < 0) merged.arcadeBest = 0;
       if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
       if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
       if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
       if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
       if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;
+      merged.hasJetpack = merged.hasJetpack === true && merged.broadcasted === true;
       if (typeof merged.carTier !== "number") merged.carTier = 0;
       if (typeof merged.boatTier !== "number") merged.boatTier = 0;
       if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;

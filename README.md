@@ -69,7 +69,9 @@ For a graphics check, start the radio. Check the plaza clock, the shop doors and
 
 Press M or select the local map to open the atlas. Use the destination list to set a waypoint. Visit a station or ferry stop to travel. Visit Copper Night Market, East Breakwater and Needle Island to find the three records about the relay outages.
 
-The arpeggio quest sends you to Copper Night Market. Stay near the night bus at three stops to record the reference signal. The bass quest starts a boat challenge at Central Pier. Pass through the buoy gates in order to recover the coil. Cross on the beat for a bonus. Press R to restart or Esc to leave. You can replay both challenges after you complete the quest step.
+The arpeggio quest sends you to Copper Night Market. Stay near the night bus at three stops to record the reference signal. Take the Harbor Run from Central Pier to recover the bass coil, or race SIREN-4 from West Cargo Pier for the Valve Bell. Pass between the buoys in order. Ease off the throttle for tight turns. Press R to restart or Esc to leave. You can replay the courses after the quest.
+
+Play Tape Runner at the green cabinet in Sky Arcade. Use the left and right controls to catch tapes and avoid static. After the final broadcast, collect a jetpack at Springstep Kicks. Hold J or Fly to take off. Release to land and refill the fuel on the ground.
 
 ## Binder project
 
