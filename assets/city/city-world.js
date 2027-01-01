@@ -249,7 +249,7 @@
   ];
 
   // Drivable vehicles waiting for the player!
-  const PLAYER_CAR_START = { x: 2950, y: 1732, angle: 0 };
+  const PLAYER_CAR_START = { x: 3675, y: 1564, angle: 0 };
   const PLAYER_BOAT_START = { x: 2425, y: 3255, angle: 0 };
 
   // Cute interactive bodega cat with pre/post-finale reactions!
@@ -786,10 +786,16 @@
       stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
       itemName: "", itemColor: "#91adff",
-      startLine: "Vale's jammer blocks Relay 05. Cover three Quiet Hours posters with our station stickers. Tell people where to listen when you clear the signal.",
-      activeLine: "Tag three Quiet Hours posters. Then challenge CLERK VALE in Copper Night Market to shut off the jammer.",
+      startLine: "Vale's jammer blocks Relay 05 with Quiet Hours posters! Head down the western foothills peninsula to Sunny at Driftwood Cove—she's printing our counter-stickers.",
+      activeLine: "Get counter-stickers from Sunny at Driftwood Cove, tag three Quiet Hours posters, then challenge CLERK VALE in Copper Night Market.",
       turnInLine: "The static finally cleared! Tune Relay 05 to drop the lead.",
       steps: [
+        {
+          type: "npc", npc: "Sunny",
+          hint: "Visit Sunny (Driftwood Cove)",
+          prompt: "Get counter-stickers from Sunny",
+          doneLine: "Sunny: Fresh 00.00 FM stickers! Start with the Shell Stage poster here, then tag two more to draw Clerk Vale out!",
+        },
         {
           type: "posters", count: 3,
           hint: "Tag Quiet Hours posters",
@@ -1273,15 +1279,21 @@
     stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Valve Bell", itemColor: "#ffd166",
-    startLine: "The Bureau took the Valve Bell from Relay 06. It guides the boats home when fog hides the shore. Ask DOCKMASTER which route the Bureau took.",
-    activeLine: "Ask DOCKMASTER at West Cargo Docks, then race SIREN-4 from West Pier to recover the Valve Bell.",
+    startLine: "SIREN-4 took the Valve Bell and vanished into the west fog! Ask Ranger Pike at Ironcrag Foothills—his lookout ridge overlooks the whole western bay.",
+    activeLine: "Spot SIREN-4 via Ranger Pike (Ironcrag Foothills), follow the western peninsula to Captain Fizz (Driftwood Cove), then beat her in the Atoll Boat Race.",
     turnInLine: "That bell rings clear across the harbor! Tune Relay 06 to drop the brass.",
     steps: [
       {
-        type: "npc", npc: "DOCKMASTER",
-        hint: "Ask DOCKMASTER (West Cargo Docks)",
-        prompt: "Ask DOCKMASTER about the Valve Bell",
-        doneLine: "DOCKMASTER: SIREN-4 just cleared West Pier with your stolen Valve Bell! Launch there and beat her to West Lantern Atoll.",
+        type: "npc", npc: "Ranger Pike",
+        hint: "Ask Ranger Pike (Ironcrag Foothills)",
+        prompt: "Ask Ranger Pike where SIREN-4 went",
+        doneLine: "Ranger Pike: Spotted her cutter rounding the western spit! Follow the coastal peninsula south to Driftwood Cove and warn Captain Fizz.",
+      },
+      {
+        type: "npc", npc: "Captain Fizz",
+        hint: "Warn Captain Fizz (Driftwood Cove)",
+        prompt: "Ask Captain Fizz about SIREN-4's course",
+        doneLine: "Captain Fizz: She's racing past West Lantern Atoll! Head up to West Cargo Pier, launch, and intercept that Valve Bell!",
       },
       {
         type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Atoll Boat Race",

@@ -972,22 +972,46 @@
         g.restore();
       }
 
-      // Canal seawall, wooden pier & Lighthouse Island (bridges draw live over water & boats!)
+      // Canal beach, boardwalk, piers & Lighthouse Island (bridges draw live over water & boats!)
+      const maxShoreY = terrain.maxShoreY || (CANAL_Y + 52);
       if (y0 + CHUNK > CANAL_Y - terrain.deepestCove - 45) {
-        if (y0 < CANAL_Y + 35) {
-          // The old straight seawall becomes a chain of coves with a public walk.
+        if (y0 < maxShoreY + 55) {
+          // Warm sandy Grand Harbor beach sloping smoothly from boardwalk down to surf foam!
           g.save();
+          landscape.path(g, terrain.southBank);
+          g.lineCap = "round"; g.lineJoin = "round";
+          g.strokeStyle = "#d9ba84"; g.lineWidth = 136; g.stroke();
+          g.strokeStyle = "#c9a770"; g.lineWidth = 52; g.stroke();
+          for (let i = 0; i < 60; i++) {
+            const bx = x0 + Math.floor(hash(i * 29 + x0) * CHUNK);
+            const sy = terrain.southShoreY(bx);
+            const by = Math.floor(sy - 6 - hash(i * 43 + y0) * 58);
+            if (by < y0 || by >= y0 + CHUNK) continue;
+            g.fillStyle = i % 7 === 0 ? "#f7e6c4" : i % 3 === 0 ? "#b8915c" : "#ebd09f";
+            g.fillRect(bx, by, i % 5 === 0 ? 6 : 3, 2);
+          }
+          // Public timber boardwalk running smoothly south of Harbor Service Road
           landscape.path(g, streets.waterfront);
-          g.strokeStyle = "#29243aa8"; g.lineWidth = 73; g.lineCap = "round"; g.lineJoin = "round"; g.stroke();
+          g.strokeStyle = "#29243a7a"; g.lineWidth = 54; g.stroke();
           g.strokeStyle = g.createPattern(this.patterns.wood, "repeat") || "#694b48";
-          g.lineWidth = 57; g.stroke();
+          g.lineWidth = 42; g.stroke();
           g.strokeStyle = "#b58f75"; g.lineWidth = 2; g.stroke();
           tracePoly(g, terrain.southWater.points); g.clip();
-          g.fillStyle = "#195366";
-          g.fillRect(x0, CANAL_Y - terrain.deepestCove - 12, CHUNK, terrain.deepestCove + 16);
+          const wg = g.createLinearGradient(0, CANAL_Y, 0, this.W.WORLD.h);
+          wg.addColorStop(0, "#185263");
+          wg.addColorStop(0.5, "#173350");
+          wg.addColorStop(1, "#131c34");
+          g.fillStyle = wg;
+          g.fillRect(x0, y0, CHUNK, CHUNK);
+          for (let i = 0; i < 120; i++) {
+            const wx = x0 + Math.floor(hash(i * 47 + x0) * 244) * 2;
+            const wy = y0 + Math.floor(hash(i * 31 + y0) * 256) * 2;
+            g.fillStyle = i % 4 ? "#08224142" : "#70ddde36";
+            g.fillRect(wx, wy, 4 + (i % 10) * 2, 2);
+          }
           landscape.path(g, terrain.southBank);
           g.strokeStyle = "#286c78"; g.lineWidth = 64; g.stroke();
-          g.strokeStyle = "#92bfb9"; g.lineWidth = 7; g.stroke();
+          g.strokeStyle = "#a8dfd3"; g.lineWidth = 7; g.stroke();
           g.restore();
         }
         if (WEST_PIER && WEST_PIER.x + WEST_PIER.w > x0 - 14 && WEST_PIER.x < x0 + CHUNK + 14) {
@@ -1007,6 +1031,42 @@
           g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#3b282b";
           g.fillRect(PIER.x, PIER.y, PIER.w, PIER.h);
           g.strokeStyle = "#8a685e"; g.lineWidth = 3; g.strokeRect(PIER.x + 1, PIER.y + 1, PIER.w - 2, PIER.h - 2);
+        }
+        // Organic L-shaped coastal peninsula linking Ironcrag Foothills to Driftwood Cove!
+        const spit = terrain.westIsthmus;
+        if (spit && x0 < spit.maxX + 90 && x0 + CHUNK > spit.minX - 90 && y0 < spit.maxY + 90 && y0 + CHUNK > spit.minY - 90) {
+          g.save();
+          tracePoly(g, spit.points);
+          g.lineJoin = "round";
+          g.strokeStyle = "rgba(86, 206, 208, 0.36)"; g.lineWidth = 64; g.stroke();
+          g.strokeStyle = "#c2f2ee"; g.lineWidth = 24; g.stroke();
+          const spitGrad = g.createLinearGradient(0, 4200, 0, 6860);
+          spitGrad.addColorStop(0, "#3d5044");
+          spitGrad.addColorStop(0.45, "#747d64");
+          spitGrad.addColorStop(0.75, "#c5a673");
+          spitGrad.addColorStop(1, "#e0b878");
+          g.fillStyle = spitGrad; g.fill();
+          g.save(); g.clip();
+          for (let i = 0; i < 110; i++) {
+            const sx = spit.minX + Math.floor(hash(i * 37 + x0) * (spit.maxX - spit.minX));
+            const sy = spit.minY + Math.floor(hash(i * 53 + y0) * (spit.maxY - spit.minY));
+            if (sx < x0 - 10 || sx > x0 + CHUNK + 10 || sy < y0 - 10 || sy > y0 + CHUNK + 10) continue;
+            const sandy = sy > 5950;
+            g.fillStyle = sandy ? (i % 4 === 0 ? "#fff4dc" : "#c79a5e") : (i % 3 === 0 ? "#697e60" : "#2d3c34");
+            g.fillRect(sx, sy, i % 5 === 0 ? 8 : 4, 3);
+          }
+          // Winding coastal footpath linking Foothills -> Driftwood Cove west beach
+          if (terrain.westTrail) {
+            landscape.path(g, terrain.westTrail);
+            g.lineCap = "round"; g.lineJoin = "round";
+            g.strokeStyle = "rgba(130, 96, 66, 0.65)"; g.lineWidth = 52; g.stroke();
+            g.strokeStyle = "rgba(218, 190, 142, 0.5)"; g.lineWidth = 4; g.setLineDash([12, 16]); g.stroke();
+            g.setLineDash([]);
+          }
+          g.restore();
+          tracePoly(g, spit.points);
+          g.strokeStyle = "#f2dfb8"; g.lineWidth = 4; g.stroke();
+          g.restore();
         }
         for (const [idx, isl] of (ISLANDS || [ISLAND]).entries()) {
           if (isl.x + isl.w + 90 > x0 && isl.x - 90 < x0 + CHUNK && isl.y + isl.h + 90 > y0 && isl.y - 90 < y0 + CHUNK) {
@@ -1106,8 +1166,8 @@
         g.strokeStyle = "#ccc09e"; g.lineWidth = 12; g.stroke();
         tracePoly(g, terrain.northWater.points);
         g.clip();
-        const sea = g.createLinearGradient(0, this.W.WORLD.minY, 0, RIDGE_Y);
-        sea.addColorStop(0, "#142d47"); sea.addColorStop(0.55, "#17485d"); sea.addColorStop(1, "#20576c");
+        const sea = g.createLinearGradient(0, this.W.WORLD.minY, 0, CANAL_Y + 60);
+        sea.addColorStop(0, "#142d47"); sea.addColorStop(0.55, "#17485d"); sea.addColorStop(1, "#185263");
         g.fillStyle = sea;
         g.fillRect(x0, y0, CHUNK, CHUNK);
         g.beginPath();
@@ -1122,6 +1182,57 @@
             g.fillRect(x + value * 9, y + value * 9, 5 + value * 13, 2);
           }
         }
+        g.restore();
+      }
+      // Closed East Highway Bridge extending OVERPASS HWY seamlessly across the SE ocean edge!
+      const eb = terrain.eastBridge;
+      if (eb && x0 < eb.x + eb.w + 20 && x0 + CHUNK > eb.x - 20 && y0 < eb.y + eb.h + 36 && y0 + CHUNK > eb.y - 24) {
+        g.save();
+        // Water shadow & concrete support piers beneath the eastern span
+        g.fillStyle = "rgba(8, 12, 24, 0.45)";
+        g.fillRect(eb.x + 250, eb.y + eb.h, eb.w - 250, 22);
+        for (let px = eb.x + 310; px < eb.x + eb.w - 40; px += 150) {
+          g.fillStyle = "#2f3348"; g.fillRect(px - 10, eb.y + eb.h - 2, 20, 28);
+          g.fillStyle = "rgba(177,218,207,0.35)"; g.fillRect(px - 14, eb.y + eb.h + 22, 28, 4);
+        }
+        // Asphalt deck continuing OVERPASS HWY seamlessly across QUAY LINK (x=13340..13456)
+        const curbStart = eb.x + 58;
+        g.fillStyle = "#1f1d2e";
+        g.fillRect(eb.x, eb.y, eb.w, eb.h);
+        g.fillStyle = "#2a273c";
+        g.fillRect(eb.x, eb.y + 8, eb.w, eb.h - 16);
+        // Side concrete curbs & steel guardrails start cleanly at the east edge of QUAY LINK
+        g.fillStyle = "#524c6b";
+        g.fillRect(curbStart, eb.y - 8, eb.w - 58, 12);
+        g.fillRect(curbStart, eb.y + eb.h - 4, eb.w - 58, 12);
+        g.fillStyle = "#8a859e";
+        g.fillRect(curbStart, eb.y - 8, eb.w - 58, 3);
+        g.fillRect(curbStart, eb.y + eb.h + 5, eb.w - 58, 3);
+        // Expansion joints & dashed yellow highway centerline
+        g.fillStyle = "rgba(12,10,20,0.42)";
+        for (let jx = eb.x + 260; jx < eb.x + eb.w; jx += 92) g.fillRect(jx, eb.y + 4, 3, eb.h - 8);
+        g.strokeStyle = "rgba(249,224,132,0.58)"; g.lineWidth = 3; g.setLineDash([20, 18]);
+        g.beginPath(); g.moveTo(curbStart, eb.y + eb.h / 2); g.lineTo(eb.x + eb.w, eb.y + eb.h / 2); g.stroke();
+        g.setLineDash([]);
+        // Full-width yellow/black hazard jersey barrier & sawhorses closing the bridge!
+        const bx = eb.barrierX;
+        g.fillStyle = "rgba(0,0,0,0.45)";
+        g.fillRect(bx + 4, eb.y + 6, 16, eb.h - 12);
+        g.fillStyle = "#2b2833";
+        g.fillRect(bx, eb.y + 4, 14, eb.h - 8);
+        for (let sy = eb.y + 8; sy < eb.y + eb.h - 10; sy += 16) {
+          g.fillStyle = "#ffbd59";
+          g.fillRect(bx + 2, sy, 10, 8);
+          g.fillStyle = "#1c1926";
+          g.fillRect(bx + 2, sy + 8, 10, 8);
+        }
+        // Subtle "CLOSED" painted stencil on the approach deck
+        g.save();
+        g.translate(bx - 30, eb.y + eb.h / 2);
+        g.rotate(-Math.PI / 2);
+        g.font = "bold 16px monospace"; g.textAlign = "center"; g.fillStyle = "rgba(255,189,89,0.68)";
+        g.fillText("CLOSED", 0, 5);
+        g.restore();
         g.restore();
       }
       g.restore();

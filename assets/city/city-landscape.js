@@ -53,11 +53,11 @@ window.CityLandscape = (() => {
       [6306, -87], [7114, -195], [7980, -218], [8628, -200], [9388, -155],
     ];
     const southKnots = [
-      [572, 4142], [1220, 4150], [2086, 4114], [2894, 4168],
-      [3558, 4139], [4600, 4172], [5642, 4140], [6306, 4164],
-      [7114, 4132], [7980, 4172], [8632, 4134], [9388, 4158],
-      [10044, 4174], [11568, 4168], [12500, 4136], [13398, 4144],
-    ].map(([x, y]) => [x, Math.min(y, terrain.southShoreY(x) - 50)]);
+      [572, 4166], [1220, 4172], [2086, 4158], [2894, 4178],
+      [3558, 4162], [4600, 4178], [5642, 4164], [6306, 4174],
+      [7114, 4158], [7980, 4176], [8632, 4158], [9388, 4172],
+      [10044, 4178], [11568, 4174], [12500, 4160], [13398, 4164],
+    ].map(([x, y]) => [x, Math.max(4150, Math.min(y, terrain.southShoreY(x) - 92))]);
     const horizontal = {
       "RIDGE PROMENADE": [westLink, eastX],
       "NORTH CROSSTOWN": [westLink, eastX],
@@ -92,8 +92,8 @@ window.CityLandscape = (() => {
 
     const paths = [
       { name: "North Bluff Road", width: 82, points: curve(northKnots) },
-      { name: "Harbor Service Road", width: 56, points: curve(southKnots)
-        .map(([x, y]) => [x, Math.min(y, terrain.southShoreY(x) - 50)]) },
+      { name: "Harbor Service Road", width: 52, points: curve(southKnots)
+        .map(([x, y]) => [x, Math.max(4150, Math.min(y, terrain.southShoreY(x) - 92))]) },
       { name: "Upper Terrace Road", width: 74, points: curve([
         [9388, 580], [9370, 740], [9680, 914], [10180, 850], [10820, 972],
         [11568, 1100], [12060, 1136], [12690, 1110], [13100, 1125], [13398, 1134],
@@ -127,7 +127,7 @@ window.CityLandscape = (() => {
       .map((v) => [v.x + v.w / 2, h.y + h.h / 2, v.w, h.h]));
 
     const waterfront = terrain.southBank.filter(([x]) => x >= -1150 && x <= 13430)
-      .map(([x, y]) => [x, y - 46]);
+      .map(([x, y]) => [x, y - 58]);
 
     return { paths, stops, junctions, waterfront };
   }

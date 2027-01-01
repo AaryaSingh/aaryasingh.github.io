@@ -15,14 +15,16 @@ window.createCityTerrain = function createCityTerrain({
     [10220, 642], [10850, 571], [11370, 643], [11850, 706], [12390, 617],
     [12900, 496], [13300, 552], [13560, 751], [13695, 1055], [13715, 1380],
     [13810, 1650], [13990, 1890], [14035, 2140], [13960, 2390], [13840, 2680],
-    [13730, 3040], [13835, 3360], [13935, 3630], [13800, 3920], [13670, canalY - 50],
-    [right, canalY + 40],
+    [13730, 3040], [13835, 3360], [13935, 3630], [13800, 3920], [13670, 4120],
+    [13665, canalY + 145], [right, canalY + 190],
   ]);
   const quayAnchors = [...bridges, ...piers].map(({ x, w }) => [x - 64, x + w + 64]);
+  const SHORE_EXTEND = 52;
+  const maxShoreY = canalY + SHORE_EXTEND;
   const coves = [
-    [-1510, 620, 217], [-650, 515, 120], [1890, 460, 107], [3375, 320, 96],
-    [5030, 380, 105], [6930, 400, 111], [8870, 390, 109], [10870, 680, 116],
-    [11970, 350, 73], [13220, 350, 102],
+    [-1510, 620, 128], [-650, 515, 72], [1890, 460, 58], [3375, 320, 52],
+    [5030, 380, 56], [6930, 400, 62], [8870, 390, 58], [10870, 680, 64],
+    [11970, 350, 44], [13220, 350, 54],
   ];
   const deepestCove = Math.max(...coves.map(([, , depth]) => depth));
   function southShoreY(x) {
@@ -36,7 +38,7 @@ window.createCityTerrain = function createCityTerrain({
       const gap = Math.max(start - x, x - end, 0);
       if (gap < 150) protection = Math.min(protection, (gap / 150) ** 2);
     }
-    return canalY - inlet * protection;
+    return canalY + (SHORE_EXTEND - inlet) * protection;
   }
   const southBank = [];
   for (let x = left; x <= right + 48; x += 28) southBank.push([x, southShoreY(x)]);
@@ -112,17 +114,29 @@ window.createCityTerrain = function createCityTerrain({
     const seed = (index + 1) * 1.7 + island.x * 0.001;
     return [island.id, shape(organicIslandPoly(island.x, island.y, island.w, island.h, seed, 6, 22))];
   }));
+  // Organic L-shaped coastal land bridge connecting Ironcrag Foothills south then east to Driftwood Cove!
+  const westIsthmus = shape(window.CityLandscape.curve([
+    [-1660, 4050], [-1690, 4760], [-1640, 5620], [-1560, 6460], [-1460, 6890],
+    [-1160, 7090], [-560, 7100], [60, 7040], [490, 6900],
+    [540, 6500], [160, 6360], [-480, 6340], [-840, 6220],
+    [-910, 5580], [-860, 4820], [-810, 4050],
+  ], 58));
+  const westTrail = window.CityLandscape.curve([
+    [-1240, 4120], [-1255, 4860], [-1245, 5680], [-1195, 6480],
+    [-960, 6720], [-360, 6720], [210, 6700], [520, 6680],
+  ], 64);
   const pierShapes = piers.map(({ x, y, w, h }) => shape([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]));
-  const landShapes = [...islandShapes.values()];
+  const landShapes = [...islandShapes.values(), westIsthmus];
   const boatObstacles = [...pierShapes, ...landShapes];
-  const decks = [...bridges, ...piers];
+  const EAST_BRIDGE = { x: 13398, y: 3980, w: 800, h: 126, barrierX: 13736 };
+  const decks = [...bridges, ...piers, { x: EAST_BRIDGE.x, y: EAST_BRIDGE.y, w: EAST_BRIDGE.barrierX - EAST_BRIDGE.x, h: EAST_BRIDGE.h }];
   const rectContains = (box, x, y, margin = 0) => x >= box.x + margin && x <= box.x + box.w - margin &&
     y >= box.y && y <= box.y + box.h;
   const mountainFaceX = (y) => MOUNTAIN_X + 13 + Math.sin(y * 0.018) * 12 + Math.sin(y * 0.006) * 22 + Math.sin(y * 0.0026) * 29;
 
   function nearNorthWater(x, y, padding = 0) {
     return y < -230 + padding || (x > 9080 - padding && y < 880 + padding) ||
-      (x > 13360 - padding && y < canalY + 54 + padding);
+      (x > 13360 - padding && y < maxShoreY + 90 + padding);
   }
 
   function oceanAt(x, y) {
@@ -131,7 +145,9 @@ window.createCityTerrain = function createCityTerrain({
 
   function onDeck(x, y) {
     if (x < world.minX || x > world.w || y < world.minY || y > world.h) return false;
-    if (y < canalY && (y < canalY - deepestCove || y < southShoreY(x))) {
+    if (x >= EAST_BRIDGE.x && x < EAST_BRIDGE.barrierX && y >= EAST_BRIDGE.y + 6 && y <= EAST_BRIDGE.y + EAST_BRIDGE.h - 6) return true;
+    if (contains(westIsthmus, x, y)) return true;
+    if (y < maxShoreY && (y < maxShoreY - deepestCove || y < southShoreY(x))) {
       if (x < mountainFaceX(y) || oceanAt(x, y)) return false;
       return !contains(lakeWater, x, y) || rectContains(lakeBridge, x, y) || contains(lakeIslet, x, y);
     }
@@ -140,7 +156,14 @@ window.createCityTerrain = function createCityTerrain({
 
   function constrainLand(entity, radius) {
     if (entity.y < canalY) entity.x = Math.max(entity.x, mountainFaceX(entity.y) + radius);
-    if (nearNorthWater(entity.x, entity.y, radius)) nudge(entity, northWater, radius + 1, false);
+    const onEastBridge = entity.x >= EAST_BRIDGE.x - radius &&
+      entity.y >= EAST_BRIDGE.y + 6 && entity.y <= EAST_BRIDGE.y + EAST_BRIDGE.h - 6;
+    if (onEastBridge) {
+      entity.x = Math.min(entity.x, EAST_BRIDGE.barrierX - radius);
+      entity.y = Math.max(EAST_BRIDGE.y + 6 + radius, Math.min(entity.y, EAST_BRIDGE.y + EAST_BRIDGE.h - 6 - radius));
+    } else if (nearNorthWater(entity.x, entity.y, radius)) {
+      nudge(entity, northWater, radius + 1, false);
+    }
     if (entity.flying) return;
     if (inBounds(entity.x, entity.y, lakeWater, radius) && !rectContains(lakeBridge, entity.x, entity.y, radius * 0.5)) {
       if (inBounds(entity.x, entity.y, lakeIslet, 36) &&
@@ -150,7 +173,7 @@ window.createCityTerrain = function createCityTerrain({
         nudge(entity, lakeWater, radius, false);
       }
     }
-    if (entity.y + radius < canalY - deepestCove) return;
+    if (entity.y + radius < maxShoreY - deepestCove) return;
     const shore = southShoreY(entity.x);
     if (entity.y + radius < shore) return;
     const deck = decks.find((pad) => rectContains(pad, entity.x, entity.y, radius * 0.55));
@@ -165,12 +188,20 @@ window.createCityTerrain = function createCityTerrain({
       if (!inBounds(entity.x, entity.y, land, 48)) continue;
       const edge = edgeAt(land, entity.x, entity.y);
       if (!edge.inside && edge.distance > 48) continue;
+      // Seamless union: allow crossing freely where westIsthmus meets Driftwood Cove or the foothills!
+      const testX = edge.x + edge.dx * radius, testY = edge.y + edge.dy * radius;
+      const insideAnyOther = landShapes.some((other) => other !== land && contains(other, entity.x, entity.y));
+      const northThroat = land === westIsthmus && entity.y < southShoreY(entity.x) + 18;
+      if (insideAnyOther || northThroat) continue;
       if (!edge.inside || edge.distance < radius) {
-        entity.x = edge.x + edge.dx * radius;
-        entity.y = edge.y + edge.dy * radius;
+        if (edge.y <= southShoreY(edge.x) + 4 && land === westIsthmus) continue;
+        if (landShapes.some((other) => other !== land && contains(other, testX, testY))) continue;
+        entity.x = testX;
+        entity.y = testY;
       }
       return;
     }
+    if (entity.y >= southShoreY(entity.x) - radius && contains(westIsthmus, entity.x, entity.y)) return;
     entity.y = shore - radius;
   }
 
@@ -192,6 +223,6 @@ window.createCityTerrain = function createCityTerrain({
     return { x: edge.x + edge.dx * 22, y: edge.y + edge.dy * 22 };
   }
 
-  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, lakeWater, lakeIslet, lakeBridge, islandShapes,
+  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, maxShoreY, shoreExtend: SHORE_EXTEND, eastBridge: EAST_BRIDGE, westIsthmus, westTrail, lakeWater, lakeIslet, lakeBridge, islandShapes,
     mountainFaceX, onDeck, constrainLand, resolveBoat, islandLanding };
 };

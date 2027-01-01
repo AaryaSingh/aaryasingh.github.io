@@ -401,9 +401,24 @@ window.expandPirateCity = function expandPirateCity(world) {
     { id: "ferry-lantern", name: "Far Lantern", x: 6810, y: 7750, color: lantern },
   ];
 
+  const westSpitTrees = [
+    [-1560, 4520, 26, "pine"], [-990, 4580, 24, "pine"],
+    [-1540, 5180, 27, "pine"], [-980, 5260, 25, "teal"],
+    [-1490, 5940, 26, "teal"], [-990, 5920, 24, "gold"],
+    [-1390, 6500, 25, "gold"], [-840, 6940, 24, "sakura"],
+    [-260, 6940, 26, "gold"], [140, 6900, 24, "sakura"],
+    [-420, 6450, 24, "gold"], [60, 6460, 23, "sakura"],
+  ];
+  for (const [x, y, r, kind] of westSpitTrees) TREES.push({ x, y, r, kind });
+
   const districtById = new Map(DISTRICTS.map((entry) => [entry.id, entry]));
   const outerHarbor = { id: "outer-harbor", name: "Outer Harbor", color: "#81ded8" };
   function edgeDistrict(x, y) {
+    if (y >= 4200 && y <= 7150 && x >= -1720 && x <= 560 && (x <= -820 || y >= 6240)) {
+      return y < 5600
+        ? { id: "west-foothills", name: "Ironcrag Foothills", color: "#89b88e" }
+        : { id: "driftwood-causeway", name: "Driftwood Causeway", color: "#5ce1d6" };
+    }
     if (y >= 6200) return outerHarbor;
     if (x < -1700) return { id: "ironcrag", name: "Ironcrag Peaks", color: "#b7c9d9" };
     if (x < 0) return districtById.get(y < RIDGE_Y ? "mirror-lake" : "west-foothills");

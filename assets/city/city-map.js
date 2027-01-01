@@ -27,13 +27,21 @@ window.CityMap = class CityMap {
     ctx.fillStyle = "#102e46";
     ctx.fillRect(minX, minY, spanW, spanH);
     const tint = landscape.tintMap(WORLD, CANAL_Y);
+    const maxShoreY = terrain.maxShoreY || (CANAL_Y + 52);
     ctx.save();
-    ctx.beginPath(); ctx.rect(minX, minY, spanW, CANAL_Y - minY); ctx.clip();
+    ctx.beginPath(); ctx.rect(minX, minY, spanW, maxShoreY - minY); ctx.clip();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(tint.canvas, tint.x, tint.y, tint.w, tint.h);
     ctx.restore();
-    landscape.mountains(ctx, terrain, { x: minX, y: minY, size: CANAL_Y - minY, canalY: CANAL_Y });
+    landscape.mountains(ctx, terrain, { x: minX, y: minY, size: maxShoreY - minY, canalY: CANAL_Y });
     const { organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
+
+    // Warm sandy Grand Harbor beach band behind the shoreline, matching live chunks
+    ctx.save();
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    landscape.path(ctx, terrain.southBank);
+    ctx.lineWidth = 140; ctx.strokeStyle = "#d9ba84"; ctx.stroke();
+    ctx.restore();
 
     tracePoly(ctx, terrain.southWater.points);
     ctx.fillStyle = "#14384c"; ctx.fill();
@@ -42,7 +50,7 @@ window.CityMap = class CityMap {
     ctx.lineWidth = 82; ctx.strokeStyle = "#2e707a"; ctx.stroke();
     ctx.restore();
     landscape.path(ctx, streets.waterfront);
-    ctx.strokeStyle = "#997468"; ctx.lineWidth = 48; ctx.stroke();
+    ctx.strokeStyle = "#997468"; ctx.lineWidth = 40; ctx.stroke();
 
     // Organic Northwest Mirror Lake + stone rim + rounded Echo Pine Islet + footbridge
     if (LAKE) {
@@ -57,6 +65,26 @@ window.CityMap = class CityMap {
       ctx.fillStyle = "#3f7a5b"; ctx.fill();
       const bridge = terrain.lakeBridge;
       ctx.fillStyle = "#9a765f"; ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
+    }
+    // Organic L-shaped land bridge connecting Ironcrag Foothills to Driftwood Cove!
+    if (terrain.westIsthmus) {
+      const grad = ctx.createLinearGradient(0, 4200, 0, 6900);
+      grad.addColorStop(0, "#4a6150");
+      grad.addColorStop(0.55, "#87906c");
+      grad.addColorStop(1, "#e0b878");
+      tracePoly(ctx, terrain.westIsthmus.points);
+      ctx.save();
+      ctx.lineWidth = 52; ctx.strokeStyle = "rgba(86,206,208,0.4)"; ctx.stroke();
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.lineWidth = 18; ctx.strokeStyle = "#f2dfb8"; ctx.stroke();
+      ctx.restore();
+      if (terrain.westTrail) {
+        ctx.save();
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        landscape.path(ctx, terrain.westTrail);
+        ctx.strokeStyle = "#a8835c"; ctx.lineWidth = 44; ctx.stroke();
+        ctx.restore();
+      }
     }
     // Organic biome-colored harbor islands matching live world polygons!
     for (const [idx, island] of ISLANDS.entries()) {
@@ -131,12 +159,20 @@ window.CityMap = class CityMap {
 
     ctx.save();
     tracePoly(ctx, terrain.northWater.points);
-    ctx.fillStyle = "#102e46"; ctx.fill(); ctx.clip();
+    ctx.fillStyle = "#14384c"; ctx.fill(); ctx.clip();
     ctx.beginPath();
     for (const [x, y] of terrain.northBank) ctx.lineTo(x, y);
     ctx.strokeStyle = "#246377"; ctx.lineWidth = 110; ctx.stroke();
     ctx.strokeStyle = "#9ec1b8"; ctx.lineWidth = 17; ctx.stroke();
     ctx.restore();
+    // Draw the closed east highway bridge over the ocean edge on Atlas & minimap!
+    if (terrain.eastBridge) {
+      const eb = terrain.eastBridge;
+      ctx.fillStyle = "#8b8391";
+      ctx.fillRect(eb.x, eb.y, eb.w, eb.h);
+      ctx.fillStyle = "#ffbd59";
+      ctx.fillRect(eb.barrierX - 10, eb.y - 12, 24, eb.h + 24);
+    }
 
     ctx.strokeStyle = "#81ded87a";
     ctx.lineWidth = 18;

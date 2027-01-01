@@ -17,20 +17,36 @@
   const STEMS = ["drums", "chords", "bass", "arp", "lead", "brass"];
   const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 
-  // Clean, spacious chord dictionary (all strictly in F minor / Ab major!)
-  // Every voicing uses open spacing so bass, chords, arp, and lead breathe cleanly.
+  // Strictly diatonic pitch classes for F natural minor / Ab major: C Db Eb F G Ab Bb
+  const SCALE_PCS = [0, 1, 3, 5, 7, 8, 10];
+  function diatonicStep(midi, steps) {
+    const oct = Math.floor(midi / 12), pc = ((midi % 12) + 12) % 12;
+    let idx = SCALE_PCS.indexOf(pc);
+    if (idx < 0) return midi;
+    idx += steps;
+    const shiftOct = Math.floor(idx / SCALE_PCS.length);
+    const wrapIdx = ((idx % SCALE_PCS.length) + SCALE_PCS.length) % SCALE_PCS.length;
+    return (oct + shiftOct) * 12 + SCALE_PCS[wrapIdx];
+  }
+
+  // Lush open-voiced chord dictionary (strictly F natural minor / Ab major!).
+  // Wide spacing keeps bass, Rhodes/string pad, arps, brass choir, and lead sparkling clear.
   const C = {
-    Fm:    [53, 56, 60, 65], // F Ab C F
-    Fm7:   [53, 56, 60, 63], // F Ab C Eb
-    Db:    [49, 53, 56, 60], // Db F Ab C (Dbmaj7)
-    DbTri: [49, 53, 56, 61], // Db F Ab Db
-    Ab:    [56, 60, 63, 68], // Ab C Eb Ab
-    Ab7:   [56, 60, 63, 67], // Ab C Eb G (Abmaj7)
-    Eb:    [51, 55, 58, 63], // Eb G Bb Eb
-    Bbm7:  [46, 53, 56, 61], // Bb F Ab Db (clean open voicing)
-    Cm:    [48, 55, 58, 63], // C G Bb Eb (Cm7 open)
+    Fm9:      [53, 56, 60, 63, 67], // F Ab C Eb G
+    Fm7:      [53, 56, 60, 63],     // F Ab C Eb
+    Dbmaj9:   [49, 53, 56, 60, 63], // Db F Ab C Eb
+    Db69:     [49, 53, 56, 58, 63], // Db F Ab Bb Eb
+    Abmaj9:   [56, 60, 63, 67, 70], // Ab C Eb G Bb
+    Abadd9:   [56, 60, 63, 68, 70], // Ab C Eb Ab Bb
+    Ebadd9:   [51, 55, 58, 65],     // Eb G Bb F
+    Eb13sus4: [51, 56, 60, 65],     // Eb Ab C F (sweeping anime/Victory-Gate suspension!)
+    Bbm9:     [46, 49, 56, 60, 65], // Bb Db Ab C F (open neo-soul voicing, zero m2 rub!)
+    Cm11:     [48, 55, 58, 63, 65], // C G Bb Eb F
   };
-  const R = { Fm: 41, Fm7: 41, Db: 37, DbTri: 37, Ab: 44, Ab7: 44, Eb: 39, Bbm7: 34, Cm: 36 };
+  const R = {
+    Fm9: 41, Fm7: 41, Dbmaj9: 37, Db69: 37, Abmaj9: 44, Abadd9: 44,
+    Ebadd9: 39, Eb13sus4: 39, Bbm9: 34, Cm11: 36,
+  };
 
   // Build crisp 16-bar chord-locked progression + strictly consonant melody!
   function buildArrangement(names, leadBars) {
@@ -58,44 +74,44 @@
     return { names, chords, bassRoot, arpPool, leadMelody };
   }
 
-  // Arrangement A — "Night Minor" (i - VI - III - VII nostalgic midnight pop)
+  // Arrangement A — "Night Minor" (lush, sweeping i9 - VImaj9 - IIImaj9 - VIIadd9 with rising lift!)
   const MINOR_BARS = [
-    "Fm7", "DbTri", "Ab", "Eb",   // Verse (0–3)
-    "Bbm7", "Fm7", "DbTri", "Eb", // Lift  (4–7)
-    "DbTri", "Eb", "Fm7", "Ab",   // Chorus(8–11)
-    "Bbm7", "DbTri", "Ab", "Eb",  // Break (12–15) -> resolves back to Fm7!
+    "Fm9", "Dbmaj9", "Abmaj9", "Ebadd9",     // Verse (0–3): atmospheric extended harmony
+    "Bbm9", "Cm11", "Dbmaj9", "Eb13sus4",    // Lift  (4–7): sweeping tension & suspension
+    "Dbmaj9", "Ebadd9", "Fm9", "Abmaj9",     // Chorus(8–11): triumphant Victory-Gate arc!
+    "Bbm9", "Cm11", "Db69", "Eb13sus4",      // Break (12–15): lush swell resolving to Fm9!
   ];
-  // Hand-written strictly consonant melody (chord tones on every strong beat!)
+  // Hand-written strictly consonant melody (chord tones on strong beats, soaring chorus leap!)
   const MINOR_LEAD = [
     // Verse (0–3): gentle call & response
-    [[0, 72, 3], [4, 75, 2], [6, 72, 2], [8, 68, 4], [12, 72, 3]],       // Fm7: C Eb C Ab C
-    [[0, 73, 4], [6, 68, 2], [8, 65, 4], [12, 68, 3]],                   // Db: Db Ab F Ab
-    [[0, 75, 3], [4, 72, 2], [6, 75, 2], [8, 77, 2], [10, 75, 2], [12, 72, 3]], // Ab: Eb C Eb F Eb C
-    [[0, 70, 4], [6, 75, 2], [8, 70, 4], [12, 67, 3]],                   // Eb: Bb Eb Bb G
-    // Lift (4–7): rising anticipation
-    [[0, 73, 3], [4, 70, 2], [6, 73, 2], [8, 68, 4], [12, 73, 3]],       // Bbm7: Db Bb Db Ab Db
-    [[0, 72, 3], [4, 75, 2], [6, 77, 2], [8, 75, 4], [12, 72, 3]],       // Fm7: C Eb F Eb C
-    [[0, 77, 3], [4, 75, 2], [6, 73, 2], [8, 68, 4], [12, 77, 3]],       // Db: F Eb Db Ab F
-    [[0, 79, 4], [6, 75, 2], [8, 75, 3], [12, 70, 3]],                   // Eb: G Eb Eb Bb
-    // Chorus (8–11): soaring catchy hook
-    [[0, 80, 3], [4, 77, 2], [6, 75, 2], [8, 77, 3], [12, 80, 3]],       // Db: Ab F Eb F Ab
-    [[0, 79, 3], [4, 75, 2], [6, 79, 2], [8, 82, 3], [12, 79, 3]],       // Eb: G Eb G Bb G
-    [[0, 80, 4], [6, 75, 2], [8, 77, 3], [12, 75, 3]],                   // Fm7: Ab Eb F Eb
-    [[0, 75, 4], [6, 72, 2], [8, 75, 4], [12, 80, 3]],                   // Ab: Eb C Eb Ab
+    [[0, 72, 3], [4, 75, 2], [6, 72, 2], [8, 68, 4], [12, 72, 3]],       // Fm9
+    [[0, 73, 4], [6, 72, 2], [8, 68, 4], [12, 72, 3]],                   // Dbmaj9
+    [[0, 75, 3], [4, 72, 2], [6, 75, 2], [8, 79, 2], [10, 77, 2], [12, 75, 3]], // Abmaj9
+    [[0, 70, 4], [6, 75, 2], [8, 77, 4], [12, 70, 3]],                   // Ebadd9
+    // Lift (4–7): rising fanfare anticipation
+    [[0, 73, 3], [4, 72, 2], [6, 77, 2], [8, 75, 4], [12, 77, 3]],       // Bbm9
+    [[0, 75, 3], [4, 79, 2], [6, 77, 2], [8, 75, 4], [12, 72, 3]],       // Cm11
+    [[0, 77, 3], [4, 75, 2], [6, 77, 2], [8, 80, 4], [12, 77, 3]],       // Dbmaj9
+    [[0, 79, 4], [6, 80, 2], [8, 82, 3], [12, 77, 3]],                   // Eb13sus4
+    // Chorus (8–11): grand sweeping hook (paired with brass choir!)
+    [[0, 80, 3], [4, 77, 2], [6, 80, 2], [8, 84, 3], [12, 80, 3]],       // Dbmaj9
+    [[0, 82, 3], [4, 79, 2], [6, 82, 2], [8, 84, 3], [12, 79, 3]],       // Ebadd9
+    [[0, 80, 4], [6, 79, 2], [8, 77, 3], [12, 75, 3]],                   // Fm9
+    [[0, 79, 3], [4, 75, 2], [6, 79, 2], [8, 82, 3], [12, 80, 3]],       // Abmaj9
     // Break (12–15): tender breather & turnaround
-    [[0, 73, 6], [8, 70, 4], [12, 68, 3]],                               // Bbm7: Db Bb Ab
-    [[0, 77, 6], [8, 68, 4], [12, 73, 3]],                               // Db: F Ab Db
-    [[0, 75, 5], [8, 72, 4], [12, 75, 3]],                               // Ab: Eb C Eb
-    [[0, 70, 4], [6, 75, 2], [8, 70, 3], [12, 67, 2], [14, 70, 2]],      // Eb: Bb Eb Bb G Bb -> Fm7!
+    [[0, 77, 6], [8, 73, 4], [12, 72, 3]],                               // Bbm9
+    [[0, 75, 6], [8, 70, 4], [12, 72, 3]],                               // Cm11
+    [[0, 77, 5], [8, 75, 4], [12, 73, 3]],                               // Db69
+    [[0, 72, 4], [6, 75, 2], [8, 77, 3], [12, 75, 2], [14, 72, 2]],      // Eb13sus4 -> Fm9!
   ];
   const PROG_MINOR = buildArrangement(MINOR_BARS, MINOR_LEAD);
 
-  // Arrangement B — "Side C Shimmer" (uplifting I - V - vi - IV in Ab major!)
+  // Arrangement B — "Side C Shimmer" (uplifting lush Imaj9 - Vadd9 - vi9 - IVmaj9!)
   const SHIMMER_BARS = [
-    "Ab", "Eb", "Fm7", "DbTri",   // Verse (0–3)
-    "Bbm7", "DbTri", "Ab", "Eb",  // Lift  (4–7)
-    "DbTri", "Ab", "Eb", "Fm7",   // Chorus(8–11)
-    "Bbm7", "Fm7", "DbTri", "Eb", // Break (12–15) -> resolves back to Ab!
+    "Abmaj9", "Ebadd9", "Fm9", "Dbmaj9",     // Verse (0–3)
+    "Bbm9", "Abadd9", "Dbmaj9", "Eb13sus4",  // Lift  (4–7)
+    "Dbmaj9", "Ebadd9", "Fm9", "Abmaj9",     // Chorus(8–11)
+    "Bbm9", "Cm11", "Db69", "Eb13sus4",      // Break (12–15) -> resolves back to Abmaj9!
   ];
   const SHIMMER_LEAD = [
     // Verse (0–3)
@@ -157,17 +173,17 @@
   function arpStepsForBar(bar, finale) {
     const sec = barSection(bar);
     if (sec === "break") return [0, 4, 8, 12];
-    if (finale && sec === "chorus") return [0, 2, 4, 6, 8, 10, 12, 14, 15];
-    if (sec === "lift") return [0, 2, 4, 8, 10, 12, 14];
+    if (sec === "chorus") return finale ? [0, 1, 2, 4, 6, 8, 10, 12, 14, 15] : [0, 2, 3, 4, 6, 8, 10, 12, 14];
+    if (sec === "lift") return [0, 2, 4, 6, 8, 10, 12, 14];
     return [0, 2, 4, 6, 8, 10, 12, 14];
   }
 
   function brassStepsForBar(bar, victory) {
     const sec = barSection(bar);
-    if (sec === "chorus") return victory ? [0, 6, 8, 10, 14] : [0, 6, 8, 14];
-    if (sec === "lift") return [0, 10];
+    if (sec === "chorus") return victory ? [0, 3, 6, 8, 10, 14] : [0, 6, 8, 12, 14];
+    if (sec === "lift") return victory ? [0, 6, 10, 12] : [0, 6, 12];
     if (sec === "break") return [0, 8];
-    return victory ? [0, 10] : [0];
+    return victory ? [0, 6, 10] : [0, 8];
   }
 
   class PirateAudio {
@@ -240,25 +256,28 @@
       this.duck.gain.value = 1;
       this.duck.connect(comp);
 
-      // Gentle clean tape echo (low feedback so old chords never blur into new bars!)
+      // Gentle clean tape echo (strictly post-fader per stem so muted/locked stems NEVER leak!)
       this.delay = ctx.createDelay(1.0);
       this.delay.delayTime.value = STEP * 3;
       const delayFilter = ctx.createBiquadFilter();
-      delayFilter.type = "lowpass"; delayFilter.frequency.value = 1950;
-      const delayFb = ctx.createGain(); delayFb.gain.value = 0.19;
-      const delayWet = ctx.createGain(); delayWet.gain.value = 0.13;
+      delayFilter.type = "lowpass"; delayFilter.frequency.value = 2150;
+      const delayFb = ctx.createGain(); delayFb.gain.value = 0.22;
+      const delayWet = ctx.createGain(); delayWet.gain.value = 0.22;
       this.delay.connect(delayFilter); delayFilter.connect(delayFb); delayFb.connect(this.delay);
       delayFilter.connect(delayWet); delayWet.connect(this.duck);
 
+      const SEND_LEVELS = { drums: 0, bass: 0, chords: 0.22, arp: 0.38, lead: 0.42, brass: 0.3 };
       for (const name of STEMS) {
         const input = ctx.createGain(); input.gain.value = 1;
         const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 600; filter.Q.value = 0.7;
         const pan = typeof ctx.createStereoPanner === "function" ? ctx.createStereoPanner() : null;
         const gain = ctx.createGain(); gain.gain.value = 0;
+        const send = ctx.createGain(); send.gain.value = SEND_LEVELS[name] || 0;
         input.connect(filter);
         if (pan) { filter.connect(pan); pan.connect(gain); } else { filter.connect(gain); }
         gain.connect(name === "drums" ? comp : this.duck);
-        this.buses[name] = { input, filter, pan, gain };
+        if (send.gain.value > 0) { gain.connect(send); send.connect(this.delay); }
+        this.buses[name] = { input, filter, pan, gain, send };
       }
 
       const staticSrc = ctx.createBufferSource(); staticSrc.buffer = this.noiseBuf; staticSrc.loop = true;
@@ -597,14 +616,17 @@
         for (const bm of bellNotes) {
           const o = this.ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(hz(bm), st);
           const g = this.env(st, Math.min(barLeft, BEAT * 0.8), 0.042, 0.008, 0.25);
-          o.connect(g); g.connect(this.buses.chords.input); g.connect(this.delay);
+          o.connect(g); g.connect(this.buses.chords.input);
           o.start(st); o.stop(st + Math.min(barLeft, BEAT * 0.85));
         }
       }
 
-      // ---- 3. BASS (strictly root & clean octave — zero clashing chromatic notes!) ----
+      // ---- 3. BASS (root, octave & diatonic fifth walk-ups for forward drive!) ----
       if (bassStepsForBar(bar).includes(s)) {
-        const note = (s === 6 || s === 14) ? root + 12 : root;
+        let note = root;
+        if (s === 6 || s === 14) {
+          note = (s === 14 && (sec === "chorus" || sec === "lift")) ? diatonicStep(root, 4) : root + 12;
+        }
         const dur = Math.min(barLeft, (s === 0 || s === 8) ? STEP * 2.1 : STEP * 1.5);
         this.playBass(st, note, Math.max(0.12, dur), s === 0 ? 0.96 : 0.74);
         this.bumpMeter("bass", s === 0 ? 0.96 : 0.74, st);
@@ -633,13 +655,14 @@
         this.playArp(st, hm, Math.min(barLeft, STEP * 1.9), 0.36, s === 9 ? 0.45 : -0.45);
       }
 
-      // ---- 5. LEAD (drops out cleanly in Break bars 12–14 for massive Chorus contrast!) ----
+      // ---- 5. LEAD (soaring melody + diatonic 3rd/6th harmony + brassy chorus double!) ----
       if (!(sec === "break" && bar < 15)) {
         for (const note of prog.leadMelody) {
           if (note.s === step) {
-            const brassyLead = this.victory || sec === "chorus";
-            this.playLead(st, note.n, Math.min(barLeft, STEP * note.d * 0.9), sec === "chorus" ? 0.96 : 0.84, this.finale || this.victory, brassyLead);
-            this.bumpMeter("lead", 0.92, st);
+            const lushHarm = sec === "chorus" || sec === "lift" || this.finale || this.victory;
+            const brassyLead = this.victory || sec === "chorus" || sec === "lift";
+            this.playLead(st, note.n, Math.min(barLeft, STEP * note.d * 0.92), sec === "chorus" ? 1.0 : 0.88, lushHarm, brassyLead);
+            this.bumpMeter("lead", 0.94, st);
           }
         }
       }
@@ -648,20 +671,31 @@
         const fm = chord[s === 0 ? 2 : 1] + 12;
         const o = this.ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(hz(fm), st);
         const g = this.env(st, Math.min(barLeft, BEAT * 1.75), 0.046, 0.08, 0.32);
-        o.connect(g); g.connect(this.buses.lead.input); g.connect(this.delay);
+        o.connect(g); g.connect(this.buses.lead.input);
         o.start(st); o.stop(st + Math.min(barLeft, BEAT * 1.8));
       }
 
-      // ---- 6. BRASS (Victory Gate FM/synth-horn harmonic stabs & swells!) ----
+      // ---- 6. BRASS (Victory Gate stacked synth-horn choir + soaring harmonic voicings!) ----
       const bSteps = brassStepsForBar(bar, this.victory);
       if (bSteps.includes(s)) {
         const nextBS = bSteps.find((bs) => bs > s) ?? STEPS_PER_BAR;
         const maxDur = Math.min(barLeft, (nextBS - s) * STEP - 0.03);
-        const shortStab = s === 6 || s === 10 || s === 14;
-        const bDur = Math.max(0.14, Math.min(maxDur, shortStab ? STEP * 1.45 : (sec === "break" ? STEP * 6 : STEP * 2.8)));
-        const bAcc = sec === "chorus" ? (this.victory ? 1.0 : 0.9) : (this.victory ? 0.84 : 0.72);
-        this.playBrassHit(st, [chord[0], chord[1], chord[2]], bDur, bAcc, this.buses.brass.input);
+        const shortStab = s === 3 || s === 6 || s === 10 || s === 14;
+        const bDur = Math.max(0.14, Math.min(maxDur, shortStab ? STEP * 1.55 : (sec === "break" ? STEP * 6.5 : STEP * 3.4)));
+        const bAcc = sec === "chorus" ? (this.victory ? 1.05 : 0.94) : (this.victory ? 0.88 : 0.78);
+        // Open 4-voice sweeping horn choir voicing: root, 5th, upper 3rd/7th/9th!
+        const choir = chord.length >= 5
+          ? [chord[0], chord[2], chord[3], chord[4]]
+          : [chord[0], chord[1], chord[2], chord[0] + 12];
+        this.playBrassHit(st, choir, bDur, bAcc, this.buses.brass.input);
         this.bumpMeter("brass", bAcc, st);
+      }
+      // Subtle Victory Gate brass-lead harmony swell locking with the chorus melody downbeat!
+      if ((sec === "chorus" || this.victory) && (s === 0 || s === 8)) {
+        const melHit = prog.leadMelody.find((n) => n.s === step);
+        if (melHit) {
+          this.playBrassHit(st, [diatonicStep(melHit.n, -2), melHit.n], Math.min(barLeft, STEP * 3.2), 0.56, this.buses.brass.input);
+        }
       }
       // TAPE LAYER 6 (brass): Fanfare upper-octave staccato brass echo stabs!
       if (this.tapes.brass && ((sec === "chorus" && (s === 4 || s === 12)) || (sec === "lift" && s === 12))) {
@@ -737,12 +771,11 @@
         body.connect(bg); bg.connect(lp);
         body.start(t); body.stop(t + dur + 0.02);
 
-        // Subtle warm analog chorus layer (only ±3 cents!)
-        const pad = this.ctx.createOscillator(); pad.type = "sine";
-        pad.frequency.setValueAtTime(f, t); pad.detune.value = i % 2 === 0 ? -3 : 3;
-        const pg = this.env(t, dur, 0.036 * accent, 0.022, dur * 0.5);
+        // Lush sweeping analog string-pad chorus layer (strictly routed into chords bus!)
+        const pad = this.ctx.createOscillator(); pad.type = wide ? "sawtooth" : "sine";
+        pad.frequency.setValueAtTime(f, t); pad.detune.value = i % 2 === 0 ? -5.5 : 5.5;
+        const pg = this.env(t, dur, (wide ? 0.022 : 0.038) * accent, wide ? 0.095 : 0.024, dur * 0.55);
         pad.connect(pg); pg.connect(lp);
-        if (wide && i === notes.length - 1) pg.connect(this.delay);
         pad.start(t); pad.stop(t + dur + 0.02);
       }
     }
@@ -772,61 +805,81 @@
       o.connect(g); o2.connect(g2); g.connect(lp); g2.connect(lp);
       if (typeof this.ctx.createStereoPanner === "function") {
         const p = this.ctx.createStereoPanner(); p.pan.value = panOffset;
-        lp.connect(p); p.connect(bus); p.connect(this.delay);
-      } else { lp.connect(bus); lp.connect(this.delay); }
+        lp.connect(p); p.connect(bus);
+      } else { lp.connect(bus); }
       o.start(t); o2.start(t); o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
     }
 
-    // Punchy FM/synth-brass horn stab with warm swelling filter envelope!
+    // Lush stacked Victory-Gate synth-brass choir with subtle lip-scoop & warm filter swell!
     playBrassHit(t, midiNotes, dur, accent, dest) {
-      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 1.05;
-      lp.frequency.setValueAtTime(480, t);
-      lp.frequency.exponentialRampToValueAtTime(2600, t + Math.min(0.032, dur * 0.3));
-      lp.frequency.exponentialRampToValueAtTime(980, t + dur);
+      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 1.1;
+      lp.frequency.setValueAtTime(420, t);
+      lp.frequency.exponentialRampToValueAtTime(3600, t + Math.min(0.038, dur * 0.28));
+      lp.frequency.exponentialRampToValueAtTime(1250, t + dur);
       lp.connect(dest);
       for (const [i, midi] of midiNotes.entries()) {
         const f = hz(midi);
         const o1 = this.ctx.createOscillator(); o1.type = "sawtooth";
-        o1.frequency.setValueAtTime(f, t); o1.detune.value = i % 2 === 0 ? -4 : 4;
-        const o2 = this.ctx.createOscillator(); o2.type = "triangle";
-        o2.frequency.setValueAtTime(f, t);
-        const g1 = this.env(t, dur, 0.036 * accent, 0.018, dur * 0.4);
-        const g2 = this.env(t, dur, 0.052 * accent, 0.014, dur * 0.42);
+        o1.frequency.setValueAtTime(f * 1.006, t);
+        o1.frequency.exponentialRampToValueAtTime(f, t + 0.022);
+        o1.detune.value = i % 2 === 0 ? -7 : 7;
+        const o2 = this.ctx.createOscillator(); o2.type = "sawtooth";
+        o2.frequency.setValueAtTime(f, t); o2.detune.value = i % 2 === 0 ? 5 : -5;
+        const o3 = this.ctx.createOscillator(); o3.type = "triangle";
+        o3.frequency.setValueAtTime(f, t);
+        const gainScale = 1 / Math.sqrt(Math.max(3, midiNotes.length));
+        const g1 = this.env(t, dur, 0.042 * accent * gainScale, 0.02, dur * 0.42);
+        const g2 = this.env(t, dur, 0.024 * accent * gainScale, 0.026, dur * 0.45);
+        const g3 = this.env(t, dur, 0.056 * accent * gainScale, 0.015, dur * 0.4);
         o1.connect(g1); g1.connect(lp);
         o2.connect(g2); g2.connect(lp);
-        o1.start(t); o2.start(t); o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03);
+        o3.connect(g3); g3.connect(lp);
+        o1.start(t); o2.start(t); o3.start(t);
+        o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03); o3.stop(t + dur + 0.03);
       }
     }
 
-    // Dead-center in-tune singing lead + optional Victory Gate brass-horn swell!
+    // Lush singing lead with diatonic 3rd harmony & sweeping brass-horn voicing (post-fader echo only!)
     playLead(t, midi, dur, accent, withHarmony = false, brassy = false) {
       const bus = this.buses.lead.input;
       const f = hz(midi);
-      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = brassy ? 1.15 : 0.8;
+      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = brassy ? 1.2 : 0.85;
       if (brassy) {
-        lp.frequency.setValueAtTime(620, t);
-        lp.frequency.exponentialRampToValueAtTime(3400, t + Math.min(0.028, dur * 0.28));
-        lp.frequency.exponentialRampToValueAtTime(1450, t + dur);
+        lp.frequency.setValueAtTime(560, t);
+        lp.frequency.exponentialRampToValueAtTime(3800, t + Math.min(0.032, dur * 0.25));
+        lp.frequency.exponentialRampToValueAtTime(1550, t + dur);
       } else {
-        lp.frequency.setValueAtTime(withHarmony ? 3100 : 2600, t);
+        lp.frequency.setValueAtTime(withHarmony ? 3200 : 2700, t);
         lp.frequency.exponentialRampToValueAtTime(1250, t + dur);
       }
-      lp.connect(bus); lp.connect(this.delay);
+      lp.connect(bus);
 
-      const main = this.ctx.createOscillator(); main.type = "triangle"; main.frequency.setValueAtTime(f, t);
-      const mg = this.env(t, dur, (brassy ? 0.115 : 0.125) * accent, brassy ? 0.018 : 0.012, 0.065);
+      const main = this.ctx.createOscillator(); main.type = "triangle";
+      main.frequency.setValueAtTime(f * 1.004, t);
+      main.frequency.exponentialRampToValueAtTime(f, t + 0.018);
+      const mg = this.env(t, dur, (brassy ? 0.115 : 0.125) * accent, brassy ? 0.018 : 0.012, 0.075);
       main.connect(mg); mg.connect(lp); main.start(t); main.stop(t + dur + 0.02);
 
-      const soft = this.ctx.createOscillator(); soft.type = "sawtooth";
-      soft.frequency.setValueAtTime(f, t); soft.detune.value = brassy ? 4.5 : 3;
-      const sg = this.env(t, dur, (brassy ? 0.056 : 0.024) * accent, brassy ? 0.022 : 0.016, 0.07);
-      soft.connect(sg); sg.connect(lp); soft.start(t); soft.stop(t + dur + 0.02);
+      // Wide stereo-feel detuned sawtooth brass layer
+      for (const det of (brassy ? [-6, 6] : [3])) {
+        const soft = this.ctx.createOscillator(); soft.type = "sawtooth";
+        soft.frequency.setValueAtTime(f, t); soft.detune.value = det;
+        const sg = this.env(t, dur, (brassy ? 0.038 : 0.024) * accent, brassy ? 0.022 : 0.016, 0.075);
+        soft.connect(sg); sg.connect(lp); soft.start(t); soft.stop(t + dur + 0.02);
+      }
 
       if (withHarmony) {
-        const h = this.ctx.createOscillator(); h.type = "sine";
-        h.frequency.setValueAtTime(hz(midi + 12), t);
-        const hg = this.env(t, dur, 0.032 * accent, 0.018, 0.08);
-        h.connect(hg); hg.connect(lp); h.start(t); h.stop(t + dur + 0.02);
+        // Automatic strictly in-key lower 3rd harmony + glistening octave top!
+        const third = diatonicStep(midi, -2);
+        const h3 = this.ctx.createOscillator(); h3.type = brassy ? "sawtooth" : "triangle";
+        h3.frequency.setValueAtTime(hz(third), t); h3.detune.value = -3.5;
+        const hg3 = this.env(t, dur, (brassy ? 0.03 : 0.04) * accent, 0.02, 0.085);
+        h3.connect(hg3); hg3.connect(lp); h3.start(t); h3.stop(t + dur + 0.02);
+
+        const h8 = this.ctx.createOscillator(); h8.type = "sine";
+        h8.frequency.setValueAtTime(hz(midi + 12), t);
+        const hg8 = this.env(t, dur, 0.026 * accent, 0.02, 0.09);
+        h8.connect(hg8); hg8.connect(lp); h8.start(t); h8.stop(t + dur + 0.02);
       }
     }
 

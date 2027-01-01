@@ -253,7 +253,9 @@
   const playerCar = { x: PLAYER_CAR_START.x, y: PLAYER_CAR_START.y, angle: PLAYER_CAR_START.angle, speed: 0, boost: 0, hornCd: 0 };
   const playerBoat = { x: PLAYER_BOAT_START.x, y: PLAYER_BOAT_START.y, angle: PLAYER_BOAT_START.angle, speed: 0, boost: 0, hornCd: 0 };
   const wakes = [];       // boat foam rings
-  const tireGlows = [];   // car taillight boost streaks
+  const tireGlows = [];   // twin angled car burnout ribbons
+  const carGhosts = [];   // faded custom-sprite dash afterimages
+  let carGhostTimer = 0;
   const scarf = Array.from({ length: 10 }, () => ({ x: SPAWN.x, y: SPAWN.y - 12 }));
   const playerTrail = [];
   const stepDust = [];
@@ -665,10 +667,21 @@
   function triggerDash() {
     if (mode !== "roam" || activeInterior || (challenge && (helpOpen || challenge.countdown > 0))) return;
     if (vehicle === "car") {
-      if (playerCar.boost > 0.1) return;
-      playerCar.boost = 0.55 + customVehicleOpts("car").tier * 0.1;
-      audio.fx("syncdash");
-      burstSparks(playerCar.x - Math.cos(playerCar.angle) * 26, playerCar.y - Math.sin(playerCar.angle) * 26, "#d4ee91", 10);
+      if (playerCar.boost > 0.14) return;
+      const bp = audio.clockInfo().beatPhase;
+      const onBeat = audio.running && (bp < 0.24 || bp > 0.76);
+      const tier = customVehicleOpts("car").tier;
+      const dur = (onBeat ? 0.72 : 0.52) + tier * 0.12;
+      playerCar.boost = dur;
+      playerCar.boostMax = dur;
+      playerCar.syncBoost = onBeat;
+      camShake = Math.max(camShake, onBeat ? 0.55 : 0.3);
+      audio.fx(onBeat ? "syncdash" : "dash");
+      const rx = playerCar.x - Math.cos(playerCar.angle) * 26;
+      const ry = playerCar.y - Math.sin(playerCar.angle) * 26;
+      const bc = onBeat ? "#79f2e6" : "#ffd166";
+      ripples.push({ x: rx, y: ry, r: 14, maxR: onBeat ? 115 : 82, speed: 340, color: bc, alpha: 0.8 });
+      burstSparks(rx, ry, bc, onBeat ? 16 : 10);
       return;
     }
     if (vehicle === "boat") {
@@ -1833,6 +1846,9 @@
     for (let i = tireGlows.length - 1; i >= 0; i--) {
       if ((tireGlows[i].life -= dt) <= 0) tireGlows.splice(i, 1);
     }
+    for (let i = carGhosts.length - 1; i >= 0; i--) {
+      if ((carGhosts[i].life -= dt) <= 0) carGhosts.splice(i, 1);
+    }
     if (playerCar.hornCd > 0) playerCar.hornCd = Math.max(0, playerCar.hornCd - dt);
     if (playerBoat.hornCd > 0) playerBoat.hornCd = Math.max(0, playerBoat.hornCd - dt);
     // Damped spring recoil for bumped moored boats!
@@ -1909,8 +1925,27 @@
       player.vx = Math.cos(playerCar.angle) * playerCar.speed;
       player.vy = Math.sin(playerCar.angle) * playerCar.speed;
       for (const s of scarf) { s.x = playerCar.x; s.y = playerCar.y - 12; }
-      if (playerCar.boost > 0 && tireGlows.length < 40) {
-        tireGlows.push({ x: playerCar.x - Math.cos(playerCar.angle) * 20, y: playerCar.y - Math.sin(playerCar.angle) * 20, life: 0.4, max: 0.4 });
+      if (playerCar.boost > 0) {
+        const ca = Math.cos(playerCar.angle), sa = Math.sin(playerCar.angle);
+        const px = -sa, py = ca;
+        const streakCol = playerCar.syncBoost ? "#79f2e6" : "#ffbd59";
+        if (tireGlows.length < 76) {
+          for (const side of [-10, 10]) {
+            tireGlows.push({
+              x: playerCar.x - ca * 22 + px * side,
+              y: playerCar.y - sa * 22 + py * side,
+              angle: playerCar.angle, life: 0.42, max: 0.42,
+              w: playerCar.syncBoost ? 18 : 13, h: playerCar.syncBoost ? 4 : 3, c: streakCol,
+            });
+          }
+        }
+        carGhostTimer -= dt;
+        if (carGhostTimer <= 0 && carGhosts.length < 6) {
+          carGhostTimer = 0.048;
+          carGhosts.push({ x: playerCar.x, y: playerCar.y, angle: playerCar.angle, life: 0.24, max: 0.24, sync: !!playerCar.syncBoost });
+        }
+      } else {
+        carGhostTimer = 0;
       }
       for (const ft of FIELD_TAPES) {
         if (state.tapes[ft.id]) continue;
@@ -2555,10 +2590,24 @@
       ctx.restore();
     }
 
-    // Drivable Neon Cruiser nitro taillight streaks
+    // High-fidelity Neon Cruiser twin burnout ribbons & faded sprite dash ghosts
     for (const tg of tireGlows) {
-      ctx.globalAlpha = (tg.life / tg.max) * 0.55;
-      ctx.fillStyle = "#d4ee91"; ctx.beginPath(); ctx.arc(tg.x, tg.y, 4, 0, Math.PI * 2); ctx.fill();
+      const a = tg.life / tg.max;
+      ctx.save();
+      ctx.globalAlpha = a * 0.62;
+      ctx.translate(tg.x, tg.y); ctx.rotate(tg.angle);
+      ctx.fillStyle = tg.c || "#d4ee91";
+      ctx.fillRect(-(tg.w || 12) / 2, -(tg.h || 3) / 2, tg.w || 12, tg.h || 3);
+      ctx.restore();
+    }
+    const cOpts = customVehicleOpts("car");
+    const carSprite = CityArt.customVehicle("car", cOpts);
+    for (const gh of carGhosts) {
+      ctx.save();
+      ctx.globalAlpha = (gh.life / gh.max) * (gh.sync ? 0.34 : 0.24);
+      ctx.translate(gh.x, gh.y); ctx.rotate(gh.angle);
+      ctx.drawImage(carSprite, -38, -24, 76, 48);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
 
@@ -2568,13 +2617,31 @@
       challenges.drawRival(ctx, challenge, challengeBounds, now);
     }
     if (playerCar.x + 80 > minX && playerCar.x - 80 < maxX && playerCar.y + 80 > minY && playerCar.y - 80 < maxY) {
-      const cOpts = customVehicleOpts("car");
       ctx.save(); ctx.translate(playerCar.x, playerCar.y); ctx.rotate(playerCar.angle);
       if (cOpts.tier >= 3 || cOpts.design === "royal" || playerCar.boost > 0) {
-        ctx.fillStyle = playerCar.boost > 0 ? "rgba(255,165,89,0.28)" : cOpts.design === "royal" ? "rgba(255,209,102,0.2)" : "rgba(121,242,230,0.2)";
-        ctx.beginPath(); ctx.ellipse(0, 1, 34, 21, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = playerCar.boost > 0
+          ? (playerCar.syncBoost ? "rgba(121,242,230,0.34)" : "rgba(255,165,89,0.3)")
+          : cOpts.design === "royal" ? "rgba(255,209,102,0.2)" : "rgba(121,242,230,0.2)";
+        ctx.beginPath(); ctx.ellipse(0, 1, 36 + (playerCar.boost > 0 ? 5 : 0), 22, 0, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.drawImage(CityArt.customVehicle("car", cOpts), -38, -24, 76, 48);
+      // Animated twin nitro exhaust flame cones during boost!
+      if (playerCar.boost > 0) {
+        const ratio = Math.min(1, playerCar.boost / (playerCar.boostMax || 0.55));
+        const flicker = 0.8 + Math.sin(now * 62) * 0.22;
+        const len = (18 + cOpts.tier * 6) * (0.55 + ratio * 0.6) * flicker;
+        const spread = cOpts.tier >= 2 ? 10 : 8;
+        for (const ey of [-spread, spread]) {
+          ctx.fillStyle = playerCar.syncBoost ? "#79f2e6" : "#ff7e3d";
+          ctx.beginPath(); ctx.moveTo(-30, ey - 4.5); ctx.lineTo(-30 - len, ey); ctx.lineTo(-30, ey + 4.5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = playerCar.syncBoost ? "#f4fffd" : "#fff4ad";
+          ctx.beginPath(); ctx.moveTo(-30, ey - 2); ctx.lineTo(-30 - len * 0.58, ey); ctx.lineTo(-30, ey + 2); ctx.closePath(); ctx.fill();
+        }
+        // Diegetic rear-bumper boost duration arc
+        ctx.strokeStyle = playerCar.syncBoost ? "#79f2e6" : "#ffd166";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(-4, 0, 34, Math.PI - ratio * 0.72, Math.PI + ratio * 0.72); ctx.stroke();
+      }
+      ctx.drawImage(carSprite, -38, -24, 76, 48);
       ctx.restore();
       if (vehicle !== "car" && Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 160) {
         ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
@@ -2991,6 +3058,24 @@
 
     if (!state.eco && !reduceMotion) {
       window.CityLandscape.drawCascadeMotion(ctx, now, { minX, maxX, minY, maxY });
+      const eb = W.terrain.eastBridge;
+      if (eb && maxX > eb.barrierX - 100 && minX < eb.barrierX + 120 && maxY > eb.y - 30 && minY < eb.y + eb.h + 30) {
+        const blink = Math.sin(now * 5.2) > 0;
+        for (const by of [eb.y + 12, eb.y + eb.h / 2, eb.y + eb.h - 12]) {
+          ctx.fillStyle = blink ? "rgba(255,189,89,0.42)" : "rgba(255,120,64,0.12)";
+          ctx.beginPath(); ctx.arc(eb.barrierX + 7, by, blink ? 14 : 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = blink ? "#ffe08a" : "#704228";
+          ctx.beginPath(); ctx.arc(eb.barrierX + 7, by, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.font = "700 10px 'Arial Rounded MT Bold', ui-rounded, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#1c162b";
+        ctx.fillRect(eb.barrierX - 38, eb.y - 30, 90, 18);
+        ctx.strokeStyle = "#ffbd59"; ctx.lineWidth = 1.5;
+        ctx.strokeRect(eb.barrierX - 38, eb.y - 30, 90, 18);
+        ctx.fillStyle = "#ffbd59";
+        ctx.fillText("BRIDGE CLOSED", eb.barrierX + 7, eb.y - 18);
+      }
     }
 
     ctx.restore();
@@ -3031,6 +3116,24 @@
     }
 
     // BAND 4: Lightweight threshold bloom -> vertical tilt-shift DoF -> pre-baked post overlay!
+    // Lightweight radial speed lines during Neon Cruiser turbo boost!
+    if (vehicle === "car" && playerCar.boost > 0 && !state.eco && !reduceMotion) {
+      const strength = Math.min(1, playerCar.boost / (playerCar.boostMax || 0.55));
+      ctx.save();
+      ctx.strokeStyle = playerCar.syncBoost ? "rgba(121,242,230,0.34)" : "rgba(255,215,120,0.28)";
+      ctx.lineWidth = 2;
+      const cxS = vw / 2, cyS = vh / 2;
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + Math.sin(now * 14 + i) * 0.08;
+        const r0 = Math.min(vw, vh) * (0.34 + (i % 3) * 0.04);
+        const r1 = r0 + 48 + strength * 58;
+        ctx.beginPath();
+        ctx.moveTo(cxS + Math.cos(ang) * r0, cyS + Math.sin(ang) * r0);
+        ctx.lineTo(cxS + Math.cos(ang) * r1, cyS + Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     gfx.drawThresholdBloom(ctx, canvas, vw, vh);
     gfx.drawTiltShiftDoF(ctx, canvas, vw, vh);
     ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
@@ -3364,7 +3467,7 @@
 
   function renderCanalWater(now, kick, minX, maxX, minY, maxY) {
     const wx0 = Math.max(WORLD.minX || 0, minX), wx1 = Math.min(WORLD.w, maxX);
-    if (minY < CANAL_Y + 42) {
+    if (minY < (W.terrain.maxShoreY || CANAL_Y) + 42) {
       ctx.beginPath();
       const swell = 9 + Math.sin(now * 2) * 3;
       for (let x = Math.floor(wx0 / 24) * 24; x <= wx1 + 24; x += 24) {
@@ -3473,6 +3576,24 @@
     }
     if (beforePlayer) drawInteriorPlayer(beatPhase);
     ctx.restore();
+    // Lightweight radial speed lines during Neon Cruiser turbo boost!
+    if (vehicle === "car" && playerCar.boost > 0 && !state.eco && !reduceMotion) {
+      const strength = Math.min(1, playerCar.boost / (playerCar.boostMax || 0.55));
+      ctx.save();
+      ctx.strokeStyle = playerCar.syncBoost ? "rgba(121,242,230,0.34)" : "rgba(255,215,120,0.28)";
+      ctx.lineWidth = 2;
+      const cxS = vw / 2, cyS = vh / 2;
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + Math.sin(now * 14 + i) * 0.08;
+        const r0 = Math.min(vw, vh) * (0.34 + (i % 3) * 0.04);
+        const r1 = r0 + 48 + strength * 58;
+        ctx.beginPath();
+        ctx.moveTo(cxS + Math.cos(ang) * r0, cyS + Math.sin(ang) * r0);
+        ctx.lineTo(cxS + Math.cos(ang) * r1, cyS + Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     gfx.drawThresholdBloom(ctx, canvas, vw, vh);
     ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
     ctx.imageSmoothingEnabled = false;
