@@ -28,6 +28,7 @@ window.CitySave = (() => {
       evidenceAired: false,
       tubeAtFinish: false,
       bureauTickets: 0,
+      arrests: 0,
       waypoint: null,
       challengeBest: {},
       arcadeBest: 0,
@@ -73,6 +74,7 @@ window.CitySave = (() => {
       if (typeof merged.evidenceAired !== "boolean") merged.evidenceAired = false;
       if (typeof merged.tubeAtFinish !== "boolean") merged.tubeAtFinish = false;
       if (typeof merged.bureauTickets !== "number") merged.bureauTickets = 0;
+      if (typeof merged.arrests !== "number" || merged.arrests < 0) merged.arrests = 0;
       if (typeof merged.waypoint !== "string") merged.waypoint = null;
       if (typeof merged.prologueSeen !== "boolean") {
         merged.prologueSeen = Object.keys(merged.captured || {}).length > 0 || !!merged.broadcasted;

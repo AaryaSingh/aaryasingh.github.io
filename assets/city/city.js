@@ -13,6 +13,7 @@
   const CHUNK = window.PIRATE_CHUNK;
   const challenges = window.CityChallenges;
   const bureau = window.CityBureau;
+  const chamber = window.CityChamber;
   const motion = window.CityMotion;
   const WIDEST_ZOOM = 0.72;
   const MARGIN_X = 70, MARGIN_Y = 90;
@@ -27,6 +28,8 @@
   const atlas = $("atlas");
   const atlasCanvas = $("atlas-canvas");
   const atlasDestination = $("atlas-destination");
+  const chamberDialog = $("chamber-dialog");
+  const chamberCanvas = $("chamber-canvas");
   const cityMap = new window.CityMap(W);
 
   const audio = new window.PirateAudio();
@@ -380,6 +383,8 @@
   let catPurr = 0;
   let bureauState = bureau.createState();
   let lastJamPct = -1;
+  let chamberRun = null;
+  let chamberLostRelay = null;
   let lastListenerText = "";
   let clueTab = false;
   let clueHits = [];
@@ -646,6 +651,13 @@
     $("look-btn").textContent = `Look: ${gfx.post.label}`;
     $("fps-chip").hidden = !state.showFps;
     $("fps-toggle-btn").textContent = state.showFps ? "Hide FPS" : "Show FPS";
+    const strikesEl = $("strikes-chip");
+    const arrests = state.arrests || 0;
+    if (strikesEl) {
+      strikesEl.hidden = state.broadcasted || arrests <= 0;
+      strikesEl.textContent = `STRIKES ${arrests}/3`;
+    }
+    bureau.syncPatrolCount(bureauState, c, state.broadcasted);
     // Simultaneous multi-quest tracker (shows ALL active quests sorted ready-to-turn-in first!)
     const activeList = QUESTS
       .map((q) => ({ q, a: activeStep(q) }))
@@ -1020,8 +1032,99 @@
   }
 
   function removeMarketPatrol() {
+    bureauState.removedIds?.add("vale");
     bureauState.units = bureauState.units.filter((unit) => unit.def.id !== "vale");
     mapDirty = true;
+  }
+
+  function triggerChamberDecoy() {
+    if (mode !== "chamber" || !chamberRun) return;
+    if (chamber.knockDecoy(chamberRun)) {
+      audio.fx("horn");
+      $("chamber-status").textContent = "Knock echoed! Guard lured—slip past now!";
+    } else if (chamberRun.decoyCd > 1.7) {
+      audio.fx("step");
+      $("chamber-status").textContent = "Too far from the guards—move closer before knocking.";
+    }
+  }
+
+  function openChamber(caughtDef, lostRelay, hardMode) {
+    keys.clear();
+    vehicle = null;
+    activeInterior = null;
+    audio.setIndoor(true);
+    audio.updateBureauHum(0.45);
+    chamberLostRelay = lostRelay;
+    chamberRun = chamber.create(hardMode);
+    mode = "chamber";
+    $("bureau-jam").hidden = true;
+    $("prompt").hidden = true;
+    $("dialogue").hidden = true;
+    $("chamber-strikes").textContent = hardMode ? "STRIKE 3/3!" : `STRIKES ${state.arrests}/3`;
+    $("chamber-sub").textContent = lostRelay
+      ? `Caught by ${caughtDef.name} · Strike 3! ${lostRelay.label} was unplugged!`
+      : `Caught by ${caughtDef.name} · Dead Air Holding · Slip out the east airlock`;
+    $("chamber-status").textContent = lostRelay
+      ? `3rd arrest knocked ${lostRelay.label} to standby. Escape & re-tune it!`
+      : "Hide behind foam wedges. Knock [E] to lure guards, reach EXIT →.";
+    $("chamber-alert-fill").style.width = "0%";
+    if (!chamberDialog.open) chamberDialog.showModal();
+  }
+
+  function finishChamber() {
+    if (chamberDialog.open) chamberDialog.close();
+    const gotGear = !!chamberRun?.gotHeadphones;
+    const lost = chamberLostRelay;
+    chamberRun = null;
+    chamberLostRelay = null;
+    mode = "roam";
+    audio.setIndoor(false);
+    audio.updateBureauHum(0);
+    audio.fx("unlock");
+    // Respawn safely at 00.00 FM Plaza with brief stealth grace so you can't be insta-re-arrested!
+    player.x = SPAWN.x;
+    player.y = SPAWN.y + 44;
+    player.facing = Math.PI / 2;
+    resetPlayerTrail(player.x, player.y);
+    bureauState.jam = 0;
+    bureauState.hum = 0;
+    bureauState.spottedName = "";
+    bureauState.hitCd = 4.5;
+    mapDirty = true;
+    syncDeckUI();
+    if (lost) {
+      showConversation([
+        { speaker: "DJ STATIC", text: gotGear ? "Smooth breakout AND you grabbed your spare phones!" : "Nice sneak job! You're back at 00.00 FM Plaza." },
+        { speaker: "DJ STATIC", text: `Bad news: the Bureau knocked ${lost.label} back to standby on your 3rd arrest. Head back and re-tune it whenever you're ready!` },
+      ]);
+    } else {
+      showDialogue("DJ STATIC", gotGear
+        ? "Clean escape AND you snagged your spare headphones! Watch those amber patrol cones—honk [H] to lure them off!"
+        : "Clean breakout from the Anechoic Chamber! Keep out of Bureau spotlights (or honk [H] to lure them off)—3 arrests shuts a relay down!");
+    }
+  }
+
+  function arrestPlayer(caughtDef) {
+    state.bureauTickets++;
+    state.arrests = (state.arrests || 0) + 1;
+    let lostRelay = null;
+    let hardMode = false;
+    if (state.arrests >= 3) {
+      hardMode = true;
+      state.arrests = 0;
+      const connected = STEM_DISTRICTS.filter((d) => state.captured[d.stem]);
+      if (connected.length > 0) {
+        lostRelay = connected[Math.floor(Math.random() * connected.length)];
+        delete state.captured[lostRelay.stem];
+        delete state.ranks[lostRelay.stem];
+        state.quests[lostRelay.stem] = "powered";
+      }
+    }
+    saveState();
+    syncDeckUI();
+    audio.fx("jam");
+    camShake = 0.75;
+    openChamber(caughtDef, lostRelay, hardMode);
   }
 
   function finishTuning({ district: d, boss: isBoss, skirmish, accuracy: acc, rank: r, passed, bestCombo }) {
@@ -2455,25 +2558,37 @@
     }
     syncGearHud();
 
+    // Anechoic Chamber stealth breakout minigame loop
+    if (mode === "chamber" && chamberRun) {
+      const input = {
+        x: (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0),
+        y: (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0) + (touchVec.active ? touchVec.y : 0),
+        dash: keys.has("shift"),
+      };
+      const res = chamber.update(chamberRun, dt, input);
+      chamber.draw(chamberCanvas, chamberRun, performance.now() / 1000);
+      $("chamber-alert-fill").style.width = `${Math.round(chamberRun.alert * 100)}%`;
+      if (res.gotGear) {
+        audio.fx("item");
+        $("chamber-status").textContent = "Grabbed your spare headphones! Now slip out EXIT →!";
+      } else if (res.caught) {
+        audio.fx("jam");
+        $("chamber-status").textContent = "Spotted! Back behind the foam wedges—try knocking [E] to lure them!";
+      }
+      if (res.escaped) finishChamber();
+      return;
+    }
+
     // Dead Air Bureau patrols, spotlight jam ramp & zero-GC AM hum
     if (!state.broadcasted && !helpOpen) {
-      const hit = bureau.update(bureauState, dt, player, { activeInterior, mode, muted: audio.muted });
+      const hit = bureau.update(bureauState, dt, player, { activeInterior, mode, inChallenge: !!challenge, muted: audio.muted });
       audio.updateBureauHum(audio.running && !activeInterior && mode === "roam" ? bureauState.hum : 0);
       if (hit) {
-        state.bureauTickets++; saveState(); audio.fx("jam"); camShake = 0.7;
-        if (vehicle === "car") {
-          playerCar.x += hit.pushX; playerCar.y += hit.pushY; playerCar.speed = 0;
-          resolveCircleCollisions(playerCar, 20); player.x = playerCar.x; player.y = playerCar.y;
-        } else if (vehicle === "boat") {
-          playerBoat.speed = -135;
-        } else {
-          player.x += hit.pushX; player.y += hit.pushY; resolveCircleCollisions(player, player.r);
-        }
-        const quip = hit.caught.quips[state.bureauTickets % hit.caught.quips.length];
-        showDialogue(hit.caught.name, quip, hit.caught.portrait);
+        arrestPlayer(hit.caught);
+        return;
       }
     } else if (bureauState.hum > 0 || bureauState.jam > 0) {
-      bureauState.hum = 0; bureauState.jam = 0; audio.updateBureauHum(0);
+      bureauState.hum = 0; bureauState.jam = 0; bureauState.spottedName = ""; audio.updateBureauHum(0);
     }
     const jamPct = Math.round(bureauState.jam * 100);
     if (jamPct !== lastJamPct) {
@@ -2481,6 +2596,7 @@
       const jm = $("bureau-jam");
       if (jamPct > 1 && mode === "roam" && !activeInterior) {
         jm.hidden = false;
+        $("bureau-jam-label").textContent = bureauState.spottedName ? `${bureauState.spottedName} · JAM` : "SIGNAL JAM";
         $("bureau-jam-fill").style.width = `${jamPct}%`;
       } else {
         jm.hidden = true;
@@ -2916,7 +3032,7 @@
           ctx.beginPath(); ctx.arc(step.x + 30, step.y - 45, 4, 0, Math.PI * 2); ctx.fill();
         }
         drawStandingCharacter(step.x, step.y, {
-          coat: rv.coat, accent: rv.color, hair: "#1a1826", headphones: false,
+          name: rv.name, coat: rv.coat, accent: rv.color, hair: "#1a1826", headphones: false,
           bob: bobR, walk: 0, dir: step.x > player.x ? -1 : 1,
         });
         const qb = Math.sin(now * 5) * 3;
@@ -3248,7 +3364,7 @@
         const bob = grooving ? -Math.abs(Math.sin(beatPhase * Math.PI * 2)) * (2.6 + kick * 1.8) : 0;
         const tilt = grooving ? Math.sin(beatPhase * Math.PI) * 0.06 : 0;
         drawStandingCharacter(o.x, o.y, {
-          coat: o.coat, accent: o.color, hair: "#1e162e", headphones: true,
+          name: o.name, coat: o.coat, accent: o.color, hair: "#1e162e", headphones: true,
           bob, tilt, walk: 0, dir: o.x > player.x ? -1 : 1,
         });
         const npcHits = activeNpcSteps(o.name);
@@ -3570,7 +3686,12 @@
 
   function drawStandingCharacter(x, y, opt) {
     const phase = opt.walk ? Math.round(Math.sin(opt.walk)) : 0;
-    const sprite = CityArt.person(opt,phase,!!opt.back);
+    let charOpt = opt;
+    if (opt.name && window.CityArt?.skinForSpeaker) {
+      const sk = CityArt.skinForSpeaker(opt.name);
+      charOpt = { ...opt, skin: sk.S, skinShade: sk.s, blush: sk.B, hair: sk.H || opt.hair };
+    }
+    const sprite = CityArt.person(charOpt, phase, !!opt.back);
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     if (opt.shadow !== false) ctx.drawImage(gfx.getBlobShadow(),-19,-6,38,16);
@@ -4153,7 +4274,9 @@
     add("boat", "vehicle", playerBoat, "Harbor Launch", "#79d8f0");
     if (!state.broadcasted) {
       for (const u of bureauState.units) {
-        add(`bureau-${u.def.id}`, "vehicle", u, u.def.name, u.def.color, { pinnable: false });
+        add(`bureau-${u.def.id}`, "bureau", u, `${u.def.name} (Bureau)`, u.def.color, {
+          pinnable: false, angle: u.scanAngle ?? u.angle, alert: !!u.alert, kind: u.def.kind,
+        });
       }
     }
     return markers;
@@ -4561,6 +4684,8 @@
     playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
     for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
     lastQuestText = null;
+    if (chamberDialog.open) chamberDialog.close();
+    chamberRun = null; chamberLostRelay = null;
     bureauState = bureau.createState(); lastJamPct = -1; $("bureau-jam").hidden = true; audio.updateBureauHum(0);
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
     resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y;
@@ -4571,6 +4696,8 @@
   $("dialogue").addEventListener("click", advanceDialogue);
   $("challenge-restart").addEventListener("click", restartChallenge);
   $("challenge-exit").addEventListener("click", () => finishChallenge());
+  $("chamber-decoy").addEventListener("click", triggerChamberDecoy);
+  chamberDialog.addEventListener("cancel", (e) => e.preventDefault());
 
   $("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDash(); });
   touchJump.addEventListener("click", triggerJump);
@@ -4602,6 +4729,13 @@
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (mode === "arcade") return;
+    if (mode === "chamber") {
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+      if (k === "escape") { e.preventDefault(); return; }
+      keys.add(k);
+      if (!e.repeat && (k === "e" || k === "h")) triggerChamberDecoy();
+      return;
+    }
     if (mode === "navigation") {
       if (!e.repeat && (k === "escape" || (k === "m" && atlas.open))) {
         e.preventDefault();

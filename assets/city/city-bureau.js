@@ -23,13 +23,14 @@ window.CityBureau = (() => {
     { id: "p_saltpine", x: -985, y: 5590, label: "Club Gazebo Post", dist: "Saltpine Reserve" },
   ];
 
-  // 2 roaming Bureau patrol units (honk [H] nearby to lure them off their route for 4.5s!)
+  // Land & harbor Bureau patrols: base duo active at 0 relays, reinforcements deploy as relays go live!
   const PATROL_DEFS = [
     {
       id: "vale",
       name: "CLERK VALE",
       kind: "jammer",
       portrait: "vale",
+      minRelays: 0,
       waypoints: [
         { x: 9660, y: 2740 },
         { x: 11260, y: 2740 },
@@ -46,8 +47,8 @@ window.CityBureau = (() => {
         worldview: "Sees pirate DJs as unpaid overtime in loud sneakers.",
       },
       quips: [
-        "Form 12-B logged! Unlicensed groove near Copper Market—pay your fine in dead air.",
-        "Do you have ANY idea how much paperwork 120 BPM creates? Move along, headphones.",
+        "Form 12-B logged! Unlicensed groove near Copper Market—off to the Anechoic Chamber.",
+        "Do you have ANY idea how much paperwork 120 BPM creates? Cuff 'em!",
         "Tip: Horn [H] blasts confuse my scanner loop. Please don't write that down.",
       ],
     },
@@ -56,6 +57,7 @@ window.CityBureau = (() => {
       name: "SIREN-4",
       kind: "sweep",
       portrait: "siren",
+      minRelays: 0,
       waypoints: [
         { x: 4100, y: 5060 },
         { x: 5150, y: 5060 },
@@ -72,9 +74,110 @@ window.CityBureau = (() => {
         worldview: "Classifies every floating radio as a channel obstruction.",
       },
       quips: [
-        "SECTOR-06 LOCK. Unauthorized hull detected past Lighthouse Channel. Stand down.",
-        "DECIBEL ADVISORY: Outer waters designated quiet-zone. Return to boardwalk.",
+        "SECTOR-06 LOCK. Unauthorized hull intercepted—transferring to Anechoic Chamber.",
+        "DECIBEL ADVISORY: Harbor arrest complete. Outer waters returned to silence.",
         "Tip: Foghorn [H] echo pings divert Siren-4's bearing off Brass Bell Isle.",
+      ],
+    },
+    {
+      id: "hush",
+      name: "AGENT HUSH",
+      kind: "jammer",
+      portrait: "vale",
+      minRelays: 1,
+      waypoints: [
+        { x: 2894, y: 2134 },
+        { x: 6306, y: 2134 },
+        { x: 6306, y: 3371 },
+        { x: 2894, y: 3371 },
+      ],
+      speed: 142,
+      coneLen: 210,
+      coneHalf: 0.43,
+      color: BUREAU_AMBER,
+      quips: [
+        "Active relay detected on Midtown Ave! Enjoy the foam walls, DJ.",
+        "Carrying unlicensed bass through Central Plaza? That's a chamber visit.",
+      ],
+    },
+    {
+      id: "buoy7",
+      name: "BUOY-7",
+      kind: "sweep",
+      portrait: "siren",
+      minRelays: 2,
+      waypoints: [
+        { x: 1850, y: 4760 },
+        { x: 3650, y: 4760 },
+        { x: 3650, y: 5350 },
+        { x: 1850, y: 5350 },
+      ],
+      speed: 124,
+      coneLen: 240,
+      coneHalf: 0.46,
+      color: BUREAU_STATIC,
+      quips: [
+        "WEST CHANNEL BREACH. Towing suspect to Bureau soundproof holding.",
+      ],
+    },
+    {
+      id: "warden03",
+      name: "WARDEN 03",
+      kind: "jammer",
+      portrait: "mute",
+      minRelays: 3,
+      waypoints: [
+        { x: 2894, y: 634 },
+        { x: 6306, y: 634 },
+        { x: 6306, y: 1686 },
+        { x: 2894, y: 1686 },
+      ],
+      speed: 148,
+      coneLen: 220,
+      coneHalf: 0.44,
+      color: BUREAU_STATIC,
+      quips: [
+        "Three live relays triggered Highlands lockdown. Report to the chamber.",
+      ],
+    },
+    {
+      id: "quietvan",
+      name: "QUIET VAN",
+      kind: "jammer",
+      portrait: "vale",
+      minRelays: 4,
+      waypoints: [
+        { x: 1220, y: 2134 },
+        { x: 2894, y: 2134 },
+        { x: 2894, y: 4043 },
+        { x: 1220, y: 4043 },
+      ],
+      speed: 152,
+      coneLen: 225,
+      coneHalf: 0.44,
+      color: BUREAU_AMBER,
+      quips: [
+        "Westside noise sweep complete. Loading contraband headphones now.",
+      ],
+    },
+    {
+      id: "sonar9",
+      name: "SONAR-9",
+      kind: "sweep",
+      portrait: "siren",
+      minRelays: 5,
+      waypoints: [
+        { x: 5750, y: 4860 },
+        { x: 8450, y: 4860 },
+        { x: 8450, y: 6100 },
+        { x: 5750, y: 6100 },
+      ],
+      speed: 132,
+      coneLen: 255,
+      coneHalf: 0.48,
+      color: BUREAU_STATIC,
+      quips: [
+        "EAST BAY LOCK. Five active stems exceeded maritime tolerance.",
       ],
     },
   ];
@@ -134,22 +237,42 @@ window.CityBureau = (() => {
     ["needle-test", "quiet-hq"],
   ];
 
+  function spawnUnit(def) {
+    return {
+      def,
+      idx: 0,
+      x: def.waypoints[0].x,
+      y: def.waypoints[0].y,
+      angle: 0,
+      lure: null,
+      alert: false,
+      sweepPhase: 0,
+    };
+  }
+
   function createState() {
     return {
       jam: 0,
       hum: 0,
       hitCd: 0,
-      units: PATROL_DEFS.map((def) => ({
-        def,
-        idx: 0,
-        x: def.waypoints[0].x,
-        y: def.waypoints[0].y,
-        angle: 0,
-        lure: null,      // { x, y, timer }
-        alert: false,
-        sweepPhase: 0,
-      })),
+      spottedName: "",
+      removedIds: new Set(),
+      units: PATROL_DEFS.filter((d) => (d.minRelays || 0) === 0).map(spawnUnit),
     };
+  }
+
+  // Scale active land & harbor patrols dynamically with the number of connected relays!
+  function syncPatrolCount(state, capturedCount, broadcasted) {
+    if (!state) return;
+    if (broadcasted) { state.units = []; return; }
+    const activeIds = new Set(state.units.map((u) => u.def.id));
+    state.units = state.units.filter((u) => !state.removedIds?.has(u.def.id) && (u.def.minRelays || 0) <= capturedCount);
+    for (const def of PATROL_DEFS) {
+      if (state.removedIds?.has(def.id)) continue;
+      if ((def.minRelays || 0) <= capturedCount && !activeIds.has(def.id)) {
+        state.units.push(spawnUnit(def));
+      }
+    }
   }
 
   function normAngle(a) {
@@ -171,11 +294,12 @@ window.CityBureau = (() => {
   }
 
   function update(state, dt, player, opts) {
-    const { activeInterior, mode, muted } = opts;
+    const { activeInterior, mode } = opts;
     if (state.hitCd > 0) state.hitCd = Math.max(0, state.hitCd - dt);
     let maxProx = 0;
     let spottedBy = null;
-    const canDetect = mode === "roam" && !activeInterior && state.hitCd <= 0 && !muted;
+    // Patrol spotlights detect the player even if audio is muted (never during interiors/challenges/cooldown).
+    const canDetect = mode === "roam" && !activeInterior && !opts.inChallenge && state.hitCd <= 0;
 
     for (const u of state.units) {
       const def = u.def;
@@ -218,14 +342,17 @@ window.CityBureau = (() => {
 
     if (spottedBy) {
       state.jam = Math.min(1, state.jam + dt * 0.72);
+      state.spottedName = spottedBy.def.name;
     } else {
       state.jam = Math.max(0, state.jam - dt * 0.55);
+      if (state.jam <= 0.02) state.spottedName = "";
     }
     state.hum = Math.min(1, Math.max(maxProx * 0.65, state.jam));
 
     if (state.jam >= 1 && spottedBy) {
       state.jam = 0;
-      state.hitCd = 2.6;
+      state.spottedName = "";
+      state.hitCd = 4.5;
       const a = Math.atan2(player.y - spottedBy.y, player.x - spottedBy.x);
       return { caught: spottedBy.def, pushX: Math.cos(a) * 145, pushY: Math.sin(a) * 145 };
     }
@@ -386,7 +513,7 @@ window.CityBureau = (() => {
 
   return {
     POSTERS, PATROL_DEFS, CLUES, POSTER_LISTENERS,
-    createState, lure, update, drawPatrol, drawPoster,
+    createState, syncPatrolCount, lure, update, drawPatrol, drawPoster,
     isClueFound, hasBroadcastEvidence, clueCount, listenersCount, drawClueBoard,
   };
 })();

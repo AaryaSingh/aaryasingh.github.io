@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="assets/site/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/city/city.css?v=20270103a">
+<link rel="stylesheet" href="assets/city/city.css?v=20270103c">
 </head>
 <body>
 <div class="app" id="app">
@@ -21,6 +21,7 @@
         <i class="dot" id="district-dot"></i>
         <span id="district-name">00.00 FM Plaza</span>
       </span>
+      <span class="chip strikes-chip" id="strikes-chip" hidden title="3 arrests cause the Dead Air Bureau to take a connected relay offline">STRIKES 0/3</span>
     </div>
     <div class="topbar-right">
       <span class="chip mono-chip" id="fps-chip" hidden>60 FPS</span>
@@ -52,7 +53,7 @@
 
   <!-- Bureau spotlight jam meter -->
   <div class="bureau-jam" id="bureau-jam" hidden aria-live="polite">
-    <span>SIGNAL JAM</span>
+    <span id="bureau-jam-label">SIGNAL JAM</span>
     <div class="bureau-jam-track"><i id="bureau-jam-fill"></i></div>
   </div>
 
@@ -120,6 +121,7 @@
         <ul class="atlas-legend" aria-label="Map symbols">
           <li><i>▲</i> You</li><li><i>○</i> Relay</li><li><i>◆</i> Place</li>
           <li><i>■</i> Subway</li><li><i>■</i> Ferry</li><li><i>◇</i> Tape</li>
+          <li><i style="color:#ff765c">⬢</i> Bureau</li>
         </ul>
       </div>
       <div class="atlas-sidebar">
@@ -133,7 +135,8 @@
           <option value="subway">Subway stations</option>
           <option value="ferry">Ferry stops</option>
           <option value="tape">Field tapes</option>
-          <option value="vehicle">Vehicles</option>
+          <option value="vehicle">Vehicles &amp; patrols</option>
+          <option value="bureau">Bureau patrols</option>
         </select>
         <label for="atlas-destination">Destination</label>
         <select id="atlas-destination"></select>
@@ -345,6 +348,28 @@
     <a href="mixtape.html" target="_blank" rel="noopener">Play Midnight Mixtape in a new tab</a>
   </dialog>
 
+  <dialog class="city-dialog chamber-dialog" id="chamber-dialog" aria-labelledby="chamber-title">
+    <header class="city-dialog-head">
+      <div>
+        <h2 id="chamber-title">Anechoic Chamber</h2>
+        <p class="eyebrow" id="chamber-sub">Dead Air Bureau Holding · Sneak out the east airlock</p>
+      </div>
+      <div class="atlas-tabs">
+        <span class="chip mono-chip strikes-chip" id="chamber-strikes">STRIKES 1/3</span>
+      </div>
+    </header>
+    <canvas id="chamber-canvas" width="640" height="400" role="img" aria-label="Anechoic chamber stealth escape room"></canvas>
+    <div class="chamber-hud">
+      <div class="chamber-alert-wrap">
+        <span>ALERT</span>
+        <div class="bureau-jam-track"><i id="chamber-alert-fill"></i></div>
+      </div>
+      <span id="chamber-status">Hide behind the foam baffles. Reach EXIT →.</span>
+      <button type="button" class="chip btn-chip" id="chamber-decoy">Knock decoy (E)</button>
+    </div>
+    <p class="chamber-tip">Move: <kbd>WASD</kbd> / <kbd>Arrows</kbd> · Slip dash: <kbd>Shift</kbd> · Lure guard: <kbd>E</kbd> or <kbd>H</kbd></p>
+  </dialog>
+
   <!-- Postcard / Broadcast Sleeve modal -->
   <section class="overlay sleeve-overlay" id="sleeve-overlay" hidden aria-labelledby="sleeve-title">
     <div class="sleeve-card">
@@ -367,16 +392,17 @@
 <script src="assets/city/city-landscape.js?v=20270102u" defer></script>
 <script src="assets/city/city-terrain.js?v=20270102m" defer></script>
 <script src="assets/city/city-world.js?v=20270103b" defer></script>
-<script src="assets/city/city-art.js?v=20270103b" defer></script>
+<script src="assets/city/city-art.js?v=20270103d" defer></script>
 <script src="assets/city/city-graphics.js?v=20270102u" defer></script>
-<script src="assets/city/city-map.js?v=20270103a" defer></script>
+<script src="assets/city/city-map.js?v=20270103d" defer></script>
 <script src="assets/city/city-challenges.js?v=20270101s" defer></script>
-<script src="assets/city/city-bureau.js?v=20270103a" defer></script>
-<script src="assets/city/city-save.js?v=20270102q" defer></script>
+<script src="assets/city/city-bureau.js?v=20270103c" defer></script>
+<script src="assets/city/city-chamber.js?v=20270103c" defer></script>
+<script src="assets/city/city-save.js?v=20270103c" defer></script>
 <script src="assets/city/city-tuner.js?v=20270102r" defer></script>
 <script src="assets/city/city-motion.js?v=20270101r" defer></script>
 <script src="assets/city/city-interiors.js?v=20270101u" defer></script>
 <script src="assets/city/city-arcade.js?v=20270101s" defer></script>
-<script src="assets/city/city.js?v=20270103b" defer></script>
+<script src="assets/city/city.js?v=20270103d" defer></script>
 </body>
 </html>

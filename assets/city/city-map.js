@@ -341,7 +341,11 @@ window.CityMap = class CityMap {
 
     const visibleMarkers = [];
     for (const marker of markers) {
-      if (atlas && filter !== "all" && marker.type !== filter) continue;
+      if (atlas && filter !== "all") {
+        if (filter === "vehicle") {
+          if (marker.type !== "vehicle" && marker.type !== "bureau") continue;
+        } else if (marker.type !== filter) continue;
+      }
       if (!atlas && marker.type === "tape" && marker.done) continue;
       const point = pixel(marker);
       if (point.x < 0 || point.y < 0 || point.x >= canvas.width || point.y >= canvas.height) continue;
@@ -387,6 +391,44 @@ window.CityMap = class CityMap {
   }
 
   drawMarker(ctx, x, y, marker, atlas) {
+    if (marker.type === "bureau") {
+      // Distinct Dead Air Bureau radar icon: directional sweep cone + dark hex shield + crimson/amber beacon!
+      const r = atlas ? 7.5 : 5;
+      const coneLen = atlas ? 20 : 14;
+      const ang = marker.angle || 0;
+      const isAlert = !!marker.alert;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, coneLen, -0.46, 0.46);
+      ctx.closePath();
+      ctx.fillStyle = isAlert ? "rgba(255, 92, 76, 0.42)" : "rgba(255, 189, 89, 0.28)";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        const px = Math.cos(a) * r, py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = isAlert ? "#ff5c4c" : "#221b2a";
+      ctx.fill();
+      ctx.strokeStyle = isAlert ? "#fff2c2" : "#ff765c";
+      ctx.lineWidth = atlas ? 2 : 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, atlas ? 2.4 : 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = isAlert ? "#1b1018" : (marker.kind === "sweep" ? "#8ec5ff" : "#ffbd59");
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     const r = atlas ? 6 : 4;
     ctx.strokeStyle = "#172434";
     ctx.lineWidth = 2;

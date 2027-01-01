@@ -1445,6 +1445,56 @@ h2 {
 .field-log li + li { margin-top: 4px; }
 .atlas-checkbox { display: flex; gap: 7px; align-items: center; }
 
+.strikes-chip {
+  border-color: rgba(255, 118, 92, 0.72);
+  background: rgba(58, 24, 28, 0.92);
+  color: #ffb8a8;
+}
+
+.city-dialog.chamber-dialog {
+  width: min(690px, calc(100vw - 24px));
+}
+#chamber-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 640 / 400;
+  border: 1.5px solid var(--line-bright);
+  border-radius: 12px;
+  background: #171422;
+}
+.chamber-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  font: 600 12px/1.3 var(--mono);
+  color: var(--dim);
+}
+.chamber-alert-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffbd59;
+  font: 700 11px/1 var(--mono);
+}
+#chamber-alert-fill { background: #ff765c; }
+.chamber-tip {
+  margin: 8px 0 0;
+  font: 12px/1.4 var(--mono);
+  color: var(--dim);
+}
+.chamber-tip kbd {
+  display: inline-block;
+  border: 1px solid #6b5e82;
+  border-radius: 5px;
+  background: #231e39;
+  color: var(--ink);
+  padding: 1px 5px;
+  font: 700 11px/1.2 var(--mono);
+}
+
 .city-dialog.transit { width: min(470px, calc(100vw - 24px)); }
 .transit p { color: var(--dim); margin: 0 0 11px; }
 .transit-stops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

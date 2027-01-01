@@ -87,7 +87,7 @@
   // Separate coat, scarf and headphone colors keep the crew readable at night.
   function person(o, phase, back) {
     const { canvas, rect, oval, line } = painter(24, 31);
-    const skin = "#ffd3a6", shade = "#c37766", hair = o.hair;
+    const skin = o.skin || "#ffd3a6", shade = o.skinShade || "#c37766", blush = o.blush || "#f4917e", hair = o.hair;
     const accent = o.accent, coat = o.coat;
     for (const s of [-1,1]) {
       const x = s<0?7:13, y=25+phase*s;
@@ -115,7 +115,7 @@
     if(!back) {
       rect(6,12,11,4,skin); rect(8,16,7,1,shade);
       rect(8,13,2,2,ink); rect(14,13,2,2,ink);
-      rect(7,15,2,1,"#f4917e"); rect(15,15,2,1,"#f4917e");
+      rect(7,15,2,1,blush); rect(15,15,2,1,blush);
       rect(10,11,2,2,hair); rect(6,11,2,2,hair);
     }
     if(o.headphones) for(const x of [3,17]) {
@@ -1113,6 +1113,31 @@
     { S: "#d39a75", s: "#a8685e", B: "#db828c", H: "#241d34", J: "#4d3b5b" },
     { S: "#98604c", s: "#70433e", B: "#bc726e", H: "#241c27", J: "#483240" },
   ];
+  const NAMED_SKINS = {
+    dj:         { S: "#bd805d", s: "#87504c", B: "#db858b", H: "#242138" },
+    hornblower: { S: "#f0b68d", s: "#d39068", B: "#f08f9b", H: "#2b4d6d" },
+    fizz:       { S: "#f1be96", s: "#d69d75", B: "#ff90a6", H: "#6e4631" },
+    vale:       { S: "#dfd0c8", s: "#bdaaa2", B: "#c89a9e", H: "#262632" },
+    mute:       { S: "#d9cecb", s: "#b3a5a4", B: "#c49c9e", H: "#242636" },
+    siren:      { S: "#b8c7dc", s: "#7b89a1", B: "#8ec5ff", H: "#1a2030" },
+  };
+  function crewVariantFor(speaker = "") {
+    let variant = 0;
+    for (const letter of String(speaker).toUpperCase()) {
+      variant = (variant * 31 + letter.codePointAt(0)) % crewPalettes.length;
+    }
+    return variant;
+  }
+  function skinForSpeaker(speaker = "") {
+    const s = String(speaker).toUpperCase();
+    if (s.includes("VALE")) return NAMED_SKINS.vale;
+    if (s.includes("SIREN")) return NAMED_SKINS.siren;
+    if (s.includes("MUTE")) return NAMED_SKINS.mute;
+    if (s.includes("STATIC")) return NAMED_SKINS.dj;
+    if (s.includes("HORNBLOWER")) return NAMED_SKINS.hornblower;
+    if (s.includes("FIZZ")) return NAMED_SKINS.fizz;
+    return crewPalettes[crewVariantFor(s)];
+  }
 
   function portrait(id, accent, crewVariant) {
     const K = "#191229", W = "#fffaf0", C = "#f6e3c2", G = "#ffd166", T = "#5ce1d6", t = "#1d5d6e", R = "#ff6b81";
@@ -1465,18 +1490,14 @@
     return sprites.get(key);
   }
   function cachedPortrait(id, accent, speaker = "") {
-    let variant = 0;
-    if (id === "crew") {
-      for (const letter of speaker.toUpperCase()) {
-        variant = (variant * 31 + letter.codePointAt(0)) % crewPalettes.length;
-      }
-    }
+    const variant = id === "crew" ? crewVariantFor(speaker) : 0;
     return cached(`px32:${id}:${accent || ""}:${variant}`, () => portrait(id, accent, variant));
   }
 
   window.CityArt = {
     skyline, stone, building, VEHICLE_CATALOG,
     portrait: cachedPortrait,
+    skinForSpeaker,
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
     customVehicle: (kind, o = {}) => {
       const key = `cv:${kind}:${o.tier || 0}:${o.paint || ""}:${o.design || ""}`;
@@ -1488,7 +1509,7 @@
     tower: () => cached("spire",spire),
     tree: (kind,i) => cached(kind+i,()=>tree(kind,i)),
     person(o,phase,back) {
-      const key=[o.coat,o.hair,o.accent,o.headphones,o.umbrella,phase,back].join("/");
+      const key=[o.coat,o.hair,o.skin||"",o.skinShade||"",o.blush||"",o.accent,o.headphones,o.umbrella,phase,back].join("/");
       return cached(key,()=>person(o,phase,back));
     },
   };
