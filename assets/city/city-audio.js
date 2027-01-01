@@ -128,11 +128,11 @@
   ];
   // Strictly consonant D Major pentatonic + chord-tone theme (0 minor-2nd/M7 clashes verified by Node!)
   const SKYLINE_LEAD = [
-    // --- A: Verse (introduce the unmistakable 00.00 FM theme!) ---
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 78, 2], [14, 74, 2]],
-    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 86, 3], [12, 81, 2], [14, 78, 2]],
-    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 4], [12, 79, 2], [14, 74, 2]],
+    // --- A: Verse (laid-back syncopated tease of the hook — room to breathe before the Chorus!) ---
+    [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 4]],                          // Dadd9: relaxed bounce hint
+    [[0, 76, 3], [3, 81, 2], [7, 85, 2], [10, 83, 2], [14, 76, 2]],                          // Aadd9: offbeat call-back
+    [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 2], [14, 78, 2]],             // Bm7: gentle rise
+    [[0, 79, 4], [6, 83, 2], [10, 86, 2], [12, 83, 2], [14, 79, 2]],                         // Gadd9: sunny breathing cadence
     // --- B: Lift (develop the 3-note rising cell step-by-step up the Royal Road!) ---
     [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 79, 2]],
     [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 88, 2], [8, 86, 4], [12, 81, 4]],
@@ -171,11 +171,11 @@
     "G6",    "Dadd9", "Asus4", "Aadd9",  // 20–23 A'' Final Hook + Turnaround -> G!
   ];
   const HYPER_LEAD = [
-    // --- A ---
-    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 79, 4]],
-    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
-    [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 81, 2], [8, 78, 4], [12, 76, 4]],
-    [[0, 71, 2], [2, 74, 1], [3, 78, 3], [6, 81, 2], [8, 83, 4], [12, 81, 4]],
+    // --- A: Verse (syncopated laid-back tease of the Royal Road hook!) ---
+    [[0, 79, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 79, 4]],
+    [[0, 81, 3], [3, 83, 2], [7, 88, 2], [10, 86, 2], [14, 81, 2]],
+    [[0, 78, 3], [4, 81, 2], [6, 85, 3], [10, 81, 2], [12, 78, 4]],
+    [[0, 71, 4], [6, 78, 2], [10, 81, 2], [12, 83, 2], [14, 81, 2]],
     // --- B ---
     [[0, 74, 2], [2, 76, 1], [3, 81, 3], [6, 86, 2], [8, 81, 4], [12, 76, 4]],
     [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
@@ -215,14 +215,23 @@
 
   function stepSwing(s) { return s % 2 === 1 ? STEP * SWING : 0; }
 
+  // Distinct drum grooves per section: 2-step verse -> 4/4 lift -> hyperpop chorus -> garage breakbeat -> double-time rush -> climax!
   function drumKicksForBar(bar, finale) {
     const sec = barSection(bar);
-    if (sec === "counter1") return [0, 3, 6, 8, 12];
-    if (sec === "counter2") return [0, 4, 8, 10, 12];
-    if (sec === "break" && bar === 20) return [0, 4, 8, 10, 12];
-    if (finale) return sec === "chorus" ? [0, 4, 8, 12, 14] : [0, 4, 8, 12];
-    if (sec === "chorus") return [0, 4, 8, 10, 12];
-    return [0, 4, 8, 12];
+    if (sec === "verse") return bar % 2 === 0 ? [0, 6, 10] : [0, 10];          // bouncy 2-step garage pocket
+    if (sec === "lift") return [0, 4, 8, 12];                                   // driving 4-on-the-floor build
+    if (sec === "counter1") return bar % 2 === 0 ? [0, 3, 10] : [0, 3, 8, 14]; // breakbeat halftime switch!
+    if (sec === "counter2") return [0, 4, 6, 10, 12, 14];                       // double-time hyperpop rush!
+    if (sec === "break") return bar === 23 ? [0, 4, 8] : [0, 4, 8, 10, 12];
+    if (finale) return [0, 4, 8, 12, 14];
+    return [0, 4, 8, 10, 12];                                                   // huge chorus drop
+  }
+
+  function drumSnaresForBar(bar) {
+    const sec = barSection(bar);
+    if (sec === "counter1") return bar % 2 === 0 ? [4, 11, 14] : [4, 12, 15];  // displaced breakbeat snare!
+    if (sec === "counter2") return [4, 12];
+    return [4, 12];
   }
 
   function bassStepsForBar(bar) {
@@ -321,19 +330,40 @@
       this.bassCurve = makeDriveCurve(3.6);
 
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : this.volume * 0.82;
+      this.master.gain.value = this.muted ? 0 : this.volume * 0.72;
       this.masterFilter = ctx.createBiquadFilter();
       this.masterFilter.type = "lowpass";
       this.masterFilter.frequency.value = 16500;
       this.masterFilter.Q.value = 0.6;
 
+      // Glue compressor + brickwall safety limiter prevent inter-sample clipping when all 6 stems + 6 tapes play!
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16; comp.knee.value = 16; comp.ratio.value = 3.5;
-      comp.attack.value = 0.006; comp.release.value = 0.18;
+      comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 3.5;
+      comp.attack.value = 0.008; comp.release.value = 0.18;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -3; limiter.knee.value = 0; limiter.ratio.value = 20;
+      limiter.attack.value = 0.002; limiter.release.value = 0.08;
       comp.connect(this.masterFilter);
-      this.masterFilter.connect(this.master);
+      this.masterFilter.connect(limiter);
+      limiter.connect(this.master);
       this.master.connect(ctx.destination);
       this.comp = comp;
+      this.limiter = limiter;
+
+      // Persistent shared waveshapers (zero per-note WaveShaperNode leaks!)
+      this.bassShaper = ctx.createWaveShaper();
+      this.bassShaper.curve = this.bassCurve;
+      this.bassShaper.oversample = "none";
+      this.bassShaperTrim = ctx.createGain();
+      this.bassShaperTrim.gain.value = 0.72;
+      this.bassShaper.connect(this.bassShaperTrim);
+
+      this.brassShaper = ctx.createWaveShaper();
+      this.brassShaper.curve = this.brassCurve;
+      this.brassShaper.oversample = "none";
+      this.brassShaperTrim = ctx.createGain();
+      this.brassShaperTrim.gain.value = 0.85;
+      this.brassShaper.connect(this.brassShaperTrim);
 
       this.duck = ctx.createGain();
       this.duck.gain.value = 1;
@@ -362,6 +392,8 @@
         if (send.gain.value > 0) { gain.connect(send); send.connect(this.delay); }
         this.buses[name] = { input, filter, pan, gain, send };
       }
+      this.bassShaperTrim.connect(this.buses.bass.input);
+      this.brassShaperTrim.connect(this.buses.brass.input);
 
       const staticSrc = ctx.createBufferSource(); staticSrc.buffer = this.noiseBuf; staticSrc.loop = true;
       const staticBp = ctx.createBiquadFilter(); staticBp.type = "bandpass"; staticBp.frequency.value = 1850; staticBp.Q.value = 0.7;
@@ -390,11 +422,11 @@
     onStep(fn) { this.onStepCallbacks.push(fn); }
     setVolume(v) {
       this.volume = Math.max(0, Math.min(1, v));
-      if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.82, this.ctx.currentTime, 0.025);
+      if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.72, this.ctx.currentTime, 0.025);
     }
     setMuted(m) {
       this.muted = !!m;
-      if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.82, this.ctx.currentTime, 0.02);
+      if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.72, this.ctx.currentTime, 0.02);
     }
     setShimmer(on) { this.shimmer = !!on; }
     setFinale(on) { this.finale = !!on; }
@@ -613,6 +645,10 @@
 
     scheduler() {
       if (!this.ctx || !this.running) return;
+      // Guard against tab-switch / timer throttling bursts causing audio-popping step floods
+      if (this.ctx.currentTime - this.nextStepTime > 0.35) {
+        this.nextStepTime = this.ctx.currentTime + 0.05;
+      }
       const ahead = 0.14;
       while (this.nextStepTime < this.ctx.currentTime + ahead) {
         this.scheduleStep(this.stepIndex, this.nextStepTime);
@@ -622,6 +658,18 @@
         this.totalSteps++;
         this.nextStepTime += STEP;
       }
+    }
+
+    // Disconnect every transient AudioNode once its source stops so the live graph stays tiny & click-free!
+    disposeOnEnd(src, ...nodes) {
+      src.onended = () => {
+        for (const n of nodes) {
+          if (n && typeof n.disconnect === "function") {
+            try { n.disconnect(); } catch {}
+          }
+        }
+        try { src.disconnect(); } catch {}
+      };
     }
 
     scheduleStep(step, t) {
@@ -636,69 +684,87 @@
 
       if (s % 4 === 0) this.bumpMeter("kick", s === 0 ? 1.0 : 0.74, t);
 
-      // ---- 1. HYPERPOP DRUMS (4/4 punchy kick + SOPHIE metallic snares + 32nd/64th trap rolls + laser zaps!) ----
+      // ---- 1. DYNAMIC SECTION DRUMS (2-step verse -> 4/4 lift -> chorus -> breakbeat -> double-time -> climax!) ----
       if (drumKicksForBar(bar, this.finale).includes(s)) {
-        this.playKick(t, s === 0 ? 1.0 : 0.88);
-        this.bumpMeter("drums", s === 0 ? 1.0 : 0.82, t);
+        this.playKick(t, s === 0 ? 1.0 : 0.86);
+        this.bumpMeter("drums", s === 0 ? 1.0 : 0.8, t);
       }
-      if (s === 4 || s === 12) {
-        this.playClap(t, sec === "chorus" ? 0.84 : 0.74);
-        this.playMetallicSnare(t, sec === "chorus" ? 0.72 : 0.56, this.buses.drums.input);
-        this.bumpMeter("drums", 0.9, t);
+      if (drumSnaresForBar(bar).includes(s)) {
+        const heavy = sec === "chorus" || sec === "break";
+        const displaced = sec === "counter1" && s > 12;
+        this.playClap(t, heavy ? 0.84 : displaced ? 0.56 : 0.7);
+        this.playMetallicSnare(t, heavy ? 0.7 : displaced ? 0.44 : 0.54, this.buses.drums.input);
+        this.bumpMeter("drums", heavy ? 0.9 : 0.74, t);
       }
-      // Straight crisp hi-hats contrasting with 32nd & 64th trap rolls every 2 bars!
-      if (sec !== "break" && s % 2 === 0) {
-        const open = s % 4 === 2 && sec !== "verse";
-        this.playHat(t, open, open ? 0.62 : 0.36);
+      // Subtle airy crash accents on Chorus drops (bars 8 & 20)
+      if ((bar === 8 || bar === 20) && s === 0) {
+        this.playNoise(t, 0.75, 0.085, 5800, "highpass", this.buses.drums.input);
       }
-      if (bar % 2 === 1 && s === 14) {
-        // 32nd-note / 64th-note erratic trap hi-hat burst!
+      // Hats adapt cleanly to each section groove
+      if (sec === "verse" && (s === 2 || s === 10 || s === 6 || s === 14)) {
+        this.playHat(t, s === 2 || s === 10, s === 2 || s === 10 ? 0.5 : 0.3);
+      } else if (sec === "counter2") {
+        this.playHat(t, s % 4 === 2, s % 2 === 0 ? 0.46 : 0.24);
+      } else if (sec !== "verse" && s % 2 === 0) {
+        const open = s % 4 === 2 && sec !== "counter1";
+        this.playHat(t, open, open ? 0.58 : 0.34);
+      }
+      // Trap 32nd/64th rolls in chorus/counter1 + crisp lift & climax fills
+      if ((sec === "chorus" || sec === "counter1") && bar % 2 === 1 && s === 14) {
         const sub = sec === "chorus" ? 4 : 3;
-        for (let i = 0; i < sub; i++) this.playHat(t + i * (STEP / sub) * 1.4, false, 0.28 + i * 0.08);
+        for (let i = 0; i < sub; i++) this.playHat(t + i * (STEP / sub) * 1.35, false, 0.25 + i * 0.07);
       }
-      if (sec === "chorus" && bar % 4 === 3 && s === 10) {
-        for (let i = 0; i < 4; i++) this.playHat(t + i * (STEP / 2), false, 0.26 + i * 0.06);
+      if ((bar === 7 || bar === 23) && s >= 10) {
+        this.playMetallicSnare(t, 0.22 + (s - 10) * 0.09, this.buses.drums.input);
       }
-      // Ear-candy laser zap / metallic glitch fill every 4 bars!
-      if ((bar % 4 === 3) && s === 15) this.playLaserZap(t, 0.52);
-      if (s === 7 && bar % 2 === 0) this.playMetallicSnare(t, 0.26, this.buses.drums.input);
+      if ((bar % 4 === 3) && s === 15) this.playLaserZap(t, 0.46);
+      if (sec === "verse" && s === 7 && bar % 2 === 0) this.playMetallicSnare(t, 0.22, this.buses.drums.input);
+      // TAPE 1 (drums): Rail Coupler glitch-IDM pitched rim/woodblock + shaker groove + blip fills!
       if (this.tapes.drums) {
-        if (s % 2 === 1) this.playNoise(t, 0.028, 0.048, 6200, "highpass", this.buses.drums.input);
-        if (s === 2 || s === 10) this.playLaserZap(t, 0.24);
+        if (s % 2 === 1) this.playNoise(t, 0.026, 0.044, 6400, "highpass", this.buses.drums.input);
+        if ([2, 5, 9, 13].includes(s)) this.playWoodRim(t, s === 5 || s === 13 ? 1180 : 880, 0.58);
+        if (bar % 2 === 1 && (s === 7 || s === 15)) this.playLaserZap(t, 0.28);
       }
 
-      // ---- 2. CHORDS (shiny bright add9/sus2/sus4/maj7 electric keys + shimmering supersaw swell!) ----
+      // ---- 2. CHORDS (shiny bright add9/sus2/sus4/G6 electric keys + shimmering supersaw swell!) ----
       const cSteps = chordStepsForBar(bar);
       if (cSteps.includes(s)) {
         const nextHitStep = cSteps.find((cs) => cs > s) ?? STEPS_PER_BAR;
         const maxDur = Math.min(barLeft, (nextHitStep - s) * STEP - 0.025);
-        const accent = s === 0 ? (sec === "chorus" ? 0.94 : 0.84) : 0.62;
-        this.playChord(t, chord, Math.max(0.18, maxDur), accent, sec === "chorus" || this.finale);
+        const accent = s === 0 ? (sec === "chorus" || sec === "break" ? 0.9 : 0.8) : 0.58;
+        this.playChord(t, chord, Math.max(0.18, maxDur), accent, sec === "chorus" || sec === "break" || this.finale);
         this.bumpMeter("chords", accent, t);
       }
-      if (this.tapes.chords && (s === 4 || s === 12)) {
-        for (const bm of [chord[1] + 12, chord[2] + 12]) {
-          const o = this.ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(hz(bm), t);
-          const g = this.env(t, Math.min(barLeft, BEAT * 0.7), 0.042, 0.005, 0.24);
-          o.connect(g); g.connect(this.buses.chords.input);
-          o.start(t); o.stop(t + Math.min(barLeft, BEAT * 0.75));
-        }
+      // TAPE 2 (chords): Sakura Rhodes sparkling cascading broken upper-structure FM bell chords!
+      if (this.tapes.chords && (s === 2 || s === 6 || s === 10 || s === 14)) {
+        const pool = prog.arpPool[bar];
+        const b1 = pool[(s / 2) % pool.length];
+        const b2 = safeHarmonyNote(b1, chord);
+        this.playBellPluck(t, b1, Math.min(barLeft, STEP * 2.4), 0.52);
+        this.playBellPluck(t + STEP * 0.5, Math.max(62, b2 + 12), Math.min(barLeft, STEP * 1.9), 0.36);
       }
 
-      // ---- 3. BASS (clipped distorted 808 + rubbery FM/acid pop, strictly root/fifth/octave!) ----
+      // ---- 3. BASS (clipped 808 + rubbery acid pop, strictly root/fifth/octave!) ----
       if (bassStepsForBar(bar).includes(s)) {
         let note = root;
-        if (s === 6 || s === 14) note = (s === 14 && (sec === "chorus" || sec === "lift")) ? fifth : root + 12;
+        if (s === 6 || s === 14) note = (s === 14 && (sec === "chorus" || sec === "lift" || sec === "counter2")) ? fifth : root + 12;
         const dur = Math.min(barLeft, (s === 0 || s === 8) ? STEP * 2.0 : STEP * 1.35);
-        this.playBass(t, note, Math.max(0.11, dur), s === 0 ? 0.96 : 0.76, s === 3 || s === 14);
-        this.bumpMeter("bass", s === 0 ? 0.96 : 0.76, t);
+        this.playBass(t, note, Math.max(0.11, dur), s === 0 ? 0.92 : 0.72, s === 3 || s === 14);
+        this.bumpMeter("bass", s === 0 ? 0.92 : 0.72, t);
       }
-      if (this.tapes.bass && s === 0 && bar % 2 === 0) {
-        const o = this.ctx.createOscillator(); o.type = "triangle"; o.frequency.setValueAtTime(hz(root + 12), t);
-        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
-        const g = this.env(t, barLeft, 0.085, 0.18, 0.4);
-        o.connect(lp); lp.connect(g); g.connect(this.buses.bass.input);
-        o.start(t); o.stop(t + barLeft + 0.04);
+      // TAPE 3 (bass): Rubbery FM octave-counterbass bounce + warm low pedal swell on even bars!
+      if (this.tapes.bass) {
+        if (s === 0 && bar % 2 === 0) {
+          const o = this.ctx.createOscillator(); o.type = "triangle"; o.frequency.setValueAtTime(hz(root + 12), t);
+          const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 390;
+          const g = this.env(t, barLeft, 0.072, 0.16, 0.38);
+          o.connect(lp); lp.connect(g); g.connect(this.buses.bass.input);
+          o.start(t); o.stop(t + barLeft + 0.03);
+          this.disposeOnEnd(o, lp, g);
+        }
+        if (s === 5 || s === 13) {
+          this.playBass(t, s === 5 ? fifth + 12 : root + 12, Math.min(barLeft, STEP * 1.25), 0.42, true);
+        }
       }
 
       // ---- 4. ARP (rapid 16th-note trance/chiptune sparkle!) ----
@@ -707,48 +773,49 @@
         const pat = (s + Math.floor(s / 4) + bar * 2) % pool.length;
         const midi = pool[pat];
         const pan = Math.sin(s * 0.9) * 0.42;
-        this.playArp(t, midi, Math.min(barLeft, STEP * (sec === "chorus" ? 0.95 : 1.45)), s % 4 === 0 ? 0.85 : 0.56, pan, sec === "chorus" || this.victory);
-        this.bumpMeter("arp", s % 4 === 0 ? 0.92 : 0.58, t);
+        this.playArp(t, midi, Math.min(barLeft, STEP * (sec === "chorus" || sec === "counter2" ? 0.95 : 1.4)), s % 4 === 0 ? 0.78 : 0.5, pan, sec === "chorus" || sec === "counter1" || this.victory);
+        this.bumpMeter("arp", s % 4 === 0 ? 0.88 : 0.54, t);
       }
-      if (this.tapes.arp && (s === 3 || s === 9 || s === 15)) {
+      // TAPE 4 (arp): Contrary-motion glistening stereo echo harp descending while main arp ascends!
+      if (this.tapes.arp && (s === 1 || s === 5 || s === 9 || s === 13)) {
         const pool = prog.arpPool[bar];
-        const rawHm = pool[(bar + s) % pool.length] + 12;
-        const hm = rawHm > 93 ? rawHm - 12 : rawHm;
-        this.playArp(t, hm, Math.min(barLeft, STEP * 1.4), 0.34, s === 9 ? 0.48 : -0.48, true);
+        const idx = (pool.length - 1) - (Math.floor(s / 4) % pool.length);
+        const hm = pool[idx] + 12 <= 93 ? pool[idx] + 12 : pool[idx];
+        this.playBellPluck(t, hm, Math.min(barLeft, STEP * 1.8), 0.36, s % 8 === 1 ? -0.58 : 0.58);
       }
 
-      // ---- 5. LEAD (complex evolving hyperpop supersaw + FM bell + safe consonant harmony!) ----
-      for (const note of prog.leadMelody) {
-        if (note.s === step) {
-          const isChorus = sec === "chorus" || this.victory;
-          const isLift = sec === "lift" || this.finale;
-          const harm = (isChorus || isLift) ? safeHarmonyNote(note.n, chord) : null;
-          this.playLead(t, note.n, Math.min(barLeft, STEP * note.d * 0.92), isChorus ? 1.0 : 0.88, harm, isChorus, isLift);
-          this.bumpMeter("lead", 0.96, t);
-        }
+      // ---- 5. LEAD (hook + counterhooks + safe consonant harmony!) ----
+      const melHit = prog.leadMelody.find((n) => n.s === step);
+      if (melHit) {
+        const isChorus = sec === "chorus" || sec === "break" || this.victory;
+        const isLift = sec === "lift" || sec === "counter2" || this.finale;
+        const harm = (isChorus || isLift) ? safeHarmonyNote(melHit.n, chord) : null;
+        this.playLead(t, melHit.n, Math.min(barLeft, STEP * melHit.d * 0.92), isChorus ? 0.94 : 0.84, harm, isChorus, isLift);
+        this.bumpMeter("lead", 0.94, t);
       }
-      if (this.tapes.lead && (s === 0 || s === 8)) {
-        const fm = chord[s === 0 ? 2 : 1] + 12;
-        const o = this.ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(hz(fm), t);
-        const g = this.env(t, Math.min(barLeft, BEAT * 1.4), 0.044, 0.05, 0.28);
-        o.connect(g); g.connect(this.buses.lead.input);
-        o.start(t); o.stop(t + Math.min(barLeft, BEAT * 1.5));
+      // TAPE 5 (lead): Singable flute/whistle countermelody answering inside breathing gaps of the lead!
+      if (this.tapes.lead && !melHit && (s === 4 || s === 8 || s === 12 || (sec === "counter1" && s === 6))) {
+        const pool = prog.arpPool[bar];
+        const noteA = pool[(bar + Math.floor(s / 4)) % pool.length];
+        const cm = noteA > 84 ? noteA - 12 : noteA;
+        this.playBellPluck(t, cm, Math.min(barLeft, STEP * (sec === "verse" ? 2.6 : 1.7)), 0.48, s === 4 ? -0.25 : 0.25);
       }
 
-      // ---- 6. BRASS (authentic multi-saw + chiff + resonant lip-sweep horn section, open voicings!) ----
+      // ---- 6. BRASS (authentic multi-saw + chiff + resonant lip-sweep horn section!) ----
       const bSteps = brassStepsForBar(bar, this.victory);
       if (bSteps.includes(s)) {
         const nextBS = bSteps.find((bs) => bs > s) ?? STEPS_PER_BAR;
         const maxDur = Math.min(barLeft, (nextBS - s) * STEP - 0.025);
         const shortStab = s === 3 || s === 6 || s === 11 || s === 14;
-        const bDur = Math.max(0.13, Math.min(maxDur, shortStab ? STEP * 1.45 : (sec === "break" ? STEP * 6.0 : STEP * 3.1)));
-        const bAcc = sec === "chorus" ? (this.victory ? 1.08 : 0.96) : (this.victory ? 0.9 : 0.82);
+        const bDur = Math.max(0.13, Math.min(maxDur, shortStab ? STEP * 1.4 : STEP * 2.9));
+        const bAcc = sec === "chorus" || sec === "break" ? (this.victory ? 0.96 : 0.86) : (this.victory ? 0.82 : 0.72);
         this.playBrassHit(t, hornVoicing(chord), bDur, bAcc, this.buses.brass.input);
         this.bumpMeter("brass", bAcc, t);
       }
-      if (this.tapes.brass && ((sec === "chorus" && (s === 4 || s === 12)) || (sec === "lift" && s === 12))) {
+      // TAPE 6 (brass): Fanfare triple-tongue stabs & octave horn calls answering the end of 4-bar phrases!
+      if (this.tapes.brass && ((bar % 2 === 1 && (s === 12 || s === 13 || s === 14)) || (sec === "counter2" && s === 10))) {
         const hv = hornVoicing(chord);
-        this.playBrassHit(t, [hv[0] + 12, hv[1] + 12], Math.min(barLeft, STEP * 1.25), 0.48, this.buses.brass.input);
+        this.playBrassHit(t, s === 14 ? [hv[1], hv[2] + 12] : [hv[0] + 12, hv[1] + 12], Math.min(barLeft, STEP * 0.95), 0.48, this.buses.brass.input);
       }
     }
 
@@ -773,16 +840,50 @@
       o.type = "sine"; o.frequency.setValueAtTime(164, t);
       o.frequency.exponentialRampToValueAtTime(52, t + 0.048);
       o.frequency.exponentialRampToValueAtTime(42, t + 0.21);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6 * accent, t + 0.003);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.56 * accent, t + 0.003);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
       o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.24);
-      this.playNoise(t, 0.014, 0.055 * accent, 2800, "highpass", bus);
+      this.disposeOnEnd(o, g);
+      this.playNoise(t, 0.014, 0.05 * accent, 2800, "highpass", bus);
+      // Smooth click-free sidechain duck using setTargetAtTime (no instantaneous jump discontinuity!)
       const duckAmt = Math.min(1, this.stemLevels.drums);
       if (duckAmt > 0.15) {
-        const dg = this.duck.gain, depth = 1 - 0.4 * duckAmt * accent;
-        dg.cancelScheduledValues(t); dg.setValueAtTime(Math.max(0.46, depth), t);
-        dg.exponentialRampToValueAtTime(1, t + 0.21);
+        const dg = this.duck.gain, depth = Math.max(0.5, 1 - 0.36 * duckAmt * accent);
+        dg.setTargetAtTime(depth, t, 0.005);
+        dg.setTargetAtTime(1, t + 0.025, 0.085);
       }
+    }
+
+    // Glitch-IDM pitched woodblock/rimshot perc for Rail Coupler tape!
+    playWoodRim(t, freq, accent) {
+      const o = this.ctx.createOscillator(); o.type = "triangle";
+      o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.62, t + 0.04);
+      const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = freq; bp.Q.value = 3.2;
+      const g = this.env(t, 0.055, 0.075 * accent, 0.001, 0.04);
+      o.connect(bp); bp.connect(g); g.connect(this.buses.drums.input);
+      o.start(t); o.stop(t + 0.065);
+      this.disposeOnEnd(o, bp, g);
+    }
+
+    // Sparkling FM bell / counter-harp voice used by cassette tape countermelodies!
+    playBellPluck(t, midi, dur, accent, panOffset = 0) {
+      const f = hz(midi);
+      const mod = this.ctx.createOscillator(); mod.type = "sine"; mod.frequency.setValueAtTime(f * 3, t);
+      const mg = this.ctx.createGain();
+      mg.gain.setValueAtTime(f * 0.85, t);
+      mg.gain.exponentialRampToValueAtTime(1, t + Math.min(dur, 0.11));
+      const car = this.ctx.createOscillator(); car.type = "sine"; car.frequency.setValueAtTime(f, t);
+      const g = this.env(t, dur, 0.068 * accent, 0.003, dur * 0.72);
+      mod.connect(mg); mg.connect(car.frequency); car.connect(g);
+      const nodes = [mod, mg, g];
+      if (panOffset !== 0 && typeof this.ctx.createStereoPanner === "function") {
+        const p = this.ctx.createStereoPanner(); p.pan.value = panOffset;
+        g.connect(p); p.connect(this.buses.arp.input); nodes.push(p);
+      } else {
+        g.connect(this.buses.chords.input);
+      }
+      mod.start(t); car.start(t); mod.stop(t + dur + 0.02); car.stop(t + dur + 0.02);
+      this.disposeOnEnd(car, ...nodes);
     }
 
     // SOPHIE-inspired pitched metallic snare ("pots & pans" crisp clang + tight body!)
@@ -790,16 +891,18 @@
       const body = this.ctx.createOscillator(); body.type = "triangle";
       body.frequency.setValueAtTime(410, t);
       body.frequency.exponentialRampToValueAtTime(195, t + 0.065);
-      const bg = this.env(t, 0.085, 0.14 * accent, 0.002, 0.055);
+      const bg = this.env(t, 0.085, 0.13 * accent, 0.002, 0.055);
       body.connect(bg); bg.connect(dest); body.start(t); body.stop(t + 0.095);
+      this.disposeOnEnd(body, bg);
 
       const mod = this.ctx.createOscillator(); mod.type = "square"; mod.frequency.value = 695;
       const mg = this.ctx.createGain(); mg.gain.value = 260;
       const clang = this.ctx.createOscillator(); clang.type = "sine"; clang.frequency.setValueAtTime(1180, t);
       clang.frequency.exponentialRampToValueAtTime(840, t + 0.09);
-      const cg = this.env(t, 0.095, 0.055 * accent, 0.001, 0.07);
+      const cg = this.env(t, 0.095, 0.05 * accent, 0.001, 0.07);
       mod.connect(mg); mg.connect(clang.frequency); clang.connect(cg); cg.connect(dest);
       mod.start(t); clang.start(t); mod.stop(t + 0.1); clang.stop(t + 0.1);
+      this.disposeOnEnd(clang, mod, mg, cg);
     }
 
     playLaserZap(t, accent) {
@@ -807,19 +910,20 @@
       o.frequency.setValueAtTime(1760, t);
       o.frequency.exponentialRampToValueAtTime(293.66, t + 0.09); // snaps down to D4!
       const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400; lp.Q.value = 2.0;
-      const g = this.env(t, 0.095, 0.048 * accent, 0.002, 0.06);
+      const g = this.env(t, 0.095, 0.044 * accent, 0.002, 0.06);
       o.connect(lp); lp.connect(g); g.connect(this.buses.drums.input);
       o.start(t); o.stop(t + 0.11);
+      this.disposeOnEnd(o, lp, g);
     }
 
     playClap(t, accent) {
       const bus = this.buses.drums.input;
-      for (let i = 0; i < 3; i++) this.playNoise(t + i * 0.007, 0.036, 0.095 * accent, 1650 + i * 240, "bandpass", bus);
-      this.playNoise(t + 0.018, 0.095, 0.11 * accent, 2400, "highpass", bus);
+      for (let i = 0; i < 3; i++) this.playNoise(t + i * 0.007, 0.036, 0.088 * accent, 1650 + i * 240, "bandpass", bus);
+      this.playNoise(t + 0.018, 0.095, 0.1 * accent, 2400, "highpass", bus);
     }
 
     playHat(t, open, accent) {
-      this.playNoise(t, open ? 0.1 : 0.026, (open ? 0.06 : 0.044) * accent, 7800, "highpass", this.buses.drums.input);
+      this.playNoise(t, open ? 0.1 : 0.026, (open ? 0.055 : 0.04) * accent, 7800, "highpass", this.buses.drums.input);
     }
 
     playNoise(t, dur, amp, freq, type, dest) {
@@ -827,6 +931,7 @@
       const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.9;
       const g = this.env(t, dur, amp, 0.002, dur * 0.8);
       src.connect(f); f.connect(g); g.connect(dest); src.start(t); src.stop(t + dur + 0.02);
+      this.disposeOnEnd(src, f, g);
     }
 
     playChord(t, notes, dur, accent, wide = false) {
@@ -835,108 +940,121 @@
       lp.frequency.setValueAtTime(wide ? 3200 : 2100, t);
       lp.frequency.exponentialRampToValueAtTime(860, t + dur);
       lp.connect(bus);
+      let lastSrc = null;
       for (const [i, midi] of notes.entries()) {
         const f = hz(midi);
         const body = this.ctx.createOscillator(); body.type = "triangle"; body.frequency.setValueAtTime(f, t);
-        const bg = this.env(t, dur, (i === 0 ? 0.072 : 0.056) * accent, 0.008, dur * 0.45);
+        const bg = this.env(t, dur, (i === 0 ? 0.068 : 0.052) * accent, 0.008, dur * 0.45);
         body.connect(bg); bg.connect(lp); body.start(t); body.stop(t + dur + 0.02);
+        this.disposeOnEnd(body, bg);
 
         const pad = this.ctx.createOscillator(); pad.type = wide ? "sawtooth" : "sine";
         pad.frequency.setValueAtTime(f, t); pad.detune.value = i % 2 === 0 ? -7 : 7;
-        const pg = this.env(t, dur, (wide ? 0.024 : 0.032) * accent, wide ? 0.018 : 0.016, dur * 0.48);
+        const pg = this.env(t, dur, (wide ? 0.022 : 0.028) * accent, wide ? 0.018 : 0.016, dur * 0.48);
         pad.connect(pg); pg.connect(lp); pad.start(t); pad.stop(t + dur + 0.02);
+        this.disposeOnEnd(pad, pg);
+        lastSrc = pad;
+      }
+      if (lastSrc) {
+        const prevEnd = lastSrc.onended;
+        lastSrc.onended = () => {
+          if (prevEnd) prevEnd();
+          try { lp.disconnect(); } catch {}
+        };
       }
     }
 
-    // Hyperpop clipped 808 + rubbery acid-FM punch!
+    // Hyperpop clipped 808 + rubbery acid-FM punch (routed into persistent shared bassShaper — zero leaks!)
     playBass(t, midi, dur, accent, acidPop = false) {
-      const bus = this.buses.bass.input;
-      const shaper = this.ctx.createWaveShaper();
-      shaper.curve = this.bassCurve;
-      shaper.oversample = "none";
-      const post = this.ctx.createGain(); post.gain.value = 0.72;
-      shaper.connect(post); post.connect(bus);
-
+      const shaper = this.bassShaper;
       const sub = this.ctx.createOscillator(); sub.type = "sine";
       sub.frequency.setValueAtTime(hz(midi) * (acidPop ? 1.04 : 1.015), t);
       sub.frequency.exponentialRampToValueAtTime(hz(midi), t + 0.028);
-      const sg = this.env(t, dur, 0.36 * accent, 0.003, 0.04);
+      const sg = this.env(t, dur, 0.34 * accent, 0.003, 0.04);
       sub.connect(sg); sg.connect(shaper); sub.start(t); sub.stop(t + dur + 0.02);
+      this.disposeOnEnd(sub, sg);
 
       const growl = this.ctx.createOscillator(); growl.type = acidPop ? "sawtooth" : "triangle";
       growl.frequency.setValueAtTime(hz(midi), t);
-      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = acidPop ? 3.8 : 1.6;
-      lp.frequency.setValueAtTime(acidPop ? 1600 : 720, t);
+      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = acidPop ? 3.5 : 1.6;
+      lp.frequency.setValueAtTime(acidPop ? 1500 : 720, t);
       lp.frequency.exponentialRampToValueAtTime(220, t + dur);
-      const g = this.env(t, dur, (acidPop ? 0.14 : 0.12) * accent, 0.003, 0.04);
+      const g = this.env(t, dur, (acidPop ? 0.13 : 0.11) * accent, 0.003, 0.04);
       growl.connect(lp); lp.connect(g); g.connect(shaper);
       growl.start(t); growl.stop(t + dur + 0.02);
+      this.disposeOnEnd(growl, lp, g);
     }
 
-    // Sparkling 16th-note trance/chiptune arpeggio!
+    // Sparkling 16th-note trance/chiptune arpeggio (auto-cleans every panner/filter/gain!)
     playArp(t, midi, dur, accent, panOffset = 0, chip = false) {
       const bus = this.buses.arp.input;
       const o = this.ctx.createOscillator(); o.type = chip ? "square" : "triangle"; o.frequency.setValueAtTime(hz(midi), t);
       const o2 = this.ctx.createOscillator(); o2.type = "sine"; o2.frequency.setValueAtTime(hz(midi) * 2, t);
-      const g = this.env(t, dur, (chip ? 0.042 : 0.078) * accent, 0.002, dur * 0.72);
-      const g2 = this.env(t, dur * 0.55, 0.026 * accent, 0.002, dur * 0.55);
+      const g = this.env(t, dur, (chip ? 0.038 : 0.072) * accent, 0.002, dur * 0.72);
+      const g2 = this.env(t, dur * 0.55, 0.024 * accent, 0.002, dur * 0.55);
       const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = chip ? 4200 : 6200;
       o.connect(g); o2.connect(g2); g.connect(lp); g2.connect(lp);
+      const cleanList = [o2, g, g2, lp];
       if (typeof this.ctx.createStereoPanner === "function") {
         const p = this.ctx.createStereoPanner(); p.pan.value = panOffset;
-        lp.connect(p); p.connect(bus);
+        lp.connect(p); p.connect(bus); cleanList.push(p);
       } else { lp.connect(bus); }
       o.start(t); o2.start(t); o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+      this.disposeOnEnd(o, ...cleanList);
     }
 
-    // TRUE synth-brass horn section: 3 detuned sawtooths + upward lip scoop + resonant formant sweep + chiff noise + soft saturation + delayed vibrato!
+    // TRUE synth-brass horn section routed into persistent shared brassShaper (zero leaks!)
     playBrassHit(t, midiNotes, dur, accent, dest) {
-      const shaper = this.ctx.createWaveShaper();
-      shaper.curve = this.brassCurve;
-      shaper.oversample = "none";
-
+      const out = dest === this.buses.brass.input ? this.brassShaper : dest;
       const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 2.6;
-      const peakCut = Math.min(4800, 3200 + accent * 1300);
+      const peakCut = Math.min(4800, 3200 + accent * 1200);
       lp.frequency.setValueAtTime(240, t);
       lp.frequency.exponentialRampToValueAtTime(peakCut, t + Math.min(0.036, dur * 0.28));
       lp.frequency.exponentialRampToValueAtTime(1450, t + dur);
+      lp.connect(out);
 
-      const trim = this.ctx.createGain(); trim.gain.value = 0.88;
-      lp.connect(shaper); shaper.connect(trim); trim.connect(dest);
+      // Brass embouchure breath-chiff burst
+      this.playNoise(t, Math.min(0.026, dur * 0.2), 0.08 * accent, 1650, "bandpass", lp);
 
-      // Brass embouchure breath-chiff burst (signature horn attack!)
-      this.playNoise(t, Math.min(0.026, dur * 0.2), 0.09 * accent, 1650, "bandpass", lp);
-
-      // Delayed subtle vibrato for held horn notes
-      let vib = null, vibGain = null;
+      const cleanList = [lp];
+      let vibGain = null;
       if (dur > 0.28) {
-        vib = this.ctx.createOscillator(); vib.type = "sine"; vib.frequency.value = 5.3;
+        const vib = this.ctx.createOscillator(); vib.type = "sine"; vib.frequency.value = 5.3;
         vibGain = this.ctx.createGain();
         vibGain.gain.setValueAtTime(0, t);
         vibGain.gain.setValueAtTime(0, t + 0.11);
         vibGain.gain.linearRampToValueAtTime(7, t + Math.min(dur, 0.34));
         vib.connect(vibGain); vib.start(t); vib.stop(t + dur + 0.03);
+        cleanList.push(vib, vibGain);
       }
 
       const scale = 1 / Math.sqrt(Math.max(3, midiNotes.length));
+      let lastSrc = null;
       for (const [i, midi] of midiNotes.entries()) {
         const f = hz(midi);
         for (const [j, det] of [-10, 0, 10].entries()) {
-          const o = this.ctx.createOscillator();
-          o.type = "sawtooth";
-          // Upward brass lip-scoop into pitch over 24ms!
+          const o = this.ctx.createOscillator(); o.type = "sawtooth";
           o.frequency.setValueAtTime(f * 0.986, t);
           o.frequency.exponentialRampToValueAtTime(f, t + 0.024);
           o.detune.value = det + (i % 2 === 0 ? -2 : 2);
           if (vibGain) vibGain.connect(o.detune);
-          const g = this.env(t, dur, (j === 1 ? 0.056 : 0.034) * accent * scale, 0.016, dur * 0.38);
+          const g = this.env(t, dur, (j === 1 ? 0.05 : 0.03) * accent * scale, 0.016, dur * 0.38);
           o.connect(g); g.connect(lp);
           o.start(t); o.stop(t + dur + 0.03);
+          this.disposeOnEnd(o, g);
+          lastSrc = o;
         }
+      }
+      if (lastSrc) {
+        const prevEnd = lastSrc.onended;
+        lastSrc.onended = () => {
+          if (prevEnd) prevEnd();
+          for (const n of cleanList) try { n.disconnect(); } catch {}
+        };
       }
     }
 
-    // Hyperpop singing lead: bright detuned supersaw + glassy FM bell chime + chiptune square layer + safe harmony!
+    // Hyperpop singing lead with auto-cleanup of every transient filter/gain/oscillator!
     playLead(t, midi, dur, accent, harmonyMidi = null, isChorus = false, isLift = false) {
       const bus = this.buses.lead.input;
       const f = hz(midi);
@@ -944,39 +1062,49 @@
       lp.frequency.setValueAtTime(isChorus ? 5200 : 3800, t);
       lp.frequency.exponentialRampToValueAtTime(1750, t + dur);
       lp.connect(bus);
+      let lastSrc = null;
 
-      // Detuned supersaw core
       for (const det of (isChorus ? [-9, 0, 9] : [-5, 5])) {
         const saw = this.ctx.createOscillator(); saw.type = "sawtooth";
         saw.frequency.setValueAtTime(f, t); saw.detune.value = det;
-        const sg = this.env(t, dur, (det === 0 ? 0.068 : 0.038) * accent, 0.008, 0.055);
+        const sg = this.env(t, dur, (det === 0 ? 0.062 : 0.034) * accent, 0.008, 0.055);
         saw.connect(sg); sg.connect(lp); saw.start(t); saw.stop(t + dur + 0.02);
+        this.disposeOnEnd(saw, sg);
+        lastSrc = saw;
       }
 
-      // Glassy FM bell transient (adds iconic hyperpop sparkle!)
       const mod = this.ctx.createOscillator(); mod.type = "sine"; mod.frequency.setValueAtTime(f * 2, t);
       const mg = this.ctx.createGain();
       mg.gain.setValueAtTime(f * 1.15, t);
       mg.gain.exponentialRampToValueAtTime(1, t + Math.min(dur, 0.14));
       const bell = this.ctx.createOscillator(); bell.type = "sine"; bell.frequency.setValueAtTime(f, t);
-      const bg = this.env(t, Math.min(dur, 0.34), 0.065 * accent, 0.003, 0.12);
+      const bg = this.env(t, Math.min(dur, 0.34), 0.06 * accent, 0.003, 0.12);
       mod.connect(mg); mg.connect(bell.frequency); bell.connect(bg); bg.connect(lp);
       mod.start(t); bell.start(t); mod.stop(t + dur + 0.02); bell.stop(t + dur + 0.02);
+      this.disposeOnEnd(bell, mod, mg, bg);
 
-      // Subtle square chiptune bite on Chorus/Lift
       if (isChorus || isLift) {
         const sq = this.ctx.createOscillator(); sq.type = "square"; sq.frequency.setValueAtTime(f, t);
-        const qg = this.env(t, dur, 0.022 * accent, 0.006, 0.05);
+        const qg = this.env(t, dur, 0.02 * accent, 0.006, 0.05);
         sq.connect(qg); qg.connect(lp); sq.start(t); sq.stop(t + dur + 0.02);
+        this.disposeOnEnd(sq, qg);
       }
 
-      // Guaranteed zero-dissonance chord-tone harmony voice!
       if (harmonyMidi !== null) {
         const hf = hz(harmonyMidi);
         const hOsc = this.ctx.createOscillator(); hOsc.type = "sawtooth";
         hOsc.frequency.setValueAtTime(hf, t); hOsc.detune.value = -4;
-        const hg = this.env(t, dur, 0.032 * accent, 0.012, 0.065);
+        const hg = this.env(t, dur, 0.028 * accent, 0.012, 0.065);
         hOsc.connect(hg); hg.connect(lp); hOsc.start(t); hOsc.stop(t + dur + 0.02);
+        this.disposeOnEnd(hOsc, hg);
+      }
+
+      if (lastSrc) {
+        const prevEnd = lastSrc.onended;
+        lastSrc.onended = () => {
+          if (prevEnd) prevEnd();
+          try { lp.disconnect(); } catch {}
+        };
       }
     }
 
