@@ -145,27 +145,27 @@
     {
       speaker: "DJ STATIC", portrait: "dj", fx: null,
       cam: () => ({ x: TOWER.x, y: TOWER.y - 70 }),
-      text: "Midnight check—welcome to Pirate Radio City! Six districts, six live stems, one very loud little Spire.",
+      text: "Mic check, rook! Welcome to Pirate Radio City—six districts, six loud stems, one mighty little Spire.",
     },
     {
       speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam",
       cam: () => ({ x: TOWER.x, y: TOWER.y - 10 }),
-      text: "Attention, illegal groovers. The Dead Air Bureau has declared QUIET HOURS. All six relays are now locked to hold music.",
+      text: "Attention, unauthorized listeners. By Bureau Statute 00-Q, Quiet Hours commence immediately. All six relays shall emit approved hold music.",
     },
     {
       speaker: "CLERK VALE", portrait: "vale", fx: "horn",
       cam: () => ({ x: 4720, y: 3420 }),
-      text: "Want your vintage tubes, bells, or frequencies back? Come catch our vans and cutters first. Good luck, headphones.",
+      text: "Ugh—want your tubes, bells, or frequencies back? Take it up with our vans. I'm already missing lunch over this.",
     },
     {
       speaker: "DJ STATIC", portrait: "dj", fx: "toggle",
       cam: () => ({ x: TOWER.x, y: TOWER.y + 40 }),
-      text: "Ugh, bureaucrats. Their posters and patrols are everywhere, and our six crews need backup. Tear down their junk and outrun their rigs!",
+      text: "Hold music?! Nobody puts this town in beige! Our six crews need backup—outdrive their rigs and rip down their junk!",
     },
     {
       speaker: "DJ STATIC", portrait: "dj", fx: "unlock",
       cam: () => ({ x: SPAWN.x, y: SPAWN.y - 40 }),
-      text: "Take back the dial, kid. Start at Subway Grate northwest of the plaza—or pick any crew on the map. Let's get loud!",
+      text: "Your dial now, kid. Hit Subway Grate northwest of the plaza—or pick any crew on the map. Let's get loud!",
     },
   ];
   function showPrologueBeat() {
@@ -216,9 +216,23 @@
     showToast("Start at Subway Grate (NW) or open the map (M) to pick any relay.", 4.2);
   }
 
+  const dialogueCursor = new Map();
+  function nextLine(key, list, fallback) {
+    if (!Array.isArray(list) || !list.length) return fallback;
+    const idx = dialogueCursor.get(key) || 0;
+    dialogueCursor.set(key, (idx + 1) % list.length);
+    return list[idx];
+  }
+
   function pickDialogue(actor) {
-    if (state.broadcasted && actor.finaleLine) return actor.finaleLine;
-    if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted && actor.readyLine) return actor.readyLine;
+    if (!actor) return "";
+    const id = actor.name || "anon";
+    if (state.broadcasted && (actor.finaleLines || actor.finaleLine)) {
+      return nextLine(`${id}:finale`, actor.finaleLines, actor.finaleLine);
+    }
+    if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted && (actor.readyLines || actor.readyLine)) {
+      return nextLine(`${id}:ready`, actor.readyLines, actor.readyLine);
+    }
     const q = questForNpc(actor.name);
     if (q) {
       const st = state.quests[q.stem] || "idle";
@@ -229,7 +243,7 @@
       }
       if (st === "hasItem") return q.turnInLine;
     }
-    return actor.line;
+    return nextLine(`${id}:base`, actor.lines, actor.line);
   }
 
   let started = false;
@@ -890,10 +904,10 @@
           advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y);
         }
         else showToast(`CLERK VALE routed · ${r} (${Math.round(acc * 100)}%)`, 3.2);
-        showDialogue("CLERK VALE", "Fine. The market jammer is off. Inspector Mute still controls the spire.", "vale");
+        showDialogue("CLERK VALE", "Ugh, fine! Market jammer's off—sign the clipboard later. Inspector Mute still owns the Spire, you know.", "vale");
       } else {
         audio.fx("jam");
-        showDialogue("CLERK VALE", `Only ${Math.round(acc * 100)}%? Copper Night Market stays on Quiet Hours until you echo back.`, "vale");
+        showDialogue("CLERK VALE", `Only ${Math.round(acc * 100)}%? Sorry, pal—Form 12-B says Copper Market stays quiet till you actually echo back.`, "vale");
       }
       return;
     }
@@ -901,12 +915,12 @@
       if (passed) {
         state.muteDefeated = true;
         saveState(); syncDeckUI(); audio.fx("broadcast");
-        showDialogue("INSPECTOR MUTE", "Impossible… the limiter couldn't hold six live stems. Fine. The dial is yours tonight.", "mute");
+        showDialogue("INSPECTOR MUTE", "Unacceptable. Six live stems exceed statutory compliance. Very well. The dial is yours for the evening.", "mute");
         if (!state.broadcasted || (!state.evidenceAired && bureau.hasBroadcastEvidence(state))) triggerBroadcast();
         else showToast(`SIGNAL CLASH WON · ${r} (${Math.round(acc * 100)}%)`, 3.6);
       } else {
         audio.fx("jam");
-        showDialogue("INSPECTOR MUTE", `Only ${Math.round(acc * 100)}% coherence. The Spire stays under Quiet Hours until you echo back.`, "mute");
+        showDialogue("INSPECTOR MUTE", `${Math.round(acc * 100)}% coherence does not meet municipal standards. The Spire remains silent.`, "mute");
       }
       return;
     }

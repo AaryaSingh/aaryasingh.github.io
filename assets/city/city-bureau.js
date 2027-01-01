@@ -40,10 +40,15 @@ window.CityBureau = (() => {
       coneLen: 215,
       coneHalf: 0.44,
       color: BUREAU_AMBER,
+      voice: {
+        goal: "Keep Copper Night Market ticketed silent so Inspector Mute stops docking his overtime.",
+        quirks: "Snarky middle-manager efficiency, form/violation jargon, weary sarcasm.",
+        worldview: "Sees pirate DJs as unpaid overtime in loud sneakers.",
+      },
       quips: [
-        "Quiet hours violation logged! Next time pay the fine in silence.",
-        "Unlicensed 120 BPM detected near Copper Night Market. Move along!",
-        "Tip: Horn [H] echoes pull patrol scanners off-lane.",
+        "Form 12-B logged! Unlicensed groove near Copper Market—pay your fine in dead air.",
+        "Do you have ANY idea how much paperwork 120 BPM creates? Move along, headphones.",
+        "Tip: Horn [H] blasts confuse my scanner loop. Please don't write that down.",
       ],
     },
     {
@@ -61,10 +66,15 @@ window.CityBureau = (() => {
       coneLen: 245,
       coneHalf: 0.48,
       color: BUREAU_STATIC,
+      voice: {
+        goal: "Sweep Lighthouse Channel clean of unauthorized launches and brass bells.",
+        quirks: "Clipped automated maritime scanner codes, cold radar phrasing.",
+        worldview: "Classifies every floating radio as a channel obstruction.",
+      },
       quips: [
-        "Harbor sweep locked! No pirate launches past Lighthouse Channel.",
-        "Turn back toward the boardwalk, citizen. Outer waters are quiet-zoned.",
-        "Tip: Sound the foghorn [H] to lure Siren-4 away from Brass Bell Isle!",
+        "SECTOR-06 LOCK. Unauthorized hull detected past Lighthouse Channel. Stand down.",
+        "DECIBEL ADVISORY: Outer waters designated quiet-zone. Return to boardwalk.",
+        "Tip: Foghorn [H] echo pings divert Siren-4's bearing off Brass Bell Isle.",
       ],
     },
   ];

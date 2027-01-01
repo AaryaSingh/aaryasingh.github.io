@@ -110,7 +110,20 @@ window.expandPirateCity = function expandPirateCity(world) {
     "The chimes mark the shifts of the mountain weather station.", "chimes");
   site("rookery-scope", "Rookery Lookout", 11040, 1340, grove,
     "From the ridge you can see the new ferry lamps across the harbor.", "scope");
-  person("Weather Keeper", 10260, 1270, grove, "Follow the lamps east to Prism Ward. Take the stairs south to the market.");
+  const weatherVoice = {
+    goal: "Calibrate the wind chimes before the ridge squall hits.",
+    quirks: "Weather-vane metaphors, crisp forecast rhythm, mildly distracted.",
+    worldview: "Reads the Bureau outage like a falling barometer.",
+  };
+  NPCS.push({
+    name: "Weather Keeper", x: 10260, y: 1270, color: grove, coat: "#4d354e", voice: weatherVoice,
+    line: "Barometer's dipping—follow the lamps east to Prism Ward, then take the south stairs when the breeze shifts.",
+    lines: [
+      "Barometer's dipping—follow the lamps east to Prism Ward, then take the south stairs when the breeze shifts.",
+      "Chimes sang flat three nights running. Bureau static feels just like muggy pre-storm air.",
+      "Hear that gust? High pressure rolls right over Rookery once those relays clear.",
+    ],
+  });
   station("sub-rookery", "Rookery Heights", 9700, 1330, grove);
 
   const prism = "#a5abff";
@@ -124,7 +137,20 @@ window.expandPirateCity = function expandPirateCity(world) {
     "The rows of glass split the lights into different colors.", "lens");
   site("prism-hall", "Mirror Court", 13490, 1260, prism,
     "Mirrors reflect the signal lamps. The court once linked the east stations.", "scope");
-  person("Iona", 12625, 1290, prism, "The weather station sends us a test signal each night. The first missed test was three nights ago.");
+  NPCS.push({
+    name: "Iona", x: 12625, y: 1290, color: prism, coat: "#3b345c",
+    voice: {
+      goal: "Trace why the weather station's nightly test ping vanished.",
+      quirks: "Reflective mirror/light vocabulary, curious questions, measured suspicion.",
+      worldview: "Quietly gathering proof on the Bureau; respects observant visitors.",
+    },
+    line: "The weather station pings us every night—except three nights ago, right when the outage hit. Odd reflection, isn't it?",
+    lines: [
+      "The weather station pings us every night—except three nights ago, right when the outage hit. Odd reflection, isn't it?",
+      "Glass bends light honestly. People filing quiet permits rarely do.",
+      "Keep notes if you spot missing serials down at Copper Market. Pieces love finding each other.",
+    ],
+  });
   station("sub-prism", "Prism Ward", 12080, 1440, prism);
 
   const market = "#ffc284";
@@ -159,7 +185,20 @@ window.expandPirateCity = function expandPirateCity(world) {
   site("copper-exchange", "Tape Exchange", 11055, 3050, market,
     "A repair tag refers to the same six serial numbers as the relay permits.", "radio",
     "Repair tag. All six relays received the same replacement switch on the same night.");
-  person("Nell", 10180, 2730, market, "Somebody bought every spare switch I had. They gave me a dispatch number from the quay.");
+  NPCS.push({
+    name: "Nell", x: 10180, y: 2730, color: market, coat: "#5a323e",
+    voice: {
+      goal: "Close her stall early and figure out who bought out her spare switches.",
+      quirks: "Rapid vendor banter, prices/receipts/serials, sharp wry disbelief.",
+      worldview: "Sells to anyone except sketchy couriers dodging receipts.",
+    },
+    line: "Some trench-coat bought every spare switch I stocked, paid exact cash, and flashed a quay dispatch slip. Spooky!",
+    lines: [
+      "Some trench-coat bought every spare switch I stocked, paid exact cash, and flashed a quay dispatch slip. Spooky!",
+      "Look, I want to shut the awning by two—if you're buying cassettes, point fast!",
+      "No receipt, no warranty, and definitely no humming 'quiet' in my market aisle.",
+    ],
+  });
   station("sub-copper", "Copper Night Market", 9580, 3080, market);
   const exchange = building(10750, 3550, 308, 170, "vinyl", market, "RECORD ARCHIVE", 70);
 
@@ -177,7 +216,20 @@ window.expandPirateCity = function expandPirateCity(world) {
     "Harbor ledger. Six crates left for the relays. The manifest lists switches. The return page is missing.");
   site("quay-lights", "Tide Lights", 13320, 4085, quay,
     "The lights mark the route around the sandbars.", "beacon");
-  person("Ferry Keeper", 12590, 4115, quay, "Read the ferry board to choose an island. There is a return stop on each island.");
+  NPCS.push({
+    name: "Ferry Keeper", x: 12590, y: 4115, color: quay, coat: "#284452",
+    voice: {
+      goal: "Tie up the last harbor ferry before midnight fog locks the piers.",
+      quirks: "Crisp timetable directives, matter-of-fact pacing.",
+      worldview: "Indifferent to radio drama as long as riders respect the gangplank.",
+    },
+    line: "Read the ferry board. Pick an island. Every island runs a return boat—don't miss last call.",
+    lines: [
+      "Read the ferry board. Pick an island. Every island runs a return boat—don't miss last call.",
+      "Keep fingers off the mooring cleats. Fog's due before the final crossing.",
+      "No ticket needed. Just show up dry and sober.",
+    ],
+  });
   station("sub-quay", "East Breakwater", 11845, 3970, quay);
   const dispatch = building(11940, 3500, 296, 132, "subway", quay, "DISPATCH OFFICE", 60);
 
@@ -195,7 +247,20 @@ window.expandPirateCity = function expandPirateCity(world) {
     "The greenhouse keeps rare plants safe from salt spray.", "lens");
   site("juniper-grove", "Seed Garden", 10780, 6065, juniper,
     "Every tray has the name of the district that supplied its seeds.", "chimes");
-  person("Mara", 10490, 5900, juniper, "The causeway goes back to East Breakwater. The ferry stops at Needle and Far Lantern.");
+  NPCS.push({
+    name: "Mara", x: 10490, y: 5900, color: juniper, coat: "#324d3b",
+    voice: {
+      goal: "Shield rare greenhouse seedlings from tonight's salt spray.",
+      quirks: "Warm botanical care, seed/soil talk, gentle practical directions.",
+      worldview: "Convinced plants sprout better with bass; thinks Quiet Hours ruin gardens.",
+    },
+    line: "Mind the latch—salt spray scorches the fern trays. Causeway leads back to East Breakwater; ferries hop to Needle and Far Lantern.",
+    lines: [
+      "Mind the latch—salt spray scorches the fern trays. Causeway leads back to East Breakwater; ferries hop to Needle and Far Lantern.",
+      "My tomatoes grew two inches wider during your last rehearsal. Bureau botanists wouldn't believe it.",
+      "Quiet Hours? Terrible for seedlings. Everything living likes a steady groove.",
+    ],
+  });
 
   const needle = "#ffb185";
   island("needle", "Needle Island", 11900, 6230, 1240, 1060, needle, 0);
@@ -207,7 +272,20 @@ window.expandPirateCity = function expandPirateCity(world) {
   site("needle-test", "Test Groove", 12900, 6860, needle,
     "The label says to play this test cut if the city goes quiet.", "record",
     "Test cut. A voice asks the operators to stay off the air after midnight. A second voice says to keep a copy.");
-  person("Press Operator", 12500, 6750, needle, "Someone cut a recording just before the first outage. The test copy is still outside the workshop.");
+  NPCS.push({
+    name: "Press Operator", x: 12500, y: 6750, color: needle, coat: "#523139",
+    voice: {
+      goal: "Keep the unconfiscated test-cut record hidden before inspectors raid the pier.",
+      quirks: "Hushed quick clauses, glances over shoulder, ink-and-vinyl talk.",
+      worldview: "Nervous about shutdowns, too stubborn to destroy a real bootleg.",
+    },
+    line: "Keep your voice down—someone cut a record minutes before the blackout. The test copy's still stashed outside the workshop.",
+    lines: [
+      "Keep your voice down—someone cut a record minutes before the blackout. The test copy's still stashed outside the workshop.",
+      "My thumbs are stained permanent indigo, and I'd still press a hundred more if you asked.",
+      "Saw a grey cutter eyeing our dock last Tuesday. Never trust a boat with no music.",
+    ],
+  });
 
   const lantern = "#f9d477";
   island("far-lantern", "Far Lantern", 6580, 6790, 1300, 1090, lantern, 0);
@@ -217,7 +295,20 @@ window.expandPirateCity = function expandPirateCity(world) {
     "The last harbor lamp stays on after the station closes.", "beacon");
   site("lantern-steps", "Listening Steps", 7710, 7680, lantern,
     "The steps face the city. You can see the spire when the rain clears.", "chimes");
-  person("Beam Keeper", 7440, 7440, lantern, "The first warning came from the city. We kept the beacon on.");
+  NPCS.push({
+    name: "Beam Keeper", x: 7440, y: 7440, color: lantern, coat: "#473b26",
+    voice: {
+      goal: "Hold the outer harbor beacon steady until morning light.",
+      quirks: "Spare 3-to-6-word watchman cadence; ancient calm.",
+      worldview: "Outlived three quiet decrees; knows music always returns.",
+    },
+    line: "Warning came from town. We kept the beacon lit.",
+    lines: [
+      "Warning came from town. We kept the beacon lit.",
+      "Fog passes. Good songs stay.",
+      "Outer water remembers loud nights.",
+    ],
+  });
 
   BOATS.push(
     { x: 11490, y: 5650, angle: 0.2, c: juniper, ox: 0, oy: 0, vx: 0, vy: 0 },
@@ -270,10 +361,36 @@ window.expandPirateCity = function expandPirateCity(world) {
     "Sun-bleached sea glass tinkles when the Harbor Launch foghorn echoes across the lagoon.", "lens");
   site("cove-cape", "Driftwood Point", 2990, 6080, "#ffd166",
     "The long sandy spit curves northeast into Grand Harbor, catching sunrise across the bay.", "beacon");
-  person("Captain Fizz", 1315, 6840, "#ffd166",
-    "Ahoy! Sick of rainy purple brick? Driftwood Cove stays bright, sandy, and weirdly loud all night!");
-  person("Sunny", 790, 6700, "#ff85bc",
-    "Check Shell Arcade if you want to hear the secret beach-bum bootleg tape. Don't tell Clerk Vale!");
+  NPCS.push(
+    {
+      name: "Captain Fizz", x: 1315, y: 6840, color: "#ffd166", coat: "#5c3f26",
+      voice: {
+        goal: "Keep Driftwood's beach speakers roaring and stay ahead of SIREN-4.",
+        quirks: "Wild pirate-surf slang ('Ahoy!', 'gnarly', 'barnacle-brains'), loud grins.",
+        worldview: "Sworn enemy of dreary purple brick and Bureau harbor patrols.",
+      },
+      line: "Ahoy! Fed up with rainy purple brick? Driftwood Cove stays bright, sandy, and gnarly-loud all night!",
+      lines: [
+        "Ahoy! Fed up with rainy purple brick? Driftwood Cove stays bright, sandy, and gnarly-loud all night!",
+        "My conch-shell speaker rig shakes crabs straight out their bunkers! Pure surf-pirate science!",
+        "If those Bureau barnacle-brains want quiet water, they can paddle back to dry dock!",
+      ],
+    },
+    {
+      name: "Sunny", x: 790, y: 6700, color: "#ff85bc", coat: "#59324b",
+      voice: {
+        goal: "Point cool visitors toward the secret Shell Arcade bootleg tape.",
+        quirks: "Bubbly whispered beach slang, 'shhh!', playful conspiratorial sparkle.",
+        worldview: "Thinks Clerk Vale desperately needs a vacation and flip-flops.",
+      },
+      line: "Shhh—duck inside Shell Arcade if you wanna spin the secret beach-bum bootleg. Don't breathe a word to Clerk Vale!",
+      lines: [
+        "Shhh—duck inside Shell Arcade if you wanna spin the secret beach-bum bootleg. Don't breathe a word to Clerk Vale!",
+        "Seriously, imagine wearing a grey tie on a beach. Couldn't be me!",
+        "Seagulls harmonize better than half the mainland anyway.",
+      ],
+    }
+  );
 
   // West Highlands distinct zen terrace label & landmark so NW feels calm & distinct from NE Prism Ward
   PLAZAS.push({ x: 140, y: 120, w: 2120, h: 1480, style: "zen", color: "#213630", border: "#f7a8c4" });
@@ -294,8 +411,20 @@ window.expandPirateCity = function expandPirateCity(world) {
     "Fresh snowmelt pours off Ironcrag Peaks right into Mirror Lake — the calmest mirror in the city.", "beacon");
   site("lake-islet", "Echo Pine Islet", -890, 915, "#8ee6a8",
     "Drop a whisper off the footbridge and the mountain cliffs echo it back in 120 BPM.", "chimes");
-  person("Oarsman Lin", -620, 196, lakeCol,
-    "North Shore brings ocean spray, while Mirror Lake stays still as glass. Walk straight across the footbridge!");
+  NPCS.push({
+    name: "Oarsman Lin", x: -620, y: 196, color: lakeCol, coat: "#24474e",
+    voice: {
+      goal: "Row one glass-calm lap across Mirror Lake before wind ripples it.",
+      quirks: "Serene water-and-oar phrasing, slow rhythmic contrasts.",
+      worldview: "Loves quiet water, respects pirates who let mountain echoes breathe.",
+    },
+    line: "North Shore brings salt and spray; Mirror Lake holds still as glass. Walk the footbridge gently—you'll hear every ripple.",
+    lines: [
+      "North Shore brings salt and spray; Mirror Lake holds still as glass. Walk the footbridge gently—you'll hear every ripple.",
+      "Snowmelt drops straight from Ironcrag Peaks. Cold enough to hush a brass horn.",
+      "Good music knows when to hold a rest. Same as a clean oar stroke.",
+    ],
+  });
   station("sub-lake", "Mirror Lake", -430, 1560, lakeCol);
 
   // --- WEST FOOTHILLS (below ridge, bordered by Ironcrag Peaks mountain wall!) ---
@@ -311,8 +440,20 @@ window.expandPirateCity = function expandPirateCity(world) {
   ]) TREES.push({ x, y, r, kind });
   site("mountain-lookout", "Ironcrag Lookout", -1480, 2960, pineCol,
     "Sheer granite peaks seal the west valley — only radio waves climb above the snowline.", "scope");
-  person("Ranger Pike", -1220, 2940, pineCol,
-    "Watch your step by the cliff face! Those waterfalls feed straight into Mirror Lake and the West Harbor.");
+  NPCS.push({
+    name: "Ranger Pike", x: -1220, y: 2940, color: pineCol, coat: "#324938",
+    voice: {
+      goal: "Monitor the western ridge trail and keep folks safe by the cliff drop.",
+      quirks: "Crisp field-radio ranger jargon ('ridge-line', 'sector', 'Over'), sharp & alert.",
+      worldview: "Views Bureau cutters snooping along the west bay as trespassers.",
+    },
+    line: "Stay clear of the wet shale by the cliff face! Those twin falls feed Mirror Lake and West Harbor. Over.",
+    lines: [
+      "Stay clear of the wet shale by the cliff face! Those twin falls feed Mirror Lake and West Harbor. Over.",
+      "Binoculars picked up strange harbor lights near West Atoll twice this week. Doesn't sit right.",
+      "Trail south drops straight into Saltpine Reserve—good folk down there, loud porch radios too.",
+    ],
+  });
 
   // --- NORTH SHORE (bluff promenade & pebble beach spanning x=-1760..9520!) ---
   const shoreCol = "#9edcf2";
@@ -325,8 +466,20 @@ window.expandPirateCity = function expandPirateCity(world) {
   STRING_LIGHTS.push({ x1: 3800, y1: -230, x2: 5400, y2: -230, c: shoreCol });
   site("north-pier", "North Shore Bluff", 4600, -210, shoreCol,
     "The Northern Ocean curves around the bluff and continues past Rookery Heights.", "beacon");
-  person("Surfer Bea", 4380, -210, shoreCol,
-    "The same wind carries salt from the Northern Ocean all the way to Prism Ward.");
+  NPCS.push({
+    name: "Surfer Bea", x: 4380, y: -210, color: shoreCol, coat: "#2c4c59",
+    voice: {
+      goal: "Catch the glassy midnight swell rolling off the Northern Ocean.",
+      quirks: "Breezy surf-zen slang ('stoked', 'tradewind', 'glassy'), chill elongated groove.",
+      worldview: "Thinks mainland rules blow away the instant ocean spray hits your collar.",
+    },
+    line: "Duuude, the exact same tradewind carries salt from Northern Ocean clear down to Prism Ward. Totally glassy out there.",
+    lines: [
+      "Duuude, the exact same tradewind carries salt from Northern Ocean clear down to Prism Ward. Totally glassy out there.",
+      "Stoked you got the Spire shaking—waves practically snap on the snare when the breeze lines up.",
+      "Bureau handed me a wet ticket once. Folded it into a paper boat. Best launch ever.",
+    ],
+  });
   station("sub-north", "North Shore", 4920, -195, shoreCol);
 
   // Repurpose the central-northeast TEA bodega (just 1 block NE of 00.00 FM Plaza!) into `SPRING BOOTS` shop!
@@ -335,8 +488,20 @@ window.expandPirateCity = function expandPirateCity(world) {
   const bootDoor = bootBldg
     ? { x: bootBldg.x + bootBldg.w / 2, y: bootBldg.y + bootBldg.h + 20, label: "SPRING BOOTS" }
     : { x: 4990, y: 2650, label: "SPRING BOOTS" };
-  person("Cobbler Pip", 4910, 2678, "#d4ee91",
-    "Connect all six relays for Spring Boots. Once your broadcast goes on air, come back for the jetpack.");
+  NPCS.push({
+    name: "Cobbler Pip", x: 4910, y: 2678, color: "#d4ee91", coat: "#3b4730",
+    voice: {
+      goal: "Fit the last pair of Spring Boots and clear his jetpack shelf post-broadcast.",
+      quirks: "Proud crafty cobbler talk ('coils', 'laces', 'sole-stitch'), fussy energy.",
+      worldview: "Never sells bounce gear to Bureau flatfoots; saves the good hardware for rebels.",
+    },
+    line: "Six relays stitched tight—that's what unlocks my Spring Boots! Come back once you're on air and we'll talk jetpack, eh?",
+    lines: [
+      "Six relays stitched tight—that's what unlocks my Spring Boots! Come back once you're on air and we'll talk jetpack, eh?",
+      "Bureau inspector begged for cushioned soles. I gave him wooden clogs! Proper heel discipline!",
+      "Coil tension's calibrated right to 120 BPM. Mind your ankles over the north ridge wall!",
+    ],
+  });
 
   // Convert the central SYNTH arcade (5215, 2510, right beside the Neon Cruiser!) into `CAR GARAGE` (relay-tiered upgrades!)
   const carBldg = BUILDINGS.find((b) => b.x === 5215 && b.y === 2510);
@@ -471,12 +636,50 @@ window.expandPirateCity = function expandPirateCity(world) {
     "Benches facing the outer breakers where locals bring thermoses and portable cassette players.", "scope");
   site("saltpine-mailboxes", "Porch Post Box", -1290, 5580, "#a5d995",
     "Someone taped hand-drawn 00.00 FM frequency stickers to every mailbox on the block.", "radio");
-  person("Clara", -630, 5580, "#a5d995",
-    "Welcome to Saltpine Reserve! Quiet folks live here, sure—doesn't mean we want the Bureau silencing our porch radios.");
-  person("Arthur", -1310, 6280, "#ffe5a3",
-    "Try the new Saltpine metro stop by the gazebo! Beats lugging groceries past Ironcrag Foothills.");
-  person("Maya", -240, 6465, "#f7a8c4",
-    "Follow this lane east and the pines melt right into Driftwood Cove's boardwalk.");
+  NPCS.push(
+    {
+      name: "Clara", x: -630, y: 5580, color: "#a5d995", coat: "#324f45",
+      voice: {
+        goal: "Cover every HOA Quiet Hours fine on her block with 00.00 FM stickers.",
+        quirks: "Warm suburban-rebel sass, brisk block gossip, sharp dry irony.",
+        worldview: "Furious at the Bureau ticketing Saltpine porches fourteen times in one week.",
+      },
+      line: "Welcome to Saltpine Reserve! Quiet streets, sure—doesn't mean the Bureau gets to unplug our porch radios!",
+      lines: [
+        "Welcome to Saltpine Reserve! Quiet streets, sure—doesn't mean the Bureau gets to unplug our porch radios!",
+        "Fourteen Quiet Hours notices on one block! I'm framing the next one right next to my vinyl rack.",
+        "Duck into Saltpine Club if you want tea and HOA gossip. Bring stickers!",
+      ],
+    },
+    {
+      name: "Arthur", x: -1310, y: 6280, color: "#ffe5a3", coat: "#4c3e2a",
+      voice: {
+        goal: "Get his groceries home without trekking around Ironcrag Foothills.",
+        quirks: "Chatty retiree kvetching laced with sincere joy about the new metro stop.",
+        worldview: "Loves quiet afternoon naps, hates pompous suits policing the dial.",
+      },
+      line: "Bless whoever dug that Saltpine metro stop by the gazebo! Saves my knees hauling cabbages past Ironcrag Foothills.",
+      lines: [
+        "Bless whoever dug that Saltpine metro stop by the gazebo! Saves my knees hauling cabbages past Ironcrag Foothills.",
+        "I like a quiet nap as much as the next fellow—just on MY terms, not Inspector Mute's!",
+        "Back in my day we hid crystal radios inside soup tins. You kids get neon headphones!",
+      ],
+    },
+    {
+      name: "Maya", x: -240, y: 6465, color: "#f7a8c4", coat: "#4f2d43",
+      voice: {
+        goal: "Walk off dinner along the cove path before evening mist settles.",
+        quirks: "Light breezy small talk, sensory coastal notes (pine needles, warm sand).",
+        worldview: "Cheerfully indifferent to Bureau paperwork; loves living between forest and beach.",
+      },
+      line: "Smell that? Two blocks east the pine needles turn straight into warm sand and Driftwood's boardwalk.",
+      lines: [
+        "Smell that? Two blocks east the pine needles turn straight into warm sand and Driftwood's boardwalk.",
+        "My favorite part of Saltpine is hearing waves mix with somebody's kitchen radio through the cedars.",
+        "Did you check Tide Books yet? Smells like salt air and paperback glue.",
+      ],
+    }
+  );
   for (const [mx, my, mc] of [
     [-1260, 4390, "#c77d63"], [-310, 4380, "#509e94"],
     [-1280, 5710, "#9b6aa8"], [-200, 6290, "#d9a34a"],

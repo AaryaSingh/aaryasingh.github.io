@@ -252,12 +252,30 @@
   const PLAYER_CAR_START = { x: 3675, y: 1564, angle: 0 };
   const PLAYER_BOAT_START = { x: 2425, y: 3255, angle: 0 };
 
-  // Cute interactive bodega cat with pre/post-finale reactions!
+  // Cute interactive bodega cat with Voice Card & rotating reactions!
   const CAT = {
     x: 2082, y: 1965, name: "SCOOBERT",
+    voice: {
+      goal: "Nap on the warmest amp vent and swat sparks in Lantern Alley.",
+      quirks: "Cat noises plus short *italicized actions* keyed to 120 BPM D major.",
+      worldview: "Owns the alley; tolerates headphones, despises clipboards.",
+    },
     line: "Mrrp… *purrs steadily in 120 BPM D major*",
-    readyLine: "Mrrp! *ears twitch toward the central spire — sounds like all six relays are awake*",
-    finaleLine: "Purrrr!! *bats joyfully at a floating neon spark; the whole alley hums tonight*",
+    lines: [
+      "Mrrp… *purrs steadily in 120 BPM D major*",
+      "*slow-blinks at your headphones and parks squarely on the warm cassette deck*",
+      "Mrow? *sniffs a stray Quiet Hours ticket, then pushes it into a puddle*",
+    ],
+    readyLine: "Mrrp! *ears snap toward the Spire—even the alley whiskers hear all six relays*",
+    readyLines: [
+      "Mrrp! *ears snap toward the Spire—even the alley whiskers hear all six relays*",
+      "*paces a neat figure-eight around your boots toward 00.00 FM Plaza*",
+    ],
+    finaleLine: "Purrrr!! *bats a floating neon spark; the whole alley hums tonight*",
+    finaleLines: [
+      "Purrrr!! *bats a floating neon spark; the whole alley hums tonight*",
+      "*loafs proudly across the bodega awning, tail keeping perfect 4/4 time*",
+    ],
   };
 
   // Streetlamps casting physical posts & warm additive glow pools
@@ -409,79 +427,295 @@
     { x: 1480, y: 3550, angle: -0.04, c: "#ffe5a3", ox: 0, oy: 0, vx: 0, vy: 0 },
   ];
 
-  // Characters have separate lines before and after the broadcast.
+  // Characters carry Voice Cards (goal, quirks, worldview) + rotating lines!
   const NPCS = [
     {
       name: "DJ STATIC", x: 2685, y: 1945, color: "#f9f0db", coat: "#3b2c52",
-      line: "Find the six relays on the map. Start with the drums at Subway Grate, northwest of the plaza.",
-      readyLine: "I hear all six tracks. Go to the 00.00 FM Spire to start the broadcast.",
-      finaleLine: "We are on the air. You can save your cover at the spire.",
+      voice: {
+        goal: "Get 00.00 FM roaring back onto the dial before sunrise.",
+        quirks: "Punchy radio-host sign-ons, warm hype, calls the player 'kid' or 'rook'.",
+        worldview: "Sees the player as the station's breakout DJ; roasts the Bureau as beige wallpaper.",
+      },
+      line: "Mic check, kid! Six dead relays on the map—kick things off with Drums at Subway Grate, northwest of the plaza.",
+      lines: [
+        "Mic check, kid! Six dead relays on the map—kick things off with Drums at Subway Grate, northwest of the plaza.",
+        "Bureau locked our dial to hold music. Hold music! Go wake those six crews and make this town rattle.",
+        "Remember: walk up, talk loud, hit the groove on the beat. 00.00 FM believes in you, rook!",
+      ],
+      readyLine: "All six stems—loud and crystal clean! Step up to the 00.00 FM Spire and throw the switch, legend!",
+      readyLines: [
+        "All six stems—loud and crystal clean! Step up to the 00.00 FM Spire and throw the switch, legend!",
+        "My VU meters are redlining in the best way. Light up the Spire!",
+      ],
+      finaleLine: "We're live citywide! Grab your postcard sleeve at the Spire anytime, superstar.",
+      finaleLines: [
+        "We're live citywide! Grab your postcard sleeve at the Spire anytime, superstar.",
+        "Call-in lines are melting! Inspector Mute's hold music is officially history.",
+      ],
     },
     {
       name: "CONDUCTOR M.", x: 965, y: 1325, color: "#d4ee91", coat: "#244038",
-      line: "The subway has eight stops. Listen for the drums under the grate.",
-      readyLine: "I can hear the drums in every tunnel. Return to the spire.",
-      finaleLine: "Every passenger on the midnight train moves to the beat.",
+      voice: {
+        goal: "Keep all nine metro stops moving despite Bureau power cuts.",
+        quirks: "Clipped 3-to-5-word dispatch fragments. Zero fluff. Timetable rhythm.",
+        worldview: "Respects crews who flip breakers fast; hates dead air in empty tunnels.",
+      },
+      line: "Nine stops. Drums dead. Check under Subway Grate. Move.",
+      lines: [
+        "Nine stops. Drums dead. Check under Subway Grate. Move.",
+        "Bureau tripped the line. Empty tunnels sound wrong. Need percussion.",
+        "Mind the gap. Mind the beat. Next train: two minutes.",
+      ],
+      readyLine: "Six stems on track. Drums clear every tunnel. Back to Spire.",
+      readyLines: [
+        "Six stems on track. Drums clear every tunnel. Back to Spire.",
+        "All clear, midnight express. Spire's waiting. Go.",
+      ],
+      finaleLine: "Midnight train's on beat. Commuters tapping shoes. Good run.",
+      finaleLines: [
+        "Midnight train's on beat. Commuters tapping shoes. Good run.",
+        "Zero delays. Full volume. Keep the dial warm.",
+      ],
     },
     {
       name: "TUMBLE", x: 1255, y: 2525, color: "#ff85bc", coat: "#4f2746",
-      line: "Washer 4 plays a Dadd9 chord when it spins. Lantern Alley is behind the shop.",
-      readyLine: "The windows are pink again. Start the broadcast at the spire.",
-      finaleLine: "Even the bubbles move to the beat. The ramen is free for the DJ tonight.",
+      voice: {
+        goal: "Finish the midnight wash cycle and snag ramen before dawn.",
+        quirks: "Laundry metaphors, cozy sighing cadence, names machines by number.",
+        worldview: "Adores scrappy neighborhood kids; thinks the Bureau smells like unscented starch.",
+      },
+      line: "Ugh, Washer 4's humming a Dadd9 all by itself again—slip down Lantern Alley behind the shop if you need fresh air.",
+      lines: [
+        "Ugh, Washer 4's humming a Dadd9 all by itself again—slip down Lantern Alley behind the shop if you need fresh air.",
+        "Between you and me, Inspector Mute dresses like a damp lint trap. No fabric softener, zero soul.",
+        "Drop a coin in Dryer 2 when you're cold. It rattles slightly flat, bless its heart.",
+      ],
+      readyLine: "Oh honey, the neon's bouncing pink off the soap suds again—run to the Spire before the rinse cycle ends!",
+      readyLines: [
+        "Oh honey, the neon's bouncing pink off the soap suds again—run to the Spire before the rinse cycle ends!",
+        "Whole block smells like jasmine and warm tubes. Go broadcast, sweetheart!",
+      ],
+      finaleLine: "Even the bubbles are dancing on beat tonight! Noodles are on me for the DJ—extra soft egg.",
+      finaleLines: [
+        "Even the bubbles are dancing on beat tonight! Noodles are on me for the DJ—extra soft egg.",
+        "Best wash night since '99! Nobody's folding shirts till the encore stops.",
+      ],
     },
     {
       name: "LATE SHIFT", x: 4325, y: 2530, color: "#f5b17c", coat: "#4f3229",
-      line: "The trucks cross the overpass on the beat. The lighthouse is south of the boardwalk.",
-      readyLine: "The bass makes the coffee cups shake. The spire is ready.",
-      finaleLine: "Drivers three towns away can hear us on 00.00 FM.",
+      voice: {
+        goal: "Finish the graveyard shift without spilling another burnt pot of coffee.",
+        quirks: "Deadpan tired diner talk, dry short sentences, truck-stop slang.",
+        worldview: "Too exhausted for hero speeches, quietly cheering anyone annoying the Bureau.",
+      },
+      line: "Trucks hit the overpass right on the four. Lighthouse sits south of the boardwalk. Coffee's lukewarm.",
+      lines: [
+        "Trucks hit the overpass right on the four. Lighthouse sits south of the boardwalk. Coffee's lukewarm.",
+        "Bureau guy tried paying a fine in silence. I gave him decaf. Justice.",
+        "Booth three's sticky. Booth four's haunted. Bass makes both of 'em shake nice.",
+      ],
+      readyLine: "My mugs are rattling across the counter. Spire's good to go. Please don't break my neon sign.",
+      readyLines: [
+        "My mugs are rattling across the counter. Spire's good to go. Please don't break my neon sign.",
+        "Whole graveyard shift's awake for once. Go flip the switch, kid.",
+      ],
+      finaleLine: "Long-haulers three counties out just called in requesting 00.00 FM. Refills are free till 6 AM.",
+      finaleLines: [
+        "Long-haulers three counties out just called in requesting 00.00 FM. Refills are free till 6 AM.",
+        "My tip jar's buzzing in D major. I'm almost smiling.",
+      ],
     },
     {
       name: "PIX", x: 4620, y: 1335, color: "#91e9ed", coat: "#1e4152",
-      line: "The rain sounds like an arpeggio. Take the east stairs to the Starlight Observatory.",
-      readyLine: "Every machine in the arcade now plays in D major. The spire is ready.",
-      finaleLine: "The arcade is full. Did you find all six field tapes?",
+      voice: {
+        goal: "Hold every cabinet high score and keep the arpeggio rig un-glitched.",
+        quirks: "Fast arcade-combo slang, upbeat staccato bursts, hyphenated gamer terms.",
+        worldview: "Treats the Bureau like cheap mid-bosses; calls the player 'Player One'.",
+      },
+      line: "Rain's basically a 16th-note arp if you squint! East stairs hit Starlight Observatory—go scope that skyline, Player One.",
+      lines: [
+        "Rain's basically a 16th-note arp if you squint! East stairs hit Starlight Observatory—go scope that skyline, Player One.",
+        "Bureau tried slapping a mute-patch on Cabinet 7. Zero combo-sense, total button-mashers.",
+        "Tip: quarter-circle vibes don't work on dead relays—just nail those lane hits on the line!",
+      ],
+      readyLine: "All six stems—FULL COMBO! Every cabinet here locked to D major. Rush the Spire for the final stage!",
+      readyLines: [
+        "All six stems—FULL COMBO! Every cabinet here locked to D major. Rush the Spire for the final stage!",
+        "GGs incoming! Spire boss-room is lit—go claim the broadcast!",
+      ],
+      finaleLine: "Standing-room-only high-score night! Did you grab all six field tapes, completionist?",
+      finaleLines: [
+        "Standing-room-only high-score night! Did you grab all six field tapes, completionist?",
+        "Post-game unlocked! Keep toggling cassettes till you invent a secret track!",
+      ],
     },
     {
       name: "CLERK 09", x: 2645, y: 365, color: "#91adff", coat: "#2d3560",
-      line: "The alley behind me leads to a secret Side C cassette.",
-      readyLine: "I hear the whole valley from here. Take the stairs south to the plaza.",
-      finaleLine: "I am making a record of your broadcast.",
+      voice: {
+        goal: "Catalog every vinyl press and quietly leak the banned Side C cassette.",
+        quirks: "Formal archival tone. Never uses contractions. Mild conspiratorial polish.",
+        worldview: "Ex-Bureau desk clerk quietly defecting; respects observant listeners.",
+      },
+      line: "The narrow alley behind my kiosk conceals an unlisted Side C cassette. Do not mention who informed you.",
+      lines: [
+        "The narrow alley behind my kiosk conceals an unlisted Side C cassette. Do not mention who informed you.",
+        "I am technically still on municipal payroll. I simply misplace every Quiet Hours complaint on purpose.",
+        "The Bureau prefers tidy ledgers over living music. I have decided I prefer the opposite.",
+      ],
+      readyLine: "I can hear every harmonic rising into this ridge. Descend the south stairs and commence the broadcast.",
+      readyLines: [
+        "I can hear every harmonic rising into this ridge. Descend the south stairs and commence the broadcast.",
+        "Six verified relays. The archive is complete. Proceed to the Spire.",
+      ],
+      finaleLine: "I am pressing an archival lacquer of tonight's broadcast. Future generations will not be bored.",
+      finaleLines: [
+        "I am pressing an archival lacquer of tonight's broadcast. Future generations will not be bored.",
+        "Should Inspector Mute file an appeal, I shall stamp it 'Received in D Major.'",
+      ],
     },
     {
       name: "MARINER", x: 2265, y: 3295, color: "#79d8f0", coat: "#203b4d",
-      line: "I keep the boat beside Central Pier. You can reach Lighthouse Island from here.",
-      readyLine: "The waves move with the beat. You can start the broadcast now.",
-      finaleLine: "Every boat has a light. I can hear your music across the water.",
+      voice: {
+        goal: "Keep the harbor launch seaworthy and off the sandbars until slack tide.",
+        quirks: "Gruff nautical terms ('mooring', 'chops', 'starboard'), practical short warnings.",
+        worldview: "Views bureaucrats as seasick landlubbers; respects anyone who docks cleanly.",
+      },
+      line: "Launch sits moored beside Central Pier. Watch your chops on the turn—Lighthouse Island lies dead south.",
+      lines: [
+        "Launch sits moored beside Central Pier. Watch your chops on the turn—Lighthouse Island lies dead south.",
+        "Bureau inspectors turned green just reading the tide chart. Can't trust dry-shoes near a buoy.",
+        "Bridge arches leave plenty of clearance if you stay center-channel. Scratch my hull and you're rowing.",
+      ],
+      readyLine: "Tide's rolling straight on the downbeat, sailor. Spire's lit—go cast off that broadcast!",
+      readyLines: [
+        "Tide's rolling straight on the downbeat, sailor. Spire's lit—go cast off that broadcast!",
+        "All six beacons glowing on the water. Take the helm back to the Spire.",
+      ],
+      finaleLine: "Every skiff in the channel's blinking its cabin lamp in time. Fair winds and loud radios, captain!",
+      finaleLines: [
+        "Every skiff in the channel's blinking its cabin lamp in time. Fair winds and loud radios, captain!",
+        "Sound carries three nautical miles across calm water tonight. Not a single bad note.",
+      ],
     },
     {
       name: "SHRINE KEEPER", x: 820, y: 320, color: "#f7a8c4", coat: "#522b40",
-      line: "The cherry trees shelter us from the noise of the highway.",
-      readyLine: "I hear your mix on the steps. Take it to the spire.",
-      finaleLine: "Even the bamboo moves with the music.",
+      voice: {
+        goal: "Tend the quiet cherry blossoms without turning away night travelers.",
+        quirks: "Calm poetic imagery, balanced pauses (…), nature-over-city cadence.",
+        worldview: "Wary of harsh highway clamor, secretly charmed by warm 120 BPM drifting uphill.",
+      },
+      line: "Petals catch the hum… before the highway can reach us.",
+      lines: [
+        "Petals catch the hum… before the highway can reach us.",
+        "Silence is a garden tool. The Bureau mistakes it for a padlock.",
+        "Sit beneath the torii a breath. Even hurried travelers hear better when still.",
+      ],
+      readyLine: "Six gentle currents meet upon these steps… carry them down to the Spire.",
+      readyLines: [
+        "Six gentle currents meet upon these steps… carry them down to the Spire.",
+        "The blossoms shiver softly tonight. Your city is ready to speak.",
+      ],
+      finaleLine: "Bamboo bows to the drum… and the lantern light answers back.",
+      finaleLines: [
+        "Bamboo bows to the drum… and the lantern light answers back.",
+        "Thank you for bringing warmth instead of clamor. Peace has a pulse tonight.",
+      ],
     },
     {
       name: "ASTRONOMER", x: 4780, y: 425, color: "#9fd6ff", coat: "#1f3254",
-      line: "From the observatory, I can see all six relays.",
-      readyLine: "I receive six clear signals. Start the broadcast at the spire.",
-      finaleLine: "The signal reaches the clouds tonight.",
+      voice: {
+        goal: "Map every relay arc and Bureau radio hop before the fog rolls in.",
+        quirks: "Precise telemetry/star-chart diction, delighted 'Aha!', degrees and vectors.",
+        worldview: "Views pirates as amateur radio astronomers slicing through Bureau noise pollution.",
+      },
+      line: "Aha! At twelve degrees south-southwest, the scope frames all six relays inside a single clean hexagon.",
+      lines: [
+        "Aha! At twelve degrees south-southwest, the scope frames all six relays inside a single clean hexagon.",
+        "Bureau jammers radiate an awfully ugly 84-hertz flatline. Horrible aesthetics. Zero celestial grace.",
+        "Wait till clouds clear—the brass bell island glows like a tiny gold nebula.",
+      ],
+      readyLine: "Telemetry confirms six coherent carriers! Zero drift, zero clipping. Initiate transmission at the Spire!",
+      readyLines: [
+        "Telemetry confirms six coherent carriers! Zero drift, zero clipping. Initiate transmission at the Spire!",
+        "My charts have never looked so symmetrical. Off you go!",
+      ],
+      finaleLine: "Spectacular! Our carrier wave just bounced off the upper stratus layer—hello, low-orbit listeners!",
+      finaleLines: [
+        "Spectacular! Our carrier wave just bounced off the upper stratus layer—hello, low-orbit listeners!",
+        "I am naming tonight's clear pocket the 00.00 FM Constellation.",
+      ],
     },
     {
       name: "RAILBIRD", x: 640, y: 1930, color: "#e8c47c", coat: "#453624",
-      line: "I left a field tape near the south end of the railyard.",
-      readyLine: "The bass travels along the rails. The spire is ready.",
-      finaleLine: "I can hear the music across the yard. This is my best night shift in ten years.",
+      voice: {
+        goal: "Finish checking the south siding before his thermos goes cold.",
+        quirks: "Folksy railroad drawl, switching-yard slang ('crossties', 'boxcar'), easy grin.",
+        worldview: "Never liked suits telling yard crews what tunes they're allowed to whistle.",
+      },
+      line: "Stashed an old field tape down the south end of the yard—don't trip over a switch tie snaggin' it.",
+      lines: [
+        "Stashed an old field tape down the south end of the yard—don't trip over a switch tie snaggin' it.",
+        "Put your ear to a rail sometime. Freight hums almost the same key as your bass rig.",
+        "Inspectors tried ticketing a boxcar for squeaking. Yard crew laughed 'em clean back to Central.",
+      ],
+      readyLine: "Steel rails are singing like fiddle strings clear to the depot! Highball it back to the Spire!",
+      readyLines: [
+        "Steel rails are singing like fiddle strings clear to the depot! Highball it back to the Spire!",
+        "Green lights all down the main line, partner. Broadcast time.",
+      ],
+      finaleLine: "Best night shift I've pulled in ten years! Even the switch lamps are keeping 120 BPM.",
+      finaleLines: [
+        "Best night shift I've pulled in ten years! Even the switch lamps are keeping 120 BPM.",
+        "Whole yard's whistling your hook while they couple the empties.",
+      ],
     },
     {
       name: "KEEPER SOL", x: 2800, y: 3810, color: "#ffe5a3", coat: "#4d3f26",
-      line: "Welcome to Lighthouse Island. Listen for the two buoys.",
-      readyLine: "I can see the light on the spire through the mist. Start your broadcast there.",
-      finaleLine: "The lighthouse beam now turns in time with your broadcast.",
+      voice: {
+        goal: "Keep the lighthouse Fresnel lens turning cleanly through bay mist.",
+        quirks: "Measured coastal cadences, refers to the sea as 'she', calm authority.",
+        worldview: "Stays above city politics—anyone bringing clear signal earns safe harbor.",
+      },
+      line: "Fog's lying low tonight. Count two channel buoys off the shoal and she'll guide you home.",
+      lines: [
+        "Fog's lying low tonight. Count two channel buoys off the shoal and she'll guide you home.",
+        "Brass fittings rust fast when salt air sits heavy. Good thing song keeps the lamps warm.",
+        "A dark harbor gets mean quick. Keep your bow light honest.",
+      ],
+      readyLine: "Saw the Spire blaze right through the mist-wall. Take that signal back ashore and light her up.",
+      readyLines: [
+        "Saw the Spire blaze right through the mist-wall. Take that signal back ashore and light her up.",
+        "Six lights answering one tower—rare sight in my watch.",
+      ],
+      finaleLine: "Had the lens synced straight to your bar-count. Safe passage for every midnight listener.",
+      finaleLines: [
+        "Had the lens synced straight to your bar-count. Safe passage for every midnight listener.",
+        "She's calm out past Far Lantern tonight. Music suits the sea.",
+      ],
     },
     {
       name: "BUSKER VEE", x: 5010, y: 2050, color: "#c2a8ff", coat: "#3b2c5c",
-      line: "Clap once in the amphitheater. Listen for the echo.",
-      readyLine: "We are ready for the show. Return to the plaza.",
-      finaleLine: "All the seats are full. The stage is yours tonight.",
+      voice: {
+        goal: "Fill the amphitheater steps before their fingers freeze off.",
+        quirks: "Theatrical showbiz banter, stage-whisper energy, acoustic metaphors.",
+        worldview: "Treats the player as their co-headliner; refuses to cancel an encore for Bureau suits.",
+      },
+      line: "Go on—clap once dead center! Hear that slap-back echo? Free reverb, zero Bureau permit required.",
+      lines: [
+        "Go on—clap once dead center! Hear that slap-back echo? Free reverb, zero Bureau permit required.",
+        "My guitar case took three pennies and a Quiet Hours flyer today. Still a better review than last week!",
+        "Rule one of street gigs: never stop playing while the spotlight's still stealing power.",
+      ],
+      readyLine: "House lights! Drum roll! All six bands checked in—sprint back to the plaza before we lose the crowd!",
+      readyLines: [
+        "House lights! Drum roll! All six bands checked in—sprint back to the plaza before we lose the crowd!",
+        "Warm-up's over, headliner. The Spire's got your name on the marquee!",
+      ],
+      finaleLine: "Sold out on stone stairs! Take a bow—the whole district's your chorus tonight, darling!",
+      finaleLines: [
+        "Sold out on stone stairs! Take a bow—the whole district's your chorus tonight, darling!",
+        "Encore! Encore! Wait—no, just keep playing till Tuesday!",
+      ],
     },
   ];
 
@@ -693,9 +927,9 @@
       stem: "chords", npc: "TUMBLE", interiorId: "wash",
       door: { x: 920, y: 2492, label: "WASH & SPIN" },
       itemName: "Vintage Tube", itemColor: "#ff85bc",
-      startLine: "Dead Air Bureau sabotaged Relay 02's tube! Check the Bureau Limiter inside Wash & Spin for the courier route.",
+      startLine: "Oh honey, the Bureau choked Relay 02's warm tube! Peek at their Limiter inside Wash & Spin—let's see who's running off with my glow.",
       activeLine: "Inspect the Bureau Limiter inside Wash & Spin, then beat CLERK VALE in the Bureau Car Race to take back the Vintage Tube.",
-      turnInLine: "You actually outran Vale? Tune Relay 02 to drop the chords!",
+      turnInLine: "You actually smoked Vale in his own lane?! Plug her in and tune Relay 02, sugar!",
       steps: [
         {
           type: "item", interiorId: "wash", x: 548, y: 162, art: "limiter", label: "Bureau Limiter",
@@ -720,9 +954,9 @@
       stem: "bass", npc: "LATE SHIFT", interiorId: "diner",
       door: { x: 4252, y: 2492, label: "24H DINER" },
       itemName: "Sub-Amp Coil", itemColor: "#f5b17c",
-      startLine: "Relay 03's Sub-Amp Coil vanished off a Bureau manifest! Check the Shipping Slip inside the 24H Diner.",
+      startLine: "Relay 03's Sub-Amp Coil grew legs on a Bureau manifest. Shipping Slip's sitting inside the 24H Diner. Grab it before I drop another mug.",
       activeLine: "Grab the Shipping Slip inside the 24H Diner, alert MARINER at Central Pier, and run the harbor buoys to haul up the coil.",
-      turnInLine: "Soaked, salty, and booming! Tune Relay 03 to drop the bass.",
+      turnInLine: "Damp, salty, and booming. My favorite kind of soup. Tune Relay 03.",
       steps: [
         {
           type: "item", interiorId: "diner", x: 595, y: 145, art: "paper", label: "Shipping Slip",
@@ -753,9 +987,9 @@
       stem: "arp", npc: "PIX", interiorId: "arcade",
       door: { x: 4308, y: 1250, label: "SKY ARCADE" },
       itemName: "", itemColor: "#91e9ed",
-      startLine: "Dead Air Bureau locked Relay 04 behind a rotating cipher. Inspect the Sync Terminal inside Sky Arcade.",
+      startLine: "Total soft-lock! Bureau slapped a rotating cipher onto Relay 04—check the Sync Terminal inside Sky Arcade, Player One!",
       activeLine: "Check Sky Arcade's Sync Terminal, ask ASTRONOMER where the cipher rides, then record the Night Bus.",
-      turnInLine: "Cipher cracked—zero static! Tune Relay 04 to drop the arpeggio.",
+      turnInLine: "Cipher SPEEDRUN complete! Zero static—tune Relay 04 and drop that arp!",
       steps: [
         {
           type: "item", interiorId: "arcade", x: 544, y: 162, art: "terminal", label: "Sync Terminal",
@@ -786,9 +1020,9 @@
       stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
       itemName: "", itemColor: "#91adff",
-      startLine: "Vale's jammer blocks Relay 05 with Quiet Hours posters! Visit Clara at Saltpine Club—the Bureau fined her whole block, and she's printing counter-stickers.",
+      startLine: "Clerk Vale's jammer suppresses Relay 05 behind Quiet Hours posters. Visit Clara at Saltpine Club; she has counter-stickers prepared.",
       activeLine: "Get counter-stickers from Clara at Saltpine Reserve, tag three Quiet Hours posters, then challenge CLERK VALE in Copper Night Market.",
-      turnInLine: "The static finally cleared! Tune Relay 05 to drop the lead.",
+      turnInLine: "The static has cleared entirely. Excellent work. Tune Relay 05 to restore the lead.",
       steps: [
         {
           type: "npc", npc: "Clara",
@@ -1149,21 +1383,75 @@
   NPCS.push(
     {
       name: "DOCKMASTER", x: 1480, y: 3410, color: "#e8a87c", coat: "#453024",
-      line: "The cranes move at half the speed of the beat. Take the cruiser along the coast.",
-      readyLine: "The containers vibrate in D major. The spire is ready.",
-      finaleLine: "The ships beyond the last buoy receive a clear signal.",
+      voice: {
+        goal: "Clear six overdue container loads before the sunrise shift change.",
+        quirks: "Barking manifest-checklist fragments; tonnage & crane slang.",
+        worldview: "Sick of Bureau crates jammed with 'quiet equipment' clogging the pier.",
+      },
+      line: "Six crates overdue. Cranes run half-time. Cruiser waits along the coast.",
+      lines: [
+        "Six crates overdue. Cranes run half-time. Cruiser waits along the coast.",
+        "Manifest says 'soundproofing.' Boxes weigh half a ton. Don't buy it.",
+        "Clear the berth. Watch the boom. Next shift's breathing down my neck.",
+      ],
+      readyLine: "Containers humming D major. Yard's awake. Get to the Spire.",
+      readyLines: [
+        "Containers humming D major. Yard's awake. Get to the Spire.",
+        "Six relays cleared—faster than my freight crew. Move.",
+      ],
+      finaleLine: "Outer freighters past the last buoy copy crystal clear. Good haul.",
+      finaleLines: [
+        "Outer freighters past the last buoy copy crystal clear. Good haul.",
+        "Best manifest night all year. Zero complaints filed.",
+      ],
     },
     {
       name: "ROOFTOP KAI", x: 7660, y: 3400, color: "#b38eff", coat: "#312352",
-      line: "The towers reflect the sound. Follow Midtown Avenue south to East Soundbar Isle.",
-      readyLine: "The towers turn purple on the beat. Return to the spire.",
-      finaleLine: "The lights on the towers show the beat.",
+      voice: {
+        goal: "Catch tower bass ricochets and tape a rooftop bootleg.",
+        quirks: "Breezy urban-explorer slang, neon/echo imagery, upbeat rhythm.",
+        worldview: "Mega-fan of 00.00 FM; treats Quiet Hours like a free dare.",
+      },
+      line: "Yo, those glass towers bounce the bass clean across the block! Shoot Midtown south for East Soundbar Isle.",
+      lines: [
+        "Yo, those glass towers bounce the bass clean across the block! Shoot Midtown south for East Soundbar Isle.",
+        "Ever stand on a skyscraper roof in the rain? Feels like sitting inside a synth patch.",
+        "Clerk Vale keeps ripping my flyers down—jokes on him, I brought wheatpaste!",
+      ],
+      readyLine: "Skyline's strobing purple on every snare! Sprint back to the Spire, legend!",
+      readyLines: [
+        "Skyline's strobing purple on every snare! Sprint back to the Spire, legend!",
+        "Whole city's basically a giant EQ visualizer right now. Go drop it!",
+      ],
+      finaleLine: "Every tower window in Midtown's pulsing on the kick! Best bootleg drop ever!",
+      finaleLines: [
+        "Every tower window in Midtown's pulsing on the kick! Best bootleg drop ever!",
+        "Rooftop crew's throwing glowsticks clear down to Market Street!",
+      ],
     },
     {
       name: "ISLE MIRA", x: 7980, y: 5690, color: "#80f0d8", coat: "#1a3c42",
-      line: "Welcome to East Soundbar Isle. West Lantern Atoll is across the harbor.",
-      readyLine: "I can see a blue light at Meridian Arch. Start your broadcast at the spire.",
-      finaleLine: "Every island can hear the broadcast.",
+      voice: {
+        goal: "Swap island batteries and watch the arch lights turn blue tonight.",
+        quirks: "Relaxed coastal-casual sentences, calls everyone 'pal', easy warmth.",
+        worldview: "Feels mainland Bureau rules stop cleanly at the breakwater.",
+      },
+      line: "Hey pal—welcome to East Soundbar Isle. West Lantern Atoll sits straight across the bay if you're chasing boats.",
+      lines: [
+        "Hey pal—welcome to East Soundbar Isle. West Lantern Atoll sits straight across the bay if you're chasing boats.",
+        "Mainland folks stress about fines. Out here the gulls outvote the inspectors three to one.",
+        "Poke behind the cottages sometime—never know what old cassette washed up.",
+      ],
+      readyLine: "Blue glow's shining right off Meridian Arch, pal. Point your bow at the Spire!",
+      readyLines: [
+        "Blue glow's shining right off Meridian Arch, pal. Point your bow at the Spire!",
+        "Harbor air feels electric tonight. Go light it up.",
+      ],
+      finaleLine: "Every cove, dock, and barstool across the bay's spinning your mix tonight, pal!",
+      finaleLines: [
+        "Every cove, dock, and barstool across the bay's spinning your mix tonight, pal!",
+        "Didn't even need the radio—the waves carried the chorus straight to shore.",
+      ],
     }
   );
 
@@ -1248,9 +1536,27 @@
   // 6th NPC owning the Brass relay quest right on Brass Bell Isle
   NPCS.push({
     name: "HORNBLOWER", x: 4475, y: 5435, color: "#ffd166", coat: "#4f3a1f",
-    line: "Welcome to Brass Bell Isle. The Valve Bell is missing from Relay 06.",
-    readyLine: "All six relays work. Take the boat back to the city. Start the broadcast at the spire.",
-    finaleLine: "Select VICTORY to hear the brass arrangement.",
+    voice: {
+      goal: "Recover the stolen Valve Bell and blow one glorious fanfare across the bay.",
+      quirks: "Booming brass-band bravado, dynamic markings ('fortissimo!'), exclamation heavy.",
+      worldview: "Outraged SIREN-4 swiped a conservatory bell; treats player like lead trumpet.",
+    },
+    line: "Welcome to Brass Bell Isle! Tragedy—our Valve Bell is missing from Relay 06! Fortissimo outrage!",
+    lines: [
+      "Welcome to Brass Bell Isle! Tragedy—our Valve Bell is missing from Relay 06! Fortissimo outrage!",
+      "A harbor without low brass is just a very damp parking lot! Intolerable!",
+      "Polish your mouthpiece, recruit—we're bringing big-band glory back to Grand Harbor!",
+    ],
+    readyLine: "ALL SIX RELAYS! A full symphonic chord! Sail back to the Spire and play it DOUBLE FORTE!",
+    readyLines: [
+      "ALL SIX RELAYS! A full symphonic chord! Sail back to the Spire and play it DOUBLE FORTE!",
+      "Tuba-sized triumph! Go raise the roof on 00.00 FM!",
+    ],
+    finaleLine: "Bravo!! Toggle VICTORY in your settings to hear the full brass fanfare arrangement!",
+    finaleLines: [
+      "Bravo!! Toggle VICTORY in your settings to hear the full brass fanfare arrangement!",
+      "Standing ovation from the seagulls! That finale rattled every bell on the island!",
+    ],
   });
 
   // 6th linked Field Tape tucked on East Soundbar Isle (rewards sailing across the archipelago!)
@@ -1279,9 +1585,9 @@
     stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Valve Bell", itemColor: "#ffd166",
-    startLine: "SIREN-4 took the Valve Bell and vanished into the west fog! Ask Ranger Pike at Ironcrag Foothills—his lookout ridge overlooks the whole western bay.",
+    startLine: "OUTRAGE! SIREN-4 pilfered our Valve Bell and vanished into the west fog! Ask Ranger Pike up at Ironcrag Foothills—his lookout sees the whole bay!",
     activeLine: "Spot SIREN-4 via Ranger Pike (Ironcrag Foothills), head south through Saltpine Reserve to Captain Fizz (Driftwood Cove), then beat her in the Atoll Boat Race.",
-    turnInLine: "That bell rings clear across the harbor! Tune Relay 06 to drop the brass.",
+    turnInLine: "MAGNIFICENT!! That bell rings fortissimo clear across the channel! Tune Relay 06 and unleash the brass!",
     steps: [
       {
         type: "npc", npc: "Ranger Pike",
