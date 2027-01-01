@@ -1,5 +1,5 @@
 /* Pirate Radio City — HD-2D / Octopath-inspired graphics cache engine.
- * - LRU-capped 512×512 lazy ground chunks (keeps RAM bounded on 5600×4000 world)
+ * - LRU-capped 512×512 lazy ground chunks (scaled to cover the widest camera)
  * - Tall multi-story 2.5D oblique buildings (balconies, fire escapes, blade signs, awnings, warm lit windows)
  * - Elevated stone cliff retaining walls & grand staircases
  * - Pre-baked glow sprites, canopy cutout shadow plane, angled god-ray shafts, single-blit post overlay
@@ -28,11 +28,11 @@
       id: "peach",
       label: "Peach Dusk",
       ambientWarm: "rgba(255, 206, 174, 0.07)",
-      desatWash: "rgba(38, 28, 46, 0.13)",
+      desatWash: "rgba(38, 28, 46, 0.03)",
       bloomAlpha: 1.24,
       bloomScale: 1.18,
       thresholdBloom: 0.26,
-      tiltBlur: 0.85,
+      tiltBlur: 0.45,
       shaftAlpha: 1.05,
       dofStrength: 0.16, // lighter shade now that real vertical tilt-shift blur runs!
       vignetteStrength: 0.88,
@@ -76,9 +76,9 @@
 
       this.patterns = {
         asphalt: this._makeNoiseTile("#171429", "#262040", "#0c0a17", 128, 1200, 11),
-        sidewalk: this._makeSlabTile("#241f3a", "#312a4f", "#151226", 64),
+        sidewalk: CityArt.stone(),
         brick: this._makeBrickTile("#271b34", "#352445", "#150f1e", 64),
-        park: this._makeNoiseTile("#18322e", "#255040", "#10211f", 128, 950, 37),
+        park: this._makeNoiseTile("#20443e", "#255040", "#10211f", 128, 950, 37),
         wood: this._makeWoodTile("#3b282b", "#4f3638", "#221518", 64),
         stone: this._makeBrickTile("#2e2942", "#3a3352", "#161326", 64),
       };
@@ -126,6 +126,86 @@
       g.fillStyle = grad;
       g.fillRect(0, 0, S, S);
       this.glowCache.set(hex, c);
+      return c;
+    }
+
+    // West Gantry Pier. Render the lattice, winch and cab once in local
+    // coordinates. The foot of the left rail is the depth sorting anchor.
+    getGantry() {
+      if (this.gantry) return this.gantry;
+      const c = makeCanvas(525, 270), g = c.getContext("2d");
+      g.translate(344, 234);
+      const ink = "#100e21", shadow = "#66344a", rust = "#bf543b";
+      const steel = "#ed8551", edge = "#ffc579", lamp = "#fff8c4";
+      function box(x, y, w, h, color) {
+        g.fillStyle = color;
+        g.fillRect(x, y, w, h);
+      }
+      function line(ax, ay, bx, by, w, color) {
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by);
+        g.strokeStyle = color; g.lineWidth = w; g.stroke();
+      }
+      function beam(ax, ay, bx, by, w) {
+        line(ax, ay, bx, by, w + 4, ink);
+        line(ax, ay, bx, by, w, rust);
+        line(ax, ay - w / 3, bx, by - w / 3, 2, edge);
+      }
+      function stripes(x, y, w) {
+        box(x, y, w, 9, ink);
+        for (let i = 0; i < w - 10; i += 12) line(x+i+2, y+8, x+i+8, y+1, 5, edge);
+      }
+      // Suspended freight container and spreader
+      for (const x of [-275,-259]) line(x,-126,x,-45,2,ink);
+      line(-267,-45,-316,-14,2,"#a87f80");
+      line(-267,-45,-218,-14,2,"#a87f80");
+      box(-323,-14,113,41,ink);
+      box(-320,-12,107,35,"#226178");
+      for (let x=-317; x<-215; x+=7) {
+        box(x,-10,2,31,"#15354a"); box(x+2,-10,1,31,"#37969d");
+      }
+      box(-320,-13,107,2,"#85dddd");
+      box(-304,-5,72,20,"#163448");
+      g.font = "bold 12px monospace";
+      g.fillStyle = "#a0f7f2"; g.fillText("FM / 07",-293,9);
+      stripes(-282,-50,31);
+      // Braced support legs, service stair and machinery
+      for (const x of [0,154]) {
+        box(x-17,-8,36,18,ink); box(x-14,-6,30,4,steel);
+        beam(x,0,x===0?28:117,-108,15);
+        stripes(x-13,-18,28);
+      }
+      beam(2,-90,150,-90,12);
+      for (let i=0; i<12; i++) box(135+i*1.8,-83+i*6,14,2,"#a493a1");
+      box(62,-114,96,20,ink);
+      for (let x=68; x<151; x+=6) box(x,-111,3,13,shadow);
+      // Cable stays and tall lattice boom
+      for (const x of [-309,-139,140]) {
+        line(14,-210,x,-142,4,ink); line(14,-211,x,-143,1,"#ffc39e");
+      }
+      beam(-15,-119,14,-214,8); beam(49,-119,14,-214,8);
+      for (let i=0; i<15; i++) {
+        const x = -318+i*31;
+        line(x,-114,x+16,-142,5,ink); line(x+16,-142,x+31,-114,5,ink);
+        line(x,-114,x+16,-142,3,steel); line(x+16,-142,x+31,-114,3,shadow);
+        box(x,-155,2,13,steel);
+      }
+      box(-318,-155,466,2,edge);
+      beam(-325,-142,155,-142,7); beam(-325,-114,155,-114,7);
+      box(-289,-132,44,23,ink); stripes(-286,-129,39);
+      box(-47,-124,61,48,ink); box(-44,-121,55,40,rust);
+      box(-46,-124,59,4,edge);
+      for (let x=-41; x<0; x+=16) {
+        box(x,-116,15,21,ink); box(x+2,-114,11,16,"#74ced6");
+        box(x+2,-114,11,4,"#d2ffe7");
+      }
+      g.font = "bold 15px monospace"; g.fillStyle = lamp;
+      g.fillText("WEST  •  07",43,-122);
+      for (const [x,y] of [[14,-215],[-318,-156],[145,-156],[-323,-11],[-212,-11],[0,-82],[150,-82]]) {
+        const color = y < -140 ? "#ff425e" : "#ffb058";
+        g.drawImage(this.getGlow(color),x-20,y-20,40,40);
+        box(x-2,y-2,5,4,lamp);
+      }
+      this.gantry = c;
       return c;
     }
 
@@ -397,22 +477,6 @@
       return c;
     }
 
-    _makeSlabTile(base, hi, seam, size) {
-      const c = makeCanvas(size, size);
-      const g = c.getContext("2d");
-      g.fillStyle = base; g.fillRect(0, 0, size, size);
-      g.strokeStyle = seam; g.lineWidth = 1;
-      for (let y = 0; y < size; y += 32) {
-        for (let x = 0; x < size; x += 32) {
-          g.strokeRect(x + 0.5, y + 0.5, 31, 31);
-          g.fillStyle = hi; g.globalAlpha = 0.08 + hash(x * 13 + y * 29) * 0.08;
-          g.fillRect(x + 2, y + 2, 28, 2);
-        }
-      }
-      g.globalAlpha = 1;
-      return c;
-    }
-
     _makeBrickTile(base, alt, seam, size) {
       const c = makeCanvas(size, size);
       const g = c.getContext("2d");
@@ -442,6 +506,21 @@
     }
 
     // Touch LRU cache order for an existing chunk
+    // Reserve a row and column for fractional camera positions. Shrink tile
+    // textures on wide displays to stay within the original pixel budget.
+    fitGroundCache(width, height) {
+      const count = Math.min(Math.ceil(this.W.WORLD.w / CHUNK), Math.ceil(width / CHUNK) + 1)
+        * Math.min(Math.ceil(this.W.WORLD.h / CHUNK), Math.ceil(height / CHUNK) + 1);
+      this.chunkLimit = Math.max(MAX_CHUNKS, count);
+      const target = this.eco ? CHUNK / 2 : CHUNK;
+      const pixels = Math.floor(target * Math.sqrt(MAX_CHUNKS / this.chunkLimit));
+      if (pixels !== this.chunkPixels) this.groundChunks.clear();
+      this.chunkPixels = pixels;
+      while (this.groundChunks.size > this.chunkLimit) {
+        this.groundChunks.delete(this.groundChunks.keys().next().value);
+      }
+    }
+
     peekGroundChunk(key) {
       const c = this.groundChunks.get(key);
       if (!c) return null;
@@ -455,7 +534,7 @@
       const hit = this.peekGroundChunk(key);
       if (hit) return hit;
 
-      const scale = this.eco ? 0.5 : 1;
+      const scale = this.chunkPixels / CHUNK;
       const c = makeCanvas(CHUNK * scale, CHUNK * scale);
       const g = c.getContext("2d");
       g.imageSmoothingEnabled = false;
@@ -468,7 +547,7 @@
       // Base concrete terrace
       g.fillStyle = g.createPattern(this.patterns.sidewalk, "repeat") || "#171329";
       g.fillRect(x0, y0, CHUNK, CHUNK);
-      g.fillStyle = "rgba(13, 10, 26, 0.48)";
+      g.fillStyle = "rgba(13, 10, 26, 0.25)";
       g.fillRect(x0, y0, CHUNK, CHUNK);
 
       const { RIDGE_Y, RIDGE_H, STAIRS, CANAL_Y, BRIDGES, PIER, WEST_PIER, ISLAND, ISLANDS, ROADS, CROSSWALKS,
@@ -478,11 +557,19 @@
       // Canal water base
       if (y0 + CHUNK > CANAL_Y) {
         const wg = g.createLinearGradient(0, CANAL_Y, 0, this.W.WORLD.h);
-        wg.addColorStop(0, "#0a1c33");
-        wg.addColorStop(0.5, "#0b162e");
-        wg.addColorStop(1, "#070e1d");
+        wg.addColorStop(0, "#185263");
+        wg.addColorStop(0.5, "#173350");
+        wg.addColorStop(1, "#131c34");
         g.fillStyle = wg;
         g.fillRect(x0, Math.max(y0, CANAL_Y), CHUNK, CHUNK);
+        for (let i=0;i<450;i++){
+          const x=x0+Math.floor(hash(i*47+x0)*244)*2;
+          const y=y0+Math.floor(hash(i*31+y0)*256)*2;
+          if (y<CANAL_Y) continue;
+          g.fillStyle = i%4 ? "#08224142" : "#70ddde36";
+          g.fillRect(x,y,4+(i%10)*2,2);
+          if (i%5===0) g.fillRect(x+8,y+4,8,2);
+        }
       }
 
       // Roads with asphalt texture, curbs & painted street names
@@ -537,7 +624,7 @@
         g.fillRect(p.x, p.y, p.w, p.h);
         if (p.style === "plaza" || p.style === "tile") {
           g.fillStyle = g.createPattern(this.patterns.sidewalk, "repeat");
-          g.globalAlpha = 0.44; g.fillRect(p.x, p.y, p.w, p.h); g.globalAlpha = 1;
+          g.globalAlpha = 0.88; g.fillRect(p.x, p.y, p.w, p.h); g.globalAlpha = 1;
         }
         // Soft inner curb bevel + baked pixel grass tufts & wildflowers on parks!
         if (p.style === "park") {
@@ -654,13 +741,37 @@
         g.globalAlpha = 1;
       }
 
-      // Center plaza cardinal dial markings
-      if (x0 < TOWER.x + 280 && x0 + CHUNK > TOWER.x - 280 && y0 < TOWER.y + 240 && y0 + CHUNK > TOWER.y - 240) {
-        g.font = "700 11px ui-monospace, SFMono-Regular, monospace"; g.textAlign = "center"; g.fillStyle = "rgba(249,240,219,0.28)";
-        g.fillText("N · RIDGE & LEAD", TOWER.x, TOWER.y - 204);
-        g.fillText("S · CANAL & LIGHTHOUSE", TOWER.x, TOWER.y + 184);
-        g.fillText("W · METRO", TOWER.x - 220, TOWER.y + 4);
-        g.fillText("E · PARK", TOWER.x + 220, TOWER.y + 4);
+      // Mosaic compass and terraced flower beds. Bake each detail once per tile.
+      if (x0 < TOWER.x+360 && x0+CHUNK > TOWER.x-360 && y0 < TOWER.y+325 && y0+CHUNK > TOWER.y-160) {
+        g.save(); g.translate(TOWER.x,TOWER.y);
+        for (const [i,r] of [126,120,101,92,74,61].entries()) {
+          g.fillStyle = ["#28203c","#847074","#354156","#48475c","#323549","#443144"][i];
+          g.beginPath(); g.arc(0,0,r,0,Math.PI*2); g.fill();
+          g.strokeStyle = "#cf9764"; g.lineWidth=2; g.stroke();
+        }
+        for(let j=0;j<48;j++){
+          g.rotate(Math.PI/24); g.fillStyle = j%4?"#bc8870":"#ffe398";
+          g.fillRect(-2,102,4,j%4?6:16);
+          if(j%4===0) {
+            g.beginPath(); g.moveTo(0,62); g.lineTo(-6,82);g.lineTo(0,96);g.lineTo(6,82);g.fill();
+          }
+        }
+        for(const side of [-1,1]){
+          for(const y of [-80,165,268]){
+            const x = side*217;
+            g.fillStyle="#211831";g.fillRect(x-73,y-18,146,44);
+            g.fillStyle="#996054";g.fillRect(x-71,y-18,142,39);
+            g.fillStyle="#e3a06c";g.fillRect(x-71,y-18,142,32);
+            g.fillStyle="#1d3237";g.fillRect(x-68,y-16,136,28);
+            for(let i=0;i<180;i++){
+              const fx=x-68+Math.floor(hash(i*71+y)*64)*2, fy=y-16+Math.floor(hash(i*17+y)*12)*2;
+              g.fillStyle=["#266150","#193d40","#689552","#368364"][i%4];
+              g.fillRect(fx,fy,8,6);
+              if(i%5===0){g.fillStyle=i%10?"#ffa580":"#ffcc60";g.fillRect(fx,fy,4,4);}
+            }
+          }
+        }
+        g.restore();
       }
 
       // Canal seawall, wooden pier & Lighthouse Island (bridges draw live over water & boats!)
@@ -687,15 +798,44 @@
         }
         for (const isl of (ISLANDS || [ISLAND])) {
           if (isl.x + isl.w > x0 - 16 && isl.x < x0 + CHUNK + 16 && isl.y + isl.h > y0 - 16 && isl.y < y0 + CHUNK + 26) {
+            // Rock ledges, foam and grass meet at the same collision boundary.
+            g.fillStyle = "#639492";
+            g.fillRect(isl.x-12,isl.y-11,isl.w+24,isl.h+36);
             g.fillStyle = "#3a3548";
             g.fillRect(isl.x - 8, isl.y - 8, isl.w + 16, isl.h + 26);
             g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#1c2e32";
             g.fillRect(isl.x, isl.y, isl.w, isl.h);
-            g.strokeStyle = "#8c7a6b"; g.lineWidth = 3; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
+            g.strokeStyle = "#b09d75"; g.lineWidth = 4; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
+            for(let i=0;i<isl.w-12;i+=14){
+              const x=isl.x+i, y=isl.y+isl.h;
+              g.fillStyle=i%3?"#604b52":"#775956"; g.fillRect(x,y+3,13,9+Math.floor(hash(i)*7));
+              g.fillStyle="#b97e5b";g.fillRect(x,y+3,13,3);
+              g.fillStyle="#bce3cd";g.fillRect(x,y+20+Math.floor(hash(i)*4),9,2);
+            }
+            for(let i=0;i<340;i++){
+              const x=isl.x+7+Math.floor(hash(i+isl.x)*(isl.w-17));
+              const y=isl.y+8+Math.floor(hash(i+isl.y)*(isl.h-16));
+              g.fillStyle=i%7===0?"#fac16a":i%5===0?"#7ca869":"#30604d";
+              g.fillRect(x,y,3,5);g.fillRect(x+4,y-2,2,5);
+            }
+            g.fillStyle="#dfb87536";
+            g.fillRect(isl.x+isl.w/2-27,isl.y,54,isl.h);
+            g.fillRect(isl.x,isl.y+isl.h/2-18,isl.w,36);
           }
         }
       }
 
+      // Scattered petals and a diagonal shadow anchor each tree to the paving.
+      for (const tr of this.W.TREES) {
+        if(tr.x < x0-110 || tr.x > x0+CHUNK+80 || tr.y < y0-64 || tr.y > y0+CHUNK+60) continue;
+        g.fillStyle="#0c102649";
+        g.beginPath();g.ellipse(tr.x+26,tr.y+12,tr.r*1.7,tr.r*.57,.34,0,2*Math.PI);g.fill();
+        g.fillStyle=tr.kind==="sakura"?"#ffabc499":tr.kind==="gold"?"#ffbe6388":"#79ba8366";
+        for(let i=0;i<42;i++){
+          const a=hash(tr.x+i)*6.283,r=hash(tr.y+i)*66;
+          g.fillRect(Math.round(tr.x+Math.sin(a)*r),Math.round(tr.y+Math.cos(a)*r*.55),4,2);
+        }
+      }
       for (const d of STEM_DISTRICTS) {
         if (d.booth.x + 120 < x0 || d.booth.x - 120 > x0 + CHUNK || d.booth.y + 120 < y0 || d.booth.y - 120 > y0 + CHUNK) continue;
         g.strokeStyle = this.rgba(d.color, 0.14); g.lineWidth = 1;
@@ -704,8 +844,8 @@
 
       g.restore();
 
-      // Enforce LRU cache cap for bounded memory across the huge 5600×4000 world
-      if (this.groundChunks.size >= MAX_CHUNKS) {
+      // Enforce LRU cache cap for bounded memory
+      if (this.groundChunks.size >= this.chunkLimit) {
         const oldestKey = this.groundChunks.keys().next().value;
         this.groundChunks.delete(oldestKey);
       }
@@ -713,228 +853,13 @@
       return c;
     }
 
-    // Tall Pokémon / Octopath HD-2D multi-story oblique building sprite baker
     getBuildingSprite(b) {
-      let sp = this.buildingSprites.get(b);
-      if (sp) return sp;
-
-      const pad = 34; // extra side room for projecting neon blade signs
-      const shX = 20, shY = 22;
-      const cw = b.w + pad * 2 + shX;
-      const ch = b.h + b.hgt + pad * 2 + shY;
-      const c = makeCanvas(cw, ch);
-      const g = c.getContext("2d");
-      g.imageSmoothingEnabled = false;
-
-      const rx = pad, ry = pad, fy = pad + b.h, baseBottom = fy + b.hgt;
-
-      // Cast drop shadow onto ground footprint
-      g.fillStyle = "rgba(4, 3, 14, 0.54)";
-      g.fillRect(rx + shX, ry + b.hgt + shY, b.w, b.h);
-
-      // Tall vertical 2.5D south facade wall
-      const wallGrad = g.createLinearGradient(0, fy, 0, baseBottom);
-      wallGrad.addColorStop(0, b.wall || "#1a1430");
-      wallGrad.addColorStop(0.7, b.wall || "#1a1430");
-      wallGrad.addColorStop(1, "#0d0a1a");
-      g.fillStyle = wallGrad;
-      g.fillRect(rx, fy, b.w, b.hgt);
-
-      // Subtle vertical masonry/panel seams
-      g.fillStyle = "rgba(255,255,255,0.035)";
-      for (let x = rx + 24; x < rx + b.w - 8; x += 28) g.fillRect(x, fy + 2, 1, b.hgt - 4);
-      // Horizontal floor band moldings
-      for (let y = fy + 13; y < baseBottom - 10; y += 14) {
-        g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(rx + 2, y, b.w - 4, 1.5);
-        g.fillStyle = "rgba(0,0,0,0.28)"; g.fillRect(rx + 2, y + 1.5, b.w - 4, 1.5);
+      let sprite = this.buildingSprites.get(b);
+      if (!sprite) {
+        sprite = CityArt.building(b);
+        this.buildingSprites.set(b, sprite);
       }
-
-      if (b.kind === "container") {
-        // Corrugated steel freight container ribs
-        for (let x = rx + 8; x < rx + b.w - 6; x += 10) {
-          g.fillStyle = "rgba(0,0,0,0.24)"; g.fillRect(x, fy + 3, 3, b.hgt - 6);
-        }
-      } else {
-        // Multi-story Octopath-warm lit windows (3–4 floors!)
-        const cols = Math.max(2, Math.floor((b.w - 22) / 20));
-        const gapX = (b.w - 22) / cols;
-        const rows = Math.max(1, Math.floor((b.hgt - 16) / 14));
-        for (let r = 0; r < rows; r++) {
-          const wy = fy + 6 + r * 14;
-          for (let col = 0; col < cols; col++) {
-            const wx = rx + 11 + col * gapX;
-            const rnd = hash(b.x * 7 + b.y * 13 + r * 43 + col * 19);
-            if (rnd > 0.34) {
-              const winCol = rnd > 0.87 ? b.accent : rnd > 0.56 ? "#ffdf9e" : "#ffe8c7";
-              // Soft window spill glow on wall
-              g.fillStyle = winCol; g.globalAlpha = 0.16; g.fillRect(wx - 2, wy - 2, 14, 12);
-              // Lit pane
-              g.globalAlpha = 0.65 + rnd * 0.32; g.fillRect(wx, wy, 10, 8);
-              // Crisp dark window cross mullions
-              g.fillStyle = "#161126"; g.globalAlpha = 0.65;
-              g.fillRect(wx + 4.5, wy, 1, 8); g.fillRect(wx, wy + 4, 10, 1);
-              g.globalAlpha = 1;
-            } else {
-              g.fillStyle = "#0b0816"; g.fillRect(wx, wy, 10, 8);
-            }
-            // Window sill
-            g.fillStyle = "rgba(249,240,219,0.2)"; g.fillRect(wx - 1, wy + 8, 12, 1.5);
-          }
-        }
-
-        // Fire-escape ladder & balcony landings on taller apartments/towers
-        if (b.hgt >= 56 && b.w >= 170 && hash(b.x + b.y) > 0.35) {
-          const fx = rx + b.w - 38;
-          g.strokeStyle = "rgba(180,175,205,0.45)"; g.lineWidth = 1.4;
-          for (let r = 0; r < rows; r++) {
-            const by = fy + 15 + r * 14;
-            g.fillStyle = "#130f22"; g.fillRect(fx, by, 26, 3);
-            g.strokeRect(fx, by - 4, 26, 7);
-          }
-          g.beginPath(); g.moveTo(fx + 22, fy + 8); g.lineTo(fx + 22, baseBottom - 4); g.stroke();
-        }
-
-        // Ground-floor glowing storefront shopfront, striped 3D sloped awning & wet sidewalk spill!
-        const hasShop = ["laundromat", "diner", "bodega", "ramen", "subway", "vinyl", "arcade"].includes(b.kind);
-        if (hasShop) {
-          // Baked sidewalk light-spill bounce pool directly below storefront (zero runtime cost!)
-          const spill = g.createLinearGradient(0, baseBottom, 0, baseBottom + 36);
-          spill.addColorStop(0, this.rgba(b.accent, 0.34));
-          spill.addColorStop(0.45, this.rgba("#ffe4b8", 0.14));
-          spill.addColorStop(1, "rgba(0,0,0,0)");
-          g.fillStyle = spill;
-          g.fillRect(rx + 6, baseBottom, b.w - 12, 36);
-
-          g.fillStyle = "#130e24"; g.fillRect(rx + 8, baseBottom - 16, b.w - 16, 15);
-          // Warm interior shop glass
-          g.fillStyle = this.rgba(b.accent, 0.38); g.fillRect(rx + 12, baseBottom - 12, b.w - 24, 10);
-          g.fillStyle = "#ffebc7"; g.globalAlpha = 0.55;
-          for (let gx = rx + 18; gx < rx + b.w - 24; gx += 26) g.fillRect(gx, baseBottom - 11, 14, 8);
-          g.globalAlpha = 1;
-          // Recessed double door in center
-          g.fillStyle = "#0e0a1a"; g.fillRect(rx + b.w / 2 - 9, baseBottom - 12, 18, 12);
-          // Striped sloped awning overhang
-          const awY = baseBottom - 19;
-          for (let sx = rx + 6; sx < rx + b.w - 10; sx += 12) {
-            g.fillStyle = ((sx / 12) | 0) % 2 === 0 ? b.accent : "#f9f0db";
-            g.globalAlpha = 0.78;
-            g.fillRect(sx, awY, 10, 6);
-          }
-          g.globalAlpha = 1;
-        }
-        // Subtle warm bounce glow even below apartment/tower entryways
-        if (!hasShop && b.kind !== "container") {
-          const entry = g.createLinearGradient(0, baseBottom, 0, baseBottom + 18);
-          entry.addColorStop(0, this.rgba("#ffdcb8", 0.11));
-          entry.addColorStop(1, "rgba(0,0,0,0)");
-          g.fillStyle = entry;
-          g.fillRect(rx + b.w * 0.28, baseBottom, b.w * 0.44, 18);
-        }
-      }
-
-      // Roof slab
-      const roofGrad = g.createLinearGradient(rx, ry, rx, fy);
-      roofGrad.addColorStop(0, this.rgba("#4c4270", 0.34));
-      roofGrad.addColorStop(1, "rgba(0,0,0,0.14)");
-      g.fillStyle = b.roof; g.fillRect(rx, ry, b.w, b.h);
-      g.fillStyle = roofGrad; g.fillRect(rx, ry, b.w, b.h);
-
-      // Gravel speckles
-      for (let i = 0; i < Math.min(200, Math.floor((b.w * b.h) / 140)); i++) {
-        g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.18)";
-        g.fillRect(rx + 4 + hash(b.x + i * 7) * (b.w - 8), ry + 4 + hash(b.y + i * 11) * (b.h - 8), 2, 2);
-      }
-
-      // Parapet bevel & cornice neon edge
-      g.strokeStyle = "#0b0816"; g.lineWidth = 2; g.strokeRect(rx, ry, b.w, b.h);
-      g.strokeStyle = "rgba(249,240,219,0.2)"; g.lineWidth = 1.4; g.strokeRect(rx + 2, ry + 2, b.w - 4, b.h - 4);
-      g.strokeStyle = this.rgba(b.accent, 0.36); g.lineWidth = 1.2; g.strokeRect(rx + 8, ry + 8, b.w - 16, b.h - 16);
-      g.fillStyle = this.rgba(b.accent, 0.65); g.fillRect(rx + 4, fy - 3, b.w - 8, 3);
-      // Tiny baked rooftop AC units & antenna mast on larger roofs
-      if (b.kind !== "container" && b.w >= 140 && b.h >= 95) {
-        g.fillStyle = "#2b2540"; g.fillRect(rx + b.w - 32, ry + 14, 16, 12);
-        g.fillStyle = "#161124"; g.fillRect(rx + b.w - 28, ry + 17, 8, 6);
-        if (hash(b.x * 13 + b.y) > 0.55) {
-          g.fillStyle = "#5c5378"; g.fillRect(rx + 14, ry + 12, 2, 14);
-          g.fillStyle = b.accent; g.fillRect(rx + 13, ry + 10, 4, 3);
-        }
-      }
-
-      // Architectural roof details
-      if (b.kind === "tower") {
-        g.fillStyle = "#18142b"; g.fillRect(rx + 18, ry + 18, 46, 38);
-        g.strokeStyle = "rgba(249,240,219,0.22)"; g.strokeRect(rx + 18, ry + 18, 46, 38);
-        if (b.w >= 170 && b.h >= 120) {
-          const wtx = rx + b.w - 46, wty = ry + 44;
-          g.fillStyle = "rgba(0,0,0,0.38)"; g.beginPath(); g.arc(wtx + 5, wty + 6, 20, 0, Math.PI * 2); g.fill();
-          g.fillStyle = "#593c36"; g.beginPath(); g.arc(wtx, wty, 19, 0, Math.PI * 2); g.fill();
-          g.strokeStyle = "#9c786a"; g.lineWidth = 1.6; g.stroke();
-          g.fillStyle = "#2c1e20"; g.beginPath(); g.arc(wtx, wty, 6, 0, Math.PI * 2); g.fill();
-        }
-        if (b.w >= 210) {
-          g.fillStyle = "#16253f";
-          for (let sx = rx + 82; sx < rx + b.w - 86; sx += 30) {
-            g.fillRect(sx, ry + b.h - 46, 24, 28);
-            g.strokeStyle = "rgba(145,233,237,0.32)"; g.strokeRect(sx, ry + b.h - 46, 24, 28);
-          }
-        }
-      } else if (b.kind === "arcade") {
-        g.fillStyle = "rgba(145,233,237,0.12)"; g.fillRect(rx + 18, ry + 18, b.w - 36, b.h - 36);
-        g.strokeStyle = "rgba(145,233,237,0.44)"; g.lineWidth = 1;
-        for (let x = rx + 18; x <= rx + b.w - 18; x += 28) { g.beginPath(); g.moveTo(x, ry + 18); g.lineTo(x, ry + b.h - 18); g.stroke(); }
-        for (let y = ry + 18; y <= ry + b.h - 18; y += 28) { g.beginPath(); g.moveTo(rx + 18, y); g.lineTo(rx + b.w - 18, y); g.stroke(); }
-      } else if (b.kind === "laundromat") {
-        for (let i = 0; i < 4; i++) {
-          const wx = rx + 36 + i * 54, wy = ry + b.h / 2;
-          g.beginPath(); g.arc(wx, wy, 17, 0, Math.PI * 2); g.fillStyle = "#161026"; g.fill();
-          g.strokeStyle = "#ff85bc"; g.lineWidth = 2; g.stroke();
-        }
-      } else if (b.kind === "diner") {
-        for (let cx = rx + 12; cx < rx + b.w - 18; cx += 12) {
-          g.fillStyle = ((cx / 12) | 0) % 2 ? "#f9f0db" : "#2b1922";
-          g.fillRect(cx, ry + 12, 11, 8); g.fillRect(cx, fy - 20, 11, 8);
-        }
-      } else if (b.kind === "vinyl") {
-        g.fillStyle = "#110d20"; g.beginPath(); g.arc(rx + b.w / 2, ry + b.h / 2, 42, 0, Math.PI * 2); g.fill();
-      } else if (b.kind === "subway") {
-        for (let y = ry + 14; y < fy - 14; y += 8) {
-          g.fillStyle = "rgba(212,238,145,0.18)"; g.fillRect(rx + 14, y, b.w - 28, 3);
-        }
-      } else if (b.kind !== "container") {
-        g.fillStyle = "#18142b"; g.fillRect(rx + 18, ry + 18, 28, 22);
-        g.strokeStyle = "rgba(249,240,219,0.2)"; g.strokeRect(rx + 18, ry + 18, 28, 22);
-        if (b.w > 180) {
-          g.fillStyle = "#141c2f"; g.fillRect(rx + b.w - 58, ry + 22, 34, 24);
-          g.strokeStyle = this.rgba(b.accent, 0.25); g.strokeRect(rx + b.w - 58, ry + 22, 34, 24);
-        }
-      }
-
-      // Rooftop neon word sign plate + side projecting neon blade sign!
-      if (b.sign) {
-        const sw = Math.min(b.w - 28, b.sign.length * 10 + 18);
-        const sx = rx + (b.w - sw) / 2, sy = fy - 15;
-        g.fillStyle = "#140f24"; g.fillRect(sx, sy, sw, 18);
-        g.strokeStyle = b.accent; g.lineWidth = 1.6; g.strokeRect(sx, sy, sw, 18);
-        g.fillStyle = b.accent; g.font = "700 10px ui-monospace, SFMono-Regular, monospace";
-        g.textAlign = "center"; g.fillText(b.sign, sx + sw / 2, sy + 12.5);
-
-        // Projecting side blade sign (classic Octopath/Tokyo-night alley silhouette!)
-        const bx = rx + b.w + 2, by = fy + 6;
-        g.fillStyle = "#151026"; g.fillRect(bx, by, 12, Math.min(34, b.hgt - 12));
-        g.strokeStyle = b.accent; g.lineWidth = 1.4; g.strokeRect(bx, by, 12, Math.min(34, b.hgt - 12));
-        g.fillStyle = b.accent; g.fillRect(bx + 4, by + 5, 4, Math.min(24, b.hgt - 22));
-      }
-
-      // Crisp Octopath ink border around facade
-      g.strokeStyle = "#0b0816"; g.lineWidth = 1.8; g.strokeRect(rx, fy, b.w, b.hgt);
-
-      sp = {
-        canvas: c,
-        drawX: b.x - pad,
-        drawY: b.y - pad - b.hgt,
-      };
-      this.buildingSprites.set(b, sp);
-      return sp;
+      return sprite;
     }
   }
 

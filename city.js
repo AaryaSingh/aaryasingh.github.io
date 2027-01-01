@@ -1,7 +1,4 @@
-/* Pirate Radio City — 5600×4000 HD-2D / Octopath-inspired renderer, 3/4 standing sprites,
- * layered sakura/gold/pine trees, towering broadcast spire, rotating coastal lighthouse beam,
- * 3-stage pre/ready/post-finale NPC dialogue, 5-stop Subway loop, and 16 Field Tapes.
- */
+/* Pirate Radio City. Input, simulation, camera and Canvas 2D composition. */
 "use strict";
 
 (() => {
@@ -13,6 +10,8 @@
     CARS, QUESTS, INTERIORS, KOI_POND, DANCEFLOOR, LANDMARKS, PLAYER_CAR_START, PLAYER_BOAT_START, resolveCircleCollisions, currentDistrict } = W;
   const { BPM, BEAT } = window.PIRATE_CONSTS;
   const CHUNK = window.PIRATE_CHUNK;
+  const WIDEST_ZOOM = 0.72;
+  const MARGIN_X = 70, MARGIN_Y = 90;
 
   const SAVE_KEY = "pirate_radio_city_v3";
   const SYMS = ["◆", "●", "✦", "■"];
@@ -89,6 +88,7 @@
   }
   let state = loadState();
   function saveState() {
+    mapDirty = true;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
   }
   const questForStem = (stem) => QUESTS.find((q) => q.stem === stem);
@@ -197,7 +197,7 @@
   const scarf = Array.from({ length: 10 }, () => ({ x: SPAWN.x, y: SPAWN.y - 12 }));
   const afterimages = [];
   const stepDust = [];
-  const cam = { x: SPAWN.x, y: SPAWN.y };
+  const cam = { x: SPAWN.x, y: SPAWN.y - Math.min(64, vh*.09/cameraZoom()) };
   const keys = new Set();
   const touchVec = { x: 0, y: 0, active: false };
   const ripples = [];
@@ -240,6 +240,7 @@
   let nearby = null;
   let dialogueTimer = 0;
   let toastTimer = 0;
+  let mapDirty = true, mapX, mapY, mapHeading;
   let minimapOpen = true;
   let minimapExpanded = false;
   let helpOpen = false;
@@ -296,10 +297,12 @@
     const capDpr = state.eco ? 1 : 1.75;
     dpr = Math.min(window.devicePixelRatio || 1, capDpr);
     vw = window.innerWidth; vh = window.innerHeight;
+    gfx.fitGroundCache(vw / WIDEST_ZOOM + 2 * MARGIN_X, vh / WIDEST_ZOOM + 2 * MARGIN_Y);
     canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
     canvas.style.width = vw + "px"; canvas.style.height = vh + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    if (mode === "title") CityArt.skyline(ctx, vw, vh);
     mctx.imageSmoothingEnabled = false;
 
     const tr = tunerCanvas.getBoundingClientRect();
@@ -421,7 +424,7 @@
   }
   function toggleMinimap(force) {
     minimapOpen = typeof force === "boolean" ? force : !minimapOpen;
-    $("minimap-wrap").hidden = !minimapOpen;
+    $("minimap-wrap").hidden = !minimapOpen || !!activeInterior;
     $("map-btn").setAttribute("aria-pressed", String(minimapOpen));
     if (minimapOpen) { helpOpen = false; $("help-pop").hidden = true; $("help-btn").setAttribute("aria-expanded", "false"); }
   }
@@ -475,7 +478,7 @@
       audio.updateStemMix(d.stem, targetGain, cutoff, pan);
     }
 
-    // Gate each of the 5 Field Tape bonus overdub layers strictly by its linked tower!
+    // Each field tape needs power from its relay.
     // If you haven't found the tape OR its relay tower isn't lit yet, you won't hear it.
     for (const ft of FIELD_TAPES) {
       const hasTape = !!state.tapes[ft.id];
@@ -563,10 +566,10 @@
     $("tuner-district").textContent = `${district.boothName} · BAR ${chart.startBar + 1}/16`;
     $("tuner-title").textContent = `${district.label} — ${district.name}`;
     $("tuner-title").style.color = district.color;
-    $("tuner-status").textContent = `Match the live ${district.label.toLowerCase()} groove — locked to the 120 BPM master clock.`;
+    $("tuner-status").textContent = `Press the key or pad when the note reaches the line.`;
     $("tuner-goal").textContent = state.captured[district.stem]
-      ? `Current best: ${state.ranks[district.stem] || "C"} · replay for higher rank`
-      : "Need ≥ 60% accuracy to capture stem";
+      ? `Best rank · ${state.ranks[district.stem] || "C"}`
+      : "Get at least 60% accuracy to add this track.";
     $("tuner-bar").style.background = district.color;
     lastTunerAccText = ""; lastTunerComboText = ""; lastTunerBarPct = -1;
     const tr = tunerCanvas.getBoundingClientRect();
@@ -723,12 +726,12 @@
       ripples.push({ x: d.booth.x, y: d.booth.y, r: 30, maxR: 540, speed: 300, color: d.color, alpha: 0.8 });
       showToast(
         wasNew && capturedCount() === STEM_DISTRICTS.length
-          ? `ALL ${STEM_DISTRICTS.length} STEMS CAPTURED — RETURN TO 00.00 FM SPIRE!`
+          ? `All ${STEM_DISTRICTS.length} tracks are ready. Return to the 00.00 FM Spire.`
           : `${wasNew ? "CAPTURED" : "RANKED"} ${d.label} · ${r} (${Math.round(acc * 100)}%)`,
         wasNew && capturedCount() === STEM_DISTRICTS.length ? 4.5 : 3.2
       );
     } else {
-      audio.fx("miss"); showToast(`SIGNAL LOST (${Math.round(acc * 100)}%) — STEP IN TO RETRY`, 3.0);
+      audio.fx("miss"); showToast(`Signal lost (${Math.round(acc * 100)}%). Select the relay to try again.`, 3.0);
     }
   }
 
@@ -743,7 +746,7 @@
     const show = audio.triggerFinaleShow();
     if (!show) return;
     finaleShow = { ...show, dropped: false, lastCountdown: -1, openSleeveAfter };
-    showToast("00.00 FM · LOCKING ALL 5 RELAYS…", 3.6);
+    showToast("00.00 FM · All six relays are ready.", 3.6);
   }
 
   function triggerBroadcast() {
@@ -820,6 +823,7 @@
     audio.fx("door");
     setTimeout(() => {
       activeInterior = room;
+      $("minimap-wrap").hidden = true;
       returnDoor = { x: quest.door.x, y: quest.door.y + 18 };
       inPlayer.x = room.spawn.x; inPlayer.y = room.spawn.y;
       inPlayer.vx = 0; inPlayer.vy = 0; inPlayer.facing = -Math.PI / 2;
@@ -841,6 +845,7 @@
     audio.fx("door");
     setTimeout(() => {
       activeInterior = null;
+      $("minimap-wrap").hidden = !minimapOpen;
       if (returnDoor) { player.x = returnDoor.x; player.y = returnDoor.y; }
       audio.setIndoor(false);
       lastDistrictId = "";
@@ -907,12 +912,18 @@
     audio.fx("door");
   }
 
+  const BOARDING_RANGE = 96;
   function tryExitBoat() {
     const dockAt = (x, y, label) => {
+      const landing = { x, y };
+      resolveCircleCollisions(landing, player.r);
+      if (Math.hypot(landing.x - playerBoat.x, landing.y - playerBoat.y) >= BOARDING_RANGE) {
+        showToast("Move closer to shore so you can board again.", 2.2);
+        return false;
+      }
       vehicle = null;
       playerBoat.speed = 0; playerBoat.boost = 0;
-      player.x = x; player.y = y;
-      resolveCircleCollisions(player, player.r);
+      player.x = landing.x; player.y = landing.y;
       resetPlayerTrail(player.x, player.y);
       audio.fx("door"); showToast(label, 1.8); return true;
     };
@@ -934,17 +945,17 @@
         );
       }
     }
-    showToast("PULL UP TO A PIER, SEAWALL, OR ANY ISLAND TO DOCK!", 2.2);
+    showToast("To dock, move closer to a pier, the seawall or an island.", 2.2);
     return false;
   }
 
   function findNearby() {
     // Inside drivable vehicle -> prompt shows quick exit!
     if (vehicle === "car") {
-      return { type: "exitCar", target: playerCar, key: "E", text: "Exit cruiser (H horn · Shift nitro)" };
+      return { type: "exitCar", target: playerCar, key: "E", text: "Exit the cruiser" };
     }
     if (vehicle === "boat") {
-      return { type: "exitBoat", target: playerBoat, key: "E", text: "Dock launch (H foghorn · Shift boost)" };
+      return { type: "exitBoat", target: playerBoat, key: "E", text: "Dock the boat" };
     }
     // Inside a building room (supports MULTIPLE simultaneous quests in the same shop!)
     if (activeInterior) {
@@ -982,7 +993,7 @@
       return { type: "enterCar", target: playerCar, key: "E", text: "Drive Neon Cruiser" };
     }
     // Drivable Harbor Launch boat (accessible from pier/seawall/island!)
-    if (Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < 96) {
+    if (Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < BOARDING_RANGE) {
       return { type: "enterBoat", target: playerBoat, key: "E", text: "Pilot Harbor Launch" };
     }
     // Enterable building doorways
@@ -1053,14 +1064,15 @@
 
   function interact() {
     if (mode !== "roam" || !nearby) return;
+    mapDirty = true;
     if (nearby.type === "enterCar") {
       vehicle = "car"; playerCar.speed = 0; resetPlayerTrail(playerCar.x, playerCar.y); audio.fx("door");
-      showToast("DRIVING CRUISER · WASD steer · Shift nitro · H horn · E exit", 3.0);
+      showToast("Use the direction controls to steer. Select Exit to leave the car.", 3.0);
     } else if (nearby.type === "exitCar") {
       tryExitCar();
     } else if (nearby.type === "enterBoat") {
       vehicle = "boat"; playerBoat.speed = 0; resetPlayerTrail(playerBoat.x, playerBoat.y); audio.fx("door");
-      showToast("SAILING LAUNCH · WASD steer · Shift boost · H foghorn · E dock", 3.2);
+      showToast("Steer toward a pier or an island. Select Dock to leave the boat.", 3.2);
     } else if (nearby.type === "exitBoat") {
       tryExitBoat();
     } else if (nearby.type === "landmark") {
@@ -1129,9 +1141,15 @@
     }
   }
 
-  function update(dt) {
+  function cameraZoom() {
+    if (vehicle === "car") return WIDEST_ZOOM;
+    if (vehicle === "boat") return 0.82;
+    return Math.min(1.25, Math.max(1, vw/1050));
+  }
+
+  function update(dt, frameSeconds) {
     audio.tickMeters(dt);
-    fpsFrames++; fpsAcc += dt;
+    fpsFrames++; fpsAcc += frameSeconds;
     if (fpsAcc >= 0.5) {
       fpsValue = Math.round(fpsFrames / fpsAcc); fpsFrames = 0; fpsAcc = 0;
       if (state.showFps) $("fps-chip").textContent = `${fpsValue} FPS`;
@@ -1488,10 +1506,6 @@
       } else {
         $("prompt").hidden = true;
       }
-    } else if (mode === "title") {
-      const t = performance.now() / 1000;
-      cam.x = TOWER.x + Math.sin(t * 0.16) * 200;
-      cam.y = TOWER.y + Math.cos(t * 0.12) * 140;
     } else if (mode === "tune") {
       updateAndRenderTuning(dt);
     }
@@ -1499,10 +1513,13 @@
     if (mode !== "title") {
       const lookX = mode === "roam" ? player.vx * 0.18 : 0;
       const lookY = mode === "roam" ? player.vy * 0.18 : 0;
-      const tx = Math.max(vw * 0.5, Math.min(WORLD.w - vw * 0.5, player.x + lookX));
-      const ty = Math.max(vh * 0.5 - 56, Math.min(WORLD.h - vh * 0.5 + 98, player.y + lookY));
-      cam.x += ((WORLD.w < vw ? WORLD.w * 0.5 : tx) - cam.x) * Math.min(1, dt * 7);
-      cam.y += ((WORLD.h < vh ? WORLD.h * 0.5 : ty) - cam.y) * Math.min(1, dt * 7);
+      const zoom = cameraZoom();
+      const halfW = vw / (2*zoom), halfH = vh / (2*zoom);
+      const lead = vehicle ? 0 : Math.min(64,halfH*.18);
+      const tx = Math.max(halfW-35, Math.min(WORLD.w-halfW+35, player.x+lookX));
+      const ty = Math.max(halfH-66, Math.min(WORLD.h-halfH+80, player.y+lookY-lead));
+      cam.x += ((WORLD.w < halfW*2 ? WORLD.w*.5 : tx)-cam.x)*Math.min(1,dt*7);
+      cam.y += ((WORLD.h < halfH*2 ? WORLD.h*.5 : ty)-cam.y)*Math.min(1,dt*7);
     }
 
     for (const ref of stemSlotRefs) {
@@ -1569,9 +1586,9 @@
 
     const shakeX = camShake > 0 ? Math.sin(now * 62) * camShake * 6 : 0;
     const shakeY = camShake > 0 ? Math.cos(now * 54) * camShake * 5 : 0;
-    const baseZoom = vehicle === "car" ? 0.72 : vehicle === "boat" ? 0.74 : 0.92;
+    const baseZoom = cameraZoom();
     const zoom = (reduceMotion || state.eco ? 1 : 1 + kick * (state.broadcasted ? 0.015 : 0.005)) * baseZoom;
-    const halfW = (vw / 2) / zoom + 70, halfH = (vh / 2) / zoom + 90;
+    const halfW = (vw / 2) / zoom + MARGIN_X, halfH = (vh / 2) / zoom + MARGIN_Y;
     const minX = cam.x - halfW, maxX = cam.x + halfW;
     const minY = cam.y - halfH, maxY = cam.y + halfH;
 
@@ -1595,8 +1612,48 @@
       }
     }
 
+    // The existing landmark flag switches on the quay. Only the local
+    // beacons animate. Water reflections stay behind boats.
+    const gx = WEST_PIER.x + 33, gy = WEST_PIER.y + 79;
+    const pierVisible = gx + 240 > minX && gx - 400 < maxX &&
+      gy + 340 > minY && gy - 240 < maxY;
+    if (pierVisible) {
+      ctx.save();
+      ctx.translate(gx, gy);
+      const live = state.landmarks.gantry;
+      const light = live ? "#7af6dc" : "#ffae5b";
+      ctx.fillStyle = "#16132c";
+      ctx.fillRect(8, -5, 137, 20);
+      ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = light;
+      ctx.fillText(live ? "07  /  ON AIR" : "07  /  STANDBY", 77, 9);
+      for (const side of [-23, 176]) {
+        for (let i = 0; i < 5; i++) {
+          const y = 20 + i * 35;
+          ctx.fillStyle = "#171428"; ctx.fillRect(side - 6, y - 4, 13, 18);
+          ctx.fillStyle = "#594351"; ctx.fillRect(side - 4, y - 7, 9, 12);
+          ctx.fillStyle = light; ctx.fillRect(side - 4, y - 9, 9, 4);
+          ctx.globalAlpha = live && !reduceMotion ? 0.52 + 0.35 * Math.cos(i - beatPhase * 6.283) : 0.45;
+          ctx.drawImage(gfx.getGlow(light),side - 31,y - 38,62,62);
+          ctx.globalAlpha = 1;
+        }
+      }
+      if (!state.eco) {
+        for (const [x,y,col] of [[-268,35,"#65c8e4"],[-21,185,light],[174,185,light]]) {
+          ctx.fillStyle = col;
+          for (let j=0; j<17; j++) {
+            ctx.globalAlpha = (1-j/17)*0.38;
+            const phase = j*8.7 + (reduceMotion ? 0 : now*1.8);
+            const w = (x < -100 ? 76 : 26) * (0.65+Math.cos(phase)*0.32);
+            ctx.fillRect(x - w/2 + 10*Math.sin(phase), y+j*8, w, 3);
+          }
+        }
+      }
+      ctx.restore();
+    }
+
     // BAND 0: Animated Grand Canal reflections, moored boats, wakes, and player's Harbor Launch
-    // drawn BEFORE the 3 bridge decks so the boat visibly glides UNDER the bridges!
+    // Draw boats first so that they pass under bridge decks.
     if (maxY > CANAL_Y - 12) {
       renderCanalWater(now, kick, minX, maxX);
       for (const wk of wakes) {
@@ -1608,14 +1665,7 @@
       if (playerBoat.x + 80 > minX && playerBoat.x - 80 < maxX && playerBoat.y + 80 > minY && playerBoat.y - 80 < maxY) {
         const bob = Math.sin(now * 2.2) * 2.2;
         ctx.save(); ctx.translate(playerBoat.x, playerBoat.y + bob); ctx.rotate(playerBoat.angle);
-        ctx.fillStyle = "rgba(0,0,0,0.42)";
-        ctx.beginPath(); ctx.ellipse(-2, 7, 28, 13, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#2b2030";
-        ctx.beginPath(); ctx.moveTo(-26, -11); ctx.quadraticCurveTo(6, -16, 30, 0); ctx.quadraticCurveTo(6, 16, -26, 11); ctx.closePath();
-        ctx.fill(); ctx.strokeStyle = "#79d8f0"; ctx.lineWidth = 2.2; ctx.stroke();
-        ctx.fillStyle = "#6e4e44"; ctx.fillRect(-18, -7, 26, 14);
-        ctx.fillStyle = "rgba(145,233,237,0.55)"; ctx.fillRect(4, -7, 8, 14);
-        ctx.fillStyle = "#fff5cf"; ctx.beginPath(); ctx.arc(24, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(CityArt.vehicle("boat","#61bcbb"),-34,-20,68,40);
         if (vehicle === "boat") {
           ctx.fillStyle = "#f9f0db"; ctx.beginPath(); ctx.arc(-6, 0, 5.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#ff85bc"; ctx.fillRect(-8, -6, 4, 3); ctx.fillRect(-8, 3, 4, 3);
@@ -1643,14 +1693,17 @@
       ctx.restore();
     }
 
-    // Center plaza frequency dial rings
-    if (maxX > TOWER.x - 280 && minX < TOWER.x + 280 && maxY > TOWER.y - 280 && minY < TOWER.y + 280) {
-      const capN = capturedCount();
-      for (let i = 1; i <= 5; i++) {
-        ctx.beginPath(); ctx.arc(TOWER.x, TOWER.y, 76 + i * 34, 0, Math.PI * 2);
-        const lit = i <= capN;
-        ctx.strokeStyle = lit ? gfx.rgba(STEM_DISTRICTS[i - 1].color, 0.36 + kick * 0.28) : "rgba(249,240,219,0.09)";
-        ctx.lineWidth = lit ? 2.2 : 1; ctx.stroke();
+    // Each sector belongs to one relay, independent of capture order.
+    if (Math.abs(cam.x-TOWER.x)<halfW+150 && Math.abs(cam.y-TOWER.y)<halfH+150) {
+      for (const d of STEM_DISTRICTS) {
+        const a = Math.atan2(d.booth.y - TOWER.y, d.booth.x - TOWER.x);
+        const lit = state.captured[d.stem];
+        ctx.save(); ctx.translate(TOWER.x,TOWER.y); ctx.rotate(a);
+        ctx.fillStyle = lit ? d.color : "#28203c";
+        ctx.strokeStyle=d.color; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(122,0); ctx.lineTo(134,-6); ctx.lineTo(146,0); ctx.lineTo(134,6);
+        ctx.closePath(); ctx.fill();ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -1768,10 +1821,7 @@
       ctx.fill();
       ctx.strokeStyle = powered ? d.color : "rgba(180,170,200,0.42)"; ctx.lineWidth = cap ? 2.5 : 1.8;
       if (!cap) ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = "#17142a"; ctx.fillRect(d.booth.x - 18, d.booth.y - 18, 36, 36);
-      ctx.strokeStyle = powered ? d.color : "#6e6580"; ctx.lineWidth = 2; ctx.strokeRect(d.booth.x - 18, d.booth.y - 18, 36, 36);
-      ctx.beginPath(); ctx.arc(d.booth.x, d.booth.y, 6 + lvl * 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = powered ? d.color : "#4d455c"; ctx.fill();
+      ctx.drawImage(CityArt.receiver(powered ? d.color : "#968298"), d.booth.x-35, d.booth.y-59, 70,61);
       ctx.font = "700 11px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
       ctx.fillStyle = powered ? d.color : "#bdb2cc";
       const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · OFFLINE`;
@@ -1813,28 +1863,14 @@
 
     for (const b of BENCHES) {
       if (b.x + 30 < minX || b.x - 30 > maxX || b.y + 30 < minY || b.y - 30 > maxY) continue;
-      ctx.fillStyle = "#593f3b";
-      if (b.orient === "h") { ctx.fillRect(b.x - 20, b.y - 6, 40, 10); ctx.fillStyle = "#2b2025"; ctx.fillRect(b.x - 18, b.y + 3, 36, 3); }
-      else { ctx.fillRect(b.x - 5, b.y - 20, 10, 40); ctx.fillStyle = "#2b2025"; ctx.fillRect(b.x + 3, b.y - 18, 3, 36); }
-    }
-
-    for (const ft of FIELD_TAPES) {
-      if (state.tapes[ft.id]) continue;
-      // Subtle dashed tether line toward its linked relay tower when nearby!
-      const linked = STEM_DISTRICTS.find((dd) => dd.stem === ft.stem);
-      if (linked && ft.x + 120 > minX && ft.x - 120 < maxX && ft.y + 120 > minY && ft.y - 120 < maxY) {
-        const ang = Math.atan2(linked.booth.y - ft.y, linked.booth.x - ft.x);
-        ctx.save(); ctx.strokeStyle = gfx.rgba(ft.color, 0.28); ctx.setLineDash([4, 6]); ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(ft.x, ft.y); ctx.lineTo(ft.x + Math.cos(ang) * 46, ft.y + Math.sin(ang) * 46); ctx.stroke();
-        ctx.restore();
+      ctx.save();ctx.translate(b.x,b.y); if(b.orient!=="h")ctx.rotate(Math.PI/2);
+      ctx.fillStyle="#150e23";ctx.fillRect(-22,-12,44,18);
+      for(let y=-11;y<4;y+=5) {
+        ctx.fillStyle="#965244";ctx.fillRect(-21,y,42,4);
+        ctx.fillStyle="#e1a564";ctx.fillRect(-21,y,42,1);
       }
-      if (ft.x + 40 < minX || ft.x - 40 > maxX || ft.y + 40 < minY || ft.y - 40 > maxY) continue;
-      const bob = Math.sin(now * 3.5 + ft.x * 0.02) * 3;
-      const shS = 1 - Math.max(0, bob) * 0.04;
-      ctx.drawImage(gfx.getBlobShadow(), ft.x - 14 * shS, ft.y + 8, 28 * shS, 12 * shS);
-      drawMiniCassette(ft.x, ft.y + bob, ft.color, 0.95);
-      ctx.font = "700 8px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
-      ctx.fillText(ft.stem.toUpperCase(), ft.x, ft.y - 14 + bob);
+      ctx.fillStyle="#281f36";for(const x of [-17,14])ctx.fillRect(x,-13,3,21);
+      ctx.restore();
     }
 
     // Drivable Neon Cruiser nitro taillight streaks
@@ -1847,13 +1883,7 @@
     // Draw player's drivable Neon Cruiser car
     if (playerCar.x + 80 > minX && playerCar.x - 80 < maxX && playerCar.y + 80 > minY && playerCar.y - 80 < maxY) {
       ctx.save(); ctx.translate(playerCar.x, playerCar.y); ctx.rotate(playerCar.angle);
-      ctx.fillStyle = "rgba(0,0,0,0.48)"; ctx.fillRect(-23, -10, 48, 26);
-      ctx.fillStyle = "#1c1530"; ctx.fillRect(-24, -12, 48, 24);
-      ctx.strokeStyle = vehicle === "car" ? "#d4ee91" : "#ff85bc"; ctx.lineWidth = 2.2; ctx.strokeRect(-24, -12, 48, 24);
-      ctx.fillStyle = "#f9f0db"; ctx.fillRect(-10, -8, 16, 16);
-      ctx.fillStyle = "rgba(145,233,237,0.45)"; ctx.fillRect(6, -9, 9, 18);
-      ctx.fillStyle = "#fff5d6"; ctx.fillRect(21, -9, 4, 6); ctx.fillRect(21, 3, 4, 6);
-      ctx.fillStyle = "#ff5d8f"; ctx.fillRect(-25, -9, 4, 6); ctx.fillRect(-25, 3, 4, 6);
+      ctx.drawImage(CityArt.vehicle("cruiser",vehicle==="car"?"#a1bf68":"#e85678"),-30,-18,60,36);
       ctx.restore();
       if (vehicle !== "car" && Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 160) {
         ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
@@ -1867,14 +1897,8 @@
     for (const c of CARS) {
       if (c.x + 120 < minX || c.x - 120 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
       ctx.save(); ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
-      const len = c.kind === "van" ? 50 : 40, hw = len / 2;
-      ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(-hw + 3, -7, len, 22);
-      ctx.fillStyle = c.kind === "taxi" ? "#332a22" : "#1f1a36"; ctx.fillRect(-hw, -10, len, 20);
-      ctx.strokeStyle = c.color; ctx.lineWidth = 1.6; ctx.strokeRect(-hw, -10, len, 20);
-      ctx.fillStyle = "rgba(180,210,255,0.25)"; ctx.fillRect(hw - 12, -8, 6, 16);
-      if (c.kind === "taxi") { ctx.fillStyle = "#ffd86b"; ctx.fillRect(-4, -3, 8, 6); }
-      ctx.fillStyle = "#fff5d6"; ctx.fillRect(hw - 2, -8, 3, 5); ctx.fillRect(hw - 2, 3, 3, 5);
-      ctx.fillStyle = "#ff5d8f"; ctx.fillRect(-hw - 1, -8, 3, 5); ctx.fillRect(-hw - 1, 3, 3, 5);
+      const width = c.kind === "van" ? 56 : 46;
+      ctx.drawImage(CityArt.vehicle(c.kind,c.color),-width/2,-14,width,28);
       ctx.restore();
       if (c.braking) {
         ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
@@ -1896,11 +1920,12 @@
 
     // BAND 2: Y-SORTED HD-2D DEPTH PASS
     renderables.length = 0;
+    if (pierVisible) renderables.push({ type: "gantry", y: gy });
     for (const b of BUILDINGS) {
       if (b.x + b.w + 54 < minX || b.x - 54 > maxX || b.y + b.h + b.hgt + 54 < minY || b.y - b.hgt - 54 > maxY) continue;
       renderables.push({ type: "bldg", y: b.y + b.h, obj: b });
     }
-    if (TOWER.x + 120 > minX && TOWER.x - 120 < maxX && TOWER.y + 100 > minY && TOWER.y - 180 < maxY) {
+    if (TOWER.x + 120 > minX && TOWER.x - 120 < maxX && TOWER.y + 100 > minY && TOWER.y - 270 < maxY) {
       renderables.push({ type: "tower", y: TOWER.y + 18, obj: TOWER });
     }
     if (LIGHTHOUSE.x + 90 > minX && LIGHTHOUSE.x - 90 < maxX && LIGHTHOUSE.y + 80 > minY && LIGHTHOUSE.y - 160 < maxY) {
@@ -1926,7 +1951,7 @@
       renderables.push({ type: "lamp", y: l.y, obj: l });
     }
     for (const tr of TREES) {
-      if (tr.x + tr.r + 22 < minX || tr.x - tr.r - 22 > maxX || tr.y + tr.r + 22 < minY || tr.y - tr.r - 40 > maxY) continue;
+      if (tr.x + tr.r*2.3 < minX || tr.x - tr.r*2.3 > maxX || tr.y + tr.r + 22 < minY || tr.y - tr.r*4.5 > maxY) continue;
       renderables.push({ type: "tree", y: tr.y, obj: tr });
     }
     for (const n of NPCS) {
@@ -1947,7 +1972,7 @@
       const o = item.obj;
       if (item.type === "bldg") {
         const sp = gfx.getBuildingSprite(o);
-        ctx.drawImage(sp.canvas, sp.drawX, sp.drawY);
+        ctx.drawImage(sp.canvas, sp.drawX, sp.drawY, sp.canvas.width*2, sp.canvas.height*2);
         if (o.kind === "laundromat") {
           for (let i = 0; i < 4; i++) {
             const wx = o.x + 36 + i * 54, wy = o.y + o.h / 2 - o.hgt, a = now * 3.8 + i;
@@ -1963,6 +1988,12 @@
         } else if (o.kind === "tower" && Math.sin(now * 4 + o.x) > 0.25) {
           ctx.fillStyle = "#ff5d8f"; ctx.beginPath(); ctx.arc(o.x + 28, o.y + 24 - o.hgt, 3.4, 0, Math.PI * 2); ctx.fill();
         }
+      } else if (item.type === "gantry") {
+        ctx.save();
+        if (!vehicle && player.y < gy && player.y > gy - 225 &&
+            Math.abs(player.x - gx - 77) < 112) ctx.globalAlpha = 0.38;
+        ctx.drawImage(gfx.getGantry(), gx - 344, gy - 234);
+        ctx.restore();
       } else if (item.type === "tower") {
         drawBroadcastSpire(now, kick);
       } else if (item.type === "lighthouse") {
@@ -1981,9 +2012,14 @@
         drawProp(o);
       } else if (item.type === "lamp") {
         ctx.drawImage(gfx.getBlobShadow(), o.x - 11, o.y - 5, 22, 11);
-        ctx.fillStyle = "#2b2540"; ctx.fillRect(o.x - 2, o.y - 38, 4, 40);
-        ctx.fillStyle = "#483f66"; ctx.fillRect(o.x - 7, o.y - 41, 14, 5);
-        ctx.fillStyle = o.c; ctx.beginPath(); ctx.arc(o.x, o.y - 36, 3.8 + kick * 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.save();ctx.translate(o.x,o.y);
+        ctx.fillStyle="#1a132a";ctx.fillRect(-3,-41,6,44);ctx.fillRect(-7,-5,14,8);
+        ctx.fillStyle="#b87649";ctx.fillRect(-2,-34,2,30);
+        ctx.fillStyle="#23192b";ctx.fillRect(-9,-54,18,22);ctx.fillRect(-12,-54,24,4);
+        ctx.fillStyle="#ffc15e";ctx.fillRect(-6,-50,12,15);
+        ctx.fillStyle="#fffbd2";ctx.fillRect(-4,-49,7,12);
+        ctx.fillStyle="#66394a";ctx.fillRect(-9,-43,18,1);ctx.fillRect(-6,-58,12,4);
+        ctx.fillStyle=o.c;ctx.fillRect(-2,-61,4,3);ctx.restore();
       } else if (item.type === "tree") {
         drawLayeredTree(o, now, kick);
       } else if (item.type === "npc") {
@@ -2001,15 +2037,15 @@
           const isClue = npcHits.length && npcHits[0].step.type === "npc";
           const mc = isTurnIn ? "#ffe5a3" : isClue ? npcHits[0].quest.itemColor : ownQ.itemColor;
           ctx.fillStyle = "#17142a";
-          ctx.beginPath(); ctx.arc(o.x, o.y - 48 + qb, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(o.x, o.y - 57 + qb, 10, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = mc; ctx.lineWidth = 2; ctx.stroke();
           ctx.fillStyle = mc;
           ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
-          ctx.fillText(isTurnIn ? "★" : isClue ? "▸" : "!", o.x, o.y - 43.5 + qb);
+          ctx.fillText(isTurnIn ? "★" : isClue ? "▸" : "!", o.x, o.y - 53 + qb);
         } else if (Math.hypot(player.x - o.x, player.y - o.y) < 155) {
           ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
           ctx.fillStyle = state.broadcasted ? "#ffe2a8" : o.color;
-          ctx.fillText(o.name, o.x, o.y - 44 + bob);
+          ctx.fillText(o.name, o.x, o.y - 53 + bob);
         }
       } else if (item.type === "ped") {
         drawStandingCharacter(o.x, o.y, {
@@ -2024,6 +2060,26 @@
       }
     }
 
+    // Keep tape markers above the tree canopy and the rooftops.
+    for (const ft of FIELD_TAPES) {
+      if (state.tapes[ft.id]) continue;
+      // Subtle dashed tether line toward its linked relay tower when nearby!
+      const linked = STEM_DISTRICTS.find((dd) => dd.stem === ft.stem);
+      if (linked && ft.x + 120 > minX && ft.x - 120 < maxX && ft.y + 120 > minY && ft.y - 120 < maxY) {
+        const ang = Math.atan2(linked.booth.y - ft.y, linked.booth.x - ft.x);
+        ctx.save(); ctx.strokeStyle = gfx.rgba(ft.color, 0.28); ctx.setLineDash([4, 6]); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(ft.x, ft.y); ctx.lineTo(ft.x + Math.cos(ang) * 46, ft.y + Math.sin(ang) * 46); ctx.stroke();
+        ctx.restore();
+      }
+      if (ft.x + 40 < minX || ft.x - 40 > maxX || ft.y + 40 < minY || ft.y - 40 > maxY) continue;
+      const bob = reduceMotion ? 0 : Math.sin(now * 3.5 + ft.x * 0.02) * 3;
+      const shS = 1 - Math.max(0, bob) * 0.04;
+      ctx.drawImage(gfx.getBlobShadow(), ft.x - 14 * shS, ft.y + 8, 28 * shS, 12 * shS);
+      drawMiniCassette(ft.x, ft.y + bob, ft.color, 0.95);
+      ctx.font = "700 8px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
+      ctx.fillText(ft.stem.toUpperCase(), ft.x, ft.y - 14 + bob);
+    }
+
     // Silhouette ring when occluded behind tall building roof or tree canopy
     let occluded = false;
     for (const b of BUILDINGS) {
@@ -2031,7 +2087,7 @@
     }
     if (!occluded) {
       for (const tr of TREES) {
-        if (Math.hypot(player.x - tr.x, player.y - (tr.y - 26)) < tr.r + 8 && player.y < tr.y) { occluded = true; break; }
+        if (Math.hypot(player.x - tr.x, player.y - (tr.y - tr.r*2)) < tr.r*2 && player.y < tr.y) { occluded = true; break; }
       }
     }
     if (occluded) {
@@ -2199,72 +2255,20 @@
     }
     ctx.imageSmoothingEnabled = false;
 
-    if (mode === "roam") renderCompassPips();
-    if (minimapOpen) renderMinimap();
+    if (mode === "roam") renderCompassPips(zoom);
+    // Static while idle. The player marker and vehicles move during travel.
+    if (minimapOpen && mode === "roam" && (mapDirty || mapX !== player.x ||
+        mapY !== player.y || mapHeading !== player.facing)) renderMinimap();
   }
 
-  // --- HD-2D Standing 3/4 Character Sprite (Pokémon HGSS / Octopath feel!) ---
   function drawStandingCharacter(x, y, opt) {
-    const bob = opt.bob || 0;
-    const step = Math.sin(opt.walk || 0) * (opt.walk ? 3.5 : 0);
+    const phase = opt.walk ? Math.round(Math.sin(opt.walk)) : 0;
+    const sprite = CityArt.person(opt,phase,!!opt.back);
     ctx.save();
-    ctx.translate(x, y);
-
-    // Cheap pre-baked soft blob + crisp inner drop shadow under sprite!
-    ctx.drawImage(gfx.getBlobShadow(), -15, -5, 30, 15);
-    ctx.fillStyle = "rgba(6, 4, 14, 0.42)";
-    ctx.fillRect(-6, 1, 12, 3);
-
-    // Animated stepping boots & swinging arms
-    ctx.fillStyle = "#161124";
-    ctx.fillRect(-5, -3 + step * 0.6, 4, 6);
-    ctx.fillRect(1, -3 - step * 0.6, 4, 6);
-    const armSwing = step * 0.65;
-    ctx.fillStyle = opt.coat;
-    ctx.fillRect(-9.5, -16 + bob - armSwing * 0.5, 3, 9);
-    ctx.fillRect(6.5, -16 + bob + armSwing * 0.5, 3, 9);
-
-    // Coat/body torso with dark outline
-    ctx.fillStyle = opt.coat;
-    ctx.fillRect(-7, -18 + bob, 14, 16);
-    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6;
-    ctx.strokeRect(-7, -18 + bob, 14, 16);
-    // Accent collar stripe
-    ctx.fillStyle = opt.accent;
-    ctx.fillRect(-6, -18 + bob, 12, 3);
-
-    // Head
-    ctx.fillStyle = "#f4dfd0";
-    ctx.beginPath(); ctx.arc(0, -25 + bob, 7.5, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.stroke();
-
-    // Hair tuft cap + crisp moonlight rim-light highlight pixels!
-    ctx.fillStyle = opt.hair;
-    ctx.beginPath(); ctx.arc(0, -27 + bob, 7.8, Math.PI, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-7.5, -27.5 + bob, 15, 3);
-    ctx.fillStyle = "rgba(220, 232, 255, 0.52)";
-    ctx.fillRect(-5, -33 + bob, 8, 1.5);
-    ctx.fillStyle = "rgba(255, 224, 196, 0.36)";
-    ctx.fillRect(-6, -15 + bob, 2, 8);
-
-    // Tiny eyes facing left/right
-    const ex = (opt.dir || 1) * 1.4;
-    ctx.fillStyle = "#17142a";
-    ctx.fillRect(-3 + ex, -24 + bob, 2, 2.5);
-    ctx.fillRect(1.5 + ex, -24 + bob, 2, 2.5);
-
-    if (opt.headphones) {
-      ctx.strokeStyle = opt.accent; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, -26 + bob, 8.8, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-      ctx.fillStyle = opt.accent;
-      ctx.fillRect(-9.5, -27 + bob, 3.2, 6);
-      ctx.fillRect(6.3, -27 + bob, 3.2, 6);
-    }
-    if (opt.umbrella) {
-      ctx.fillStyle = opt.accent;
-      ctx.beginPath(); ctx.arc(0, -34 + bob, 12, Math.PI, 0); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.3; ctx.stroke();
-    }
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.drawImage(gfx.getBlobShadow(),-19,-6,38,16);
+    if(opt.dir<0) ctx.scale(-1,1);
+    ctx.drawImage(sprite,-20,-48+Math.round(opt.bob || 0),40,52);
     ctx.restore();
   }
 
@@ -2299,11 +2303,8 @@
       headphones: true,
       bob,
       walk: moving ? player.walkPhase : 0,
-      dir: facingX,
+      dir: facingX, back: Math.sin(player.facing)<-0.6,
     });
-    // Tiny glowing visor glint
-    ctx.fillStyle = state.shimmer ? "#91e9ed" : "#d4ee91";
-    ctx.fillRect(-4 + facingX * 1.4, -24 + bob, 8, 2.2);
     ctx.restore();
   }
 
@@ -2329,94 +2330,40 @@
     ctx.restore();
   }
 
-  // Multi-tiered Octopath / Pokémon 3/4 Layered Tree
-  function drawLayeredTree(tr, now, kick) {
-    const sway = reduceMotion || state.eco ? 0 : Math.sin(now * 1.9 + tr.x * 0.01) * 2.2 + kick * 1.6;
-    const x = tr.x, y = tr.y, r = tr.r;
-    const palette = tr.kind === "sakura"
-      ? ["#6e3658", "#c9749b", "#f4b8d2"]
-      : tr.kind === "gold"
-        ? ["#593b25", "#b88248", "#f0c986"]
-        : tr.kind === "pine"
-          ? ["#17313d", "#245463", "#568fa0"]
-          : ["#183834", "#2a634f", "#5e9e7e"];
-
-    // Pre-baked wide canopy blob shadow & sturdy bark trunk
-    ctx.drawImage(gfx.getBlobShadow(), x - r * 1.15, y - r * 0.42, r * 2.3, r * 1.05);
-    ctx.fillStyle = "#3b2928"; ctx.fillRect(x - 4.5, y - 16, 9, 18);
-    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.4; ctx.strokeRect(x - 4.5, y - 16, 9, 18);
-
-    // Three stacked scalloped foliage puffs (dark base -> mid -> warm moonlight crown)
-    if (tr.kind === "pine") {
-      for (let i = 0; i < 3; i++) {
-        const w = r * (1.2 - i * 0.25), by = y - 12 - i * 13;
-        ctx.fillStyle = palette[i];
-        ctx.beginPath(); ctx.moveTo(x + sway * (i + 1) * 0.35, by - 20);
-        ctx.lineTo(x + w + sway * i * 0.2, by); ctx.lineTo(x - w + sway * i * 0.2, by); ctx.closePath();
-        ctx.fill(); ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.3; ctx.stroke();
-      }
-    } else {
-      ctx.fillStyle = palette[0]; ctx.beginPath(); ctx.arc(x + sway * 0.4, y - 18, r * 0.96, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.fillStyle = palette[1]; ctx.beginPath(); ctx.arc(x - r * 0.26 + sway * 0.7, y - 26, r * 0.72, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(x + r * 0.26 + sway * 0.7, y - 24, r * 0.68, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = palette[2]; ctx.beginPath(); ctx.arc(x + sway, y - 34, r * 0.52, 0, Math.PI * 2); ctx.fill();
-    }
+  function drawLayeredTree(tr, now) {
+    const sway = reduceMotion || state.eco ? 0 : Math.round(Math.sin(now*1.5+tr.x)*1.2);
+    const r=tr.r*2.15;
+    const overlap = Math.abs(player.x-tr.x)<r && player.y < tr.y && player.y > tr.y-r*2;
+    if (overlap) ctx.globalAlpha=0.43;
+    ctx.drawImage(CityArt.tree(tr.kind,tr.x%3),tr.x-r+sway,tr.y-r*2,r*2,r*2.25);
+    if (overlap) ctx.globalAlpha=1;
   }
 
-  // Towering 150px 00.00 FM Radio Spire rising over the Plaza!
   function drawBroadcastSpire(now, kick) {
-    const x = TOWER.x, y = TOWER.y, capN = capturedCount();
-    ctx.fillStyle = "rgba(0,0,0,0.52)"; ctx.beginPath(); ctx.ellipse(x + 8, y + 6, TOWER.r + 6, TOWER.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-    // Octagonal stone base
-    ctx.fillStyle = "#201b38"; ctx.beginPath(); ctx.ellipse(x, y, TOWER.r, TOWER.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-    const totalS = STEM_DISTRICTS.length;
-    ctx.strokeStyle = state.broadcasted ? "#ff85bc" : capN === totalS ? "#d4ee91" : "rgba(249,240,219,0.58)";
-    ctx.lineWidth = 2.6; ctx.stroke();
-
-    // Vertical steel lattice mast (150px tall!)
-    ctx.strokeStyle = "#6c638c"; ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(x - 24, y); ctx.lineTo(x - 4, y - 142);
-    ctx.moveTo(x + 24, y); ctx.lineTo(x + 4, y - 142);
-    ctx.stroke();
-
-    // 6 stem indicator rungs lighting up as relays are captured!
-    for (let i = 0; i < totalS; i++) {
-      const t = (i + 1) / (totalS + 1);
-      const ry = y - t * 128;
-      const half = 24 * (1 - t) + 4 * t;
-      ctx.strokeStyle = i < capN ? STEM_DISTRICTS[i].color : "#3c3554";
-      ctx.lineWidth = i < capN ? 3.5 : 1.5;
-      ctx.beginPath(); ctx.moveTo(x - half, ry); ctx.lineTo(x + half, ry); ctx.stroke();
+    const {x,y}=TOWER;
+    ctx.save();
+    ctx.translate(x,y);
+    if(player.y<y && player.y>y-245 && Math.abs(player.x-x)<72) ctx.globalAlpha=0.4;
+    ctx.drawImage(CityArt.tower(),-100,-238,200,268);
+    const color=state.broadcasted?"#88ffdf":"#ff6059";
+    const radius=reduceMotion?22:24+kick*8+finalePulse*10;
+    ctx.drawImage(gfx.getGlow(color),-radius,-232-radius,radius*2,radius*2);
+    ctx.fillStyle="#fff8c7";ctx.fillRect(-3,-235,6,6);
+    for(const d of STEM_DISTRICTS){
+      ctx.fillStyle=state.captured[d.stem]?d.color:"#44354a";
+      ctx.fillRect(-32+d.index*11,-91,8,5);
     }
-
-    // Beacon tip orb
-    const topY = y - 148;
-    ctx.fillStyle = state.broadcasted ? "#ff85bc" : capN === totalS ? "#d4ee91" : "#f9f0db";
-    ctx.beginPath(); ctx.arc(x, topY, 9 + kick * 6 + finalePulse * 8, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.stroke();
-
-    ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#f9f0db";
-    ctx.fillText(state.broadcasted ? "00.00 FM · ON AIR" : `00.00 FM SPIRE (${capN}/${totalS})`, x, topY - 18);
+    ctx.fillStyle="#241426";ctx.fillRect(-46,-78,92,16);
+    ctx.font="bold 10px monospace"; ctx.fillStyle="#ffdc99"; ctx.textAlign="center";
+    ctx.fillText(state.broadcasted?"ON AIR":"00.00 FM  "+capturedCount()+"/6",0,-66);
+    ctx.restore();
   }
 
-  // Striped Coastal Lighthouse on Harbor Island!
   function drawLighthouse(now, kick) {
-    const x = LIGHTHOUSE.x, y = LIGHTHOUSE.y;
-    ctx.fillStyle = "rgba(0,0,0,0.46)"; ctx.beginPath(); ctx.ellipse(x + 6, y + 6, 30, 14, 0, 0, Math.PI * 2); ctx.fill();
-    // Tapered body stripes
-    const stripes = ["#f9f0db", "#d95b7a", "#f9f0db", "#d95b7a", "#f9f0db"];
-    for (let i = 0; i < 5; i++) {
-      const y0 = y - i * 18, y1 = y0 - 18, w0 = 22 - i * 2.2, w1 = 22 - (i + 1) * 2.2;
-      ctx.fillStyle = stripes[i];
-      ctx.beginPath(); ctx.moveTo(x - w0, y0); ctx.lineTo(x + w0, y0); ctx.lineTo(x + w1, y1); ctx.lineTo(x - w1, y1); ctx.closePath();
-      ctx.fill(); ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.4; ctx.stroke();
-    }
-    // Glass lantern room
-    ctx.fillStyle = "#ffe5a3"; ctx.fillRect(x - 10, y - 104, 20, 14);
-    ctx.fillStyle = "#2b2540"; ctx.beginPath(); ctx.moveTo(x - 13, y - 104); ctx.lineTo(x, y - 118); ctx.lineTo(x + 13, y - 104); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#fff5cf"; ctx.beginPath(); ctx.arc(x, y - 97, 5 + kick * 2 + (Math.sin(now * 3) > 0 ? 1 : 0), 0, Math.PI * 2); ctx.fill();
+    const {x,y}=LIGHTHOUSE;
+    ctx.drawImage(CityArt.lighthouse(),x-60,y-134,120,154);
+    const r=18+(reduceMotion?0:Math.sin(now*2)*3+kick*6);
+    ctx.drawImage(gfx.getGlow("#ffe28b"),x-r,y-98-r,r*2,r*2);
   }
 
   function drawToriiGate(x, y) {
@@ -2517,10 +2464,7 @@
       if (bx + 40 < minX || bx - 40 > maxX) continue;
       const bob = Math.sin(now * 1.7 + bt.x * 0.03) * 3;
       ctx.save(); ctx.translate(bx, by + bob); ctx.rotate(bt.angle + Math.sin(now * 1.1 + bt.x) * 0.03);
-      ctx.fillStyle = "#191529";
-      ctx.beginPath(); ctx.moveTo(-24, -8); ctx.quadraticCurveTo(0, -13, 28, 0); ctx.quadraticCurveTo(0, 13, -24, 8); ctx.closePath();
-      ctx.fill(); ctx.strokeStyle = bt.c; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.fillStyle = "#ffe9b8"; ctx.beginPath(); ctx.arc(20, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(CityArt.vehicle("boat",bt.c),-29,-17,58,34);
       ctx.restore();
     }
   }
@@ -2545,13 +2489,31 @@
     // Outer room shadow & walls
     ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(-10, -10, room.w + 26, room.h + 28);
     ctx.fillStyle = room.wall; ctx.fillRect(0, 0, room.w, room.h);
-    // Warm checkered/tiled floor
-    for (let y = 56; y < room.h - 20; y += 36) {
-      for (let x = 24; x < room.w - 24; x += 36) {
-        ctx.fillStyle = (((x / 36) | 0) + ((y / 36) | 0)) % 2 === 0 ? room.floor : room.floorAlt;
-        ctx.fillRect(x, y, 36, 36);
+    if(!room.scene){
+      const scene=document.createElement("canvas");
+      scene.width=room.w;scene.height=room.h;
+      const g=scene.getContext("2d");
+      for(let y=56;y<room.h-20;y+=12) for(let x=24-(y%24?36:0);x<room.w-24;x+=72){
+        g.fillStyle=(x+y)%7<4?"#613a38":"#74433b";g.fillRect(x,y,71,11);
+        g.fillStyle="#a4694f";g.fillRect(x,y,70,1);
+        g.fillStyle="#38203866";g.fillRect(x+10,y+5,24,2);
       }
+      for(const x of [0,room.w-24]){
+        g.fillStyle="#271a2c";g.fillRect(x,0,24,room.h);
+        for(let y=45;y<room.h-20;y+=72) {
+          g.fillStyle="#af704f";g.fillRect(x+2,y,20,49);
+          g.fillStyle="#ffe396";g.fillRect(x+5,y+4,14,37);
+          g.fillStyle="#69403c";g.fillRect(x+10,y+4,3,37);g.fillRect(x+4,y+20,16,3);
+          g.globalAlpha=.55; g.drawImage(gfx.getGlow("#ffa345"),x-72,y-58,168,168);g.globalAlpha=1;
+        }
+      }
+      g.fillStyle="#281c39";g.fillRect(207,191,246,134);
+      g.fillStyle=gfx.rgba(room.color,.22);g.fillRect(212,196,236,124);
+      g.strokeStyle=room.color;g.strokeRect(217,201,226,114);
+      for(let j=0;j<3;j++){g.beginPath();g.arc(330,258,15+j*13,0,Math.PI*2);g.stroke();}
+      room.scene=scene;
     }
+    ctx.drawImage(room.scene,0,0);
     // Interior wall accent molding
     ctx.strokeStyle = room.color; ctx.lineWidth = 2; ctx.strokeRect(24, 56, room.w - 48, room.h - 76);
     ctx.fillStyle = gfx.rgba(room.color, 0.14); ctx.fillRect(24, 18, room.w - 48, 38);
@@ -2562,6 +2524,9 @@
 
     // Room furniture props
     for (const p of room.props) {
+      ctx.fillStyle="#180e23a8"; ctx.fillRect(p.x+5,p.y+7,p.w,p.h);
+      ctx.fillStyle="#371d2a";ctx.fillRect(p.x,p.y+5,p.w,p.h);
+      ctx.fillStyle="#ce9469";ctx.fillRect(p.x,p.y-2,p.w,2);
       if (p.kind === "board") {
         ctx.fillStyle = "#110d20"; ctx.fillRect(p.x, p.y, p.w, p.h);
         ctx.strokeStyle = p.c; ctx.lineWidth = 1.4; ctx.strokeRect(p.x, p.y, p.w, p.h);
@@ -2583,6 +2548,11 @@
         ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
         ctx.fillStyle = gfx.rgba(p.c, 0.55 + kick * 0.35);
         ctx.fillRect(p.x + 8, p.y + 8, p.w - 16, p.h * 0.45);
+        ctx.fillStyle="#1a1830";
+        for(let j=0;j<6;j++) ctx.fillRect(p.x+10+j*5,p.y+18+(j%3)*3,4,4);
+        ctx.fillStyle="#986456";ctx.fillRect(p.x+3,p.y+p.h-19,p.w-6,11);
+        ctx.fillStyle="#ffe2a3";ctx.fillRect(p.x+9,p.y+p.h-20,4,8);
+        ctx.fillStyle=p.c;ctx.fillRect(p.x+p.w-14,p.y+p.h-16,6,3);
       } else if (p.kind === "turntable") {
         ctx.fillStyle = "#3f2f38"; ctx.fillRect(p.x, p.y, p.w, p.h);
         for (const ox of [44, 116]) {
@@ -2594,6 +2564,9 @@
       } else {
         ctx.fillStyle = p.c || "#4d3838"; ctx.fillRect(p.x, p.y, p.w, p.h);
         ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.5; ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle="#ffdb8855";ctx.fillRect(p.x+2,p.y+2,p.w-4,3);
+        ctx.fillStyle="#140e2799";ctx.fillRect(p.x+1,p.y+p.h-9,p.w-2,8);
+        for(let i=8;i<p.w-8;i+=20){ctx.fillStyle="#cd9266";ctx.fillRect(p.x+i,p.y+p.h-7,8,2);}
         if (p.label) {
           ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
           ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 + 3);
@@ -2634,6 +2607,7 @@
       headphones: true,
       bob: moving ? Math.abs(Math.sin(inPlayer.walkPhase)) * -2 : Math.sin(beatPhase * Math.PI * 2) * 1.2,
       walk: moving ? inPlayer.walkPhase : 0,
+      back: Math.sin(inPlayer.facing)<-0.6,
       dir: Math.cos(inPlayer.facing) >= 0 ? 1 : -1,
     });
     ctx.restore();
@@ -2642,7 +2616,7 @@
     ctx.imageSmoothingEnabled = false;
   }
 
-  function renderCompassPips() {
+  function renderCompassPips(zoom) {
     const targets = [];
     if (capturedCount() < STEM_DISTRICTS.length) {
       for (const d of STEM_DISTRICTS) if (!state.captured[d.stem]) targets.push({ x: d.booth.x, y: d.booth.y, c: d.color });
@@ -2651,7 +2625,7 @@
     }
     const pad = 42, minY = 66, maxY = vh - 86;
     for (const t of targets) {
-      const sx = t.x - cam.x + vw / 2, sy = t.y - cam.y + vh / 2;
+      const sx = (t.x - cam.x) * zoom + vw / 2, sy = (t.y - cam.y) * zoom + vh / 2;
       if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) continue;
       const angle = Math.atan2(sy - vh / 2, sx - vw / 2);
       const ex = Math.max(pad, Math.min(vw - pad, vw / 2 + Math.cos(angle) * (vw / 2 - pad)));
@@ -2663,6 +2637,8 @@
   }
 
   function renderMinimap() {
+    mapDirty = false;
+    mapX = player.x; mapY = player.y; mapHeading = player.facing;
     const mw = miniCanvas.width, mh = miniCanvas.height;
     const sx = mw / WORLD.w, sy = mh / WORLD.h;
     mctx.fillStyle = "#0e0c1d"; mctx.fillRect(0, 0, mw, mh);
@@ -2768,29 +2744,33 @@
     showToast(
       lit
         ? `TAPE ${tapeCount()}/${FIELD_TAPES.length} · ${ft.label} LIVE! ${ft.note}`
-        : `TAPE ${tapeCount()}/${FIELD_TAPES.length} · ${ft.label} — light the ${ft.stem.toUpperCase()} tower to hear its layer!`,
+        : `TAPE ${tapeCount()}/${FIELD_TAPES.length} · ${ft.label} — Turn on the ${ft.stem.toUpperCase()} relay to hear this tape.`,
       4.5
     );
   }
 
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
-    lastFrame = now; update(dt); render(); requestAnimationFrame(frame);
+    const frameSeconds = (now - lastFrame) / 1000;
+    lastFrame = now; update(dt, frameSeconds); render(); requestAnimationFrame(frame);
   }
 
   $("enter-btn").addEventListener("click", () => {
+    if (started) return;
     audio.init(); audio.setVolume(Number($("vol-slider").value) / 100);
     audio.setShimmer(state.shimmer); audio.setFinale(state.broadcasted); audio.setVictory(state.victory);
     started = true; mode = "roam";
+    lastFrame = performance.now();
+    requestAnimationFrame(frame);
     $("title-overlay").hidden = true; $("topbar").hidden = false; $("deck-bar").hidden = false;
-    $("minimap-wrap").hidden = !minimapOpen;
+    $("minimap-wrap").hidden = !minimapOpen || !!activeInterior;
     if (isTouch) { $("touch-pad").hidden = false; $("touch-dash").hidden = false; }
     syncDeckUI();
     showToast(
       state.broadcasted
-        ? "00.00 FM is ON AIR — toggle VICTORY anytime for the brass anthem!"
+        ? "00.00 FM is on the air. Select VICTORY for the brass arrangement."
         : capturedCount() === 0
-          ? "Explore 6 relay towers across the valley, ridge & islands · Shift on beat to Sync-Dash!"
+          ? "Talk to DJ Static beside the tower."
           : `Welcome back · ${capturedCount()}/${STEM_DISTRICTS.length} relays, ${tapeCount()}/${FIELD_TAPES.length} tapes.`,
       4.0
     );
@@ -2805,12 +2785,12 @@
   $("victory-btn").addEventListener("click", toggleVictory);
   $("quality-btn").addEventListener("click", () => {
     state.eco = !state.eco; gfx.setEco(state.eco); resize(); saveState(); syncDeckUI();
-    showToast(state.eco ? "QUALITY: ECO (LOW GPU)" : "QUALITY: HIGH (BLOOM + SHAFTS)", 2.0);
+    showToast(state.eco ? "Eco mode uses fewer graphics effects." : "High mode adds light effects.", 2.0);
   });
   $("look-btn").addEventListener("click", () => {
     state.look = state.look === "peach" ? "neon" : "peach";
     gfx.setPostProfile(state.look); saveState(); syncDeckUI();
-    showToast(`LOOK PROFILE: ${gfx.post.label.toUpperCase()}`, 2.0);
+    showToast(`Color mode · ${gfx.post.label}`, 2.0);
   });
   $("fps-toggle-btn").addEventListener("click", () => { state.showFps = !state.showFps; saveState(); syncDeckUI(); });
   $("mute-btn").addEventListener("click", () => {
@@ -2830,15 +2810,15 @@
     a.href = $("sleeve-canvas").toDataURL("image/png"); a.click();
   });
   $("reset-btn").addEventListener("click", () => {
-    if (!confirm("Reset captured stems, quests, ranks, field tapes, and secret cassette?")) return;
+    if (!confirm("Reset the city? This removes all progress and settings.")) return;
     activeInterior = null; vehicle = null; audio.setIndoor(false);
     playerCar.x = PLAYER_CAR_START.x; playerCar.y = PLAYER_CAR_START.y; playerCar.angle = PLAYER_CAR_START.angle; playerCar.speed = 0;
     playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
     for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
-    lastQuestText = "";
+    lastQuestText = null;
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
     resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y; toggleHelp(false);
-    showToast("Region reset. Talk to the NPCs by each offline relay!", 3.2);
+    showToast("City reset. Talk to the people near each relay.", 3.2);
   });
   $("tuner-exit").addEventListener("click", closeTuning);
 
@@ -2889,5 +2869,4 @@
   window.addEventListener("blur", () => keys.clear());
 
   buildDeck();
-  requestAnimationFrame(frame);
 })();

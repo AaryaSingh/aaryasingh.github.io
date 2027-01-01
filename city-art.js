@@ -1,0 +1,468 @@
+/* Original pixel artwork. A sprite pixel spans two world units. Static details
+   are built on first use. The renderer uses nearest-neighbor scaling. */
+"use strict";
+(() => {
+  const ink = "#160f26", cream = "#fff2b5", gold = "#efac62";
+  function painter(w, h, seed = 1) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(w); canvas.height = Math.ceil(h);
+    const g = canvas.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    function rnd(n) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return Math.floor(seed / 4294967296 * n);
+    }
+    function rect(x, y, width, height, c) {
+      g.fillStyle = c;
+      g.fillRect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+    }
+    function line(x, y, a, b, color, width = 1) {
+      const steps = Math.ceil(Math.max(Math.abs(a - x), Math.abs(b - y))) || 1;
+      for (let i = 0; i <= steps; i++) rect(x + (a-x)*i/steps, y + (b-y)*i/steps, width, width, color);
+    }
+    function oval(x, y, rx, ry, color) {
+      for (let j = -ry; j <= ry; j++) {
+        const r = Math.round(rx * Math.sqrt(1 - j*j/(ry*ry)));
+        rect(x-r, y+j, 2*r+1, 1, color);
+      }
+    }
+    function light(x, y, r, color) {
+      const grad = g.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,color); grad.addColorStop(1,color.slice(0,7)+"00");
+      rect(x-r,y-r,2*r,2*r,grad);
+    }
+    return { canvas, g, rnd, rect, line, oval, light };
+  }
+
+  function tree(kind, variant) {
+    const { canvas, rect, line, oval, rnd } = painter(64, 72, 312 + variant);
+    const palette = {
+      sakura: ["#422546","#833956","#be5474","#ec7a8c","#ffabb0","#ffdbbc"],
+      gold: ["#452039","#793334","#bf5b33","#ef903d","#ffc969","#fff4ab"],
+      pine: ["#121a34","#1a344b","#215463","#32827f","#68ae98","#b0ddad"],
+      teal: ["#151932","#193446","#215853","#318364","#73af75","#c7d98b"]
+    }[kind] || ["#1e1835","#283848","#30605a","#488363","#78ac70","#cbcc77"];
+    oval(34,65,27,5,"#100d2170");
+    for (let x=17;x<49;x+=6) line(31,50,x,64+rnd(3),"#2b1a2c",3);
+    rect(27,32,10,33,ink); rect(28,35,7,29,"#563040");
+    rect(29,42,2,21,"#a45849"); rect(32,49,1,13,"#773e39");
+    for (let i=0;i<7;i++) line(31,56,9+rnd(44),28+rnd(18),"#3b2435",3);
+    function leaves(x,y,r) {
+      oval(x,y,r,Math.floor(r*.8),palette[0]);
+      for(let i=0;i<23;i++){
+        const a=i*2.4;
+        oval(x+Math.cos(a)*(r-2),y+Math.sin(a)*r*.66,2+rnd(3),2+rnd(2),palette[1]);
+      }
+      for(let j=0;j<4;j++) {
+        const radius = r-j*2;
+        if (radius<1) break;
+        for(let i=0;i<32;i++) {
+          const a=i*2.4, d=Math.sqrt(rnd(100)/100)*radius;
+          oval(x-j+Math.cos(a)*d,y-j*1.6+Math.sin(a)*d*.76,1+rnd(3),1+rnd(2),palette[j+1]);
+        }
+      }
+      for(let i=0;i<42;i++) {
+        const dx=rnd(2*r)-r, dy=rnd(r+3)-r;
+        if (dx*dx+dy*dy<=r*r) rect(x+dx,y+dy,1+rnd(3),1,palette[dx+dy < -r*.6 ? 5 : 3]);
+      }
+    }
+    if (kind === "pine") {
+      for(let i=0;i<4;i++) {
+        const top=35-i*11, width=24-i*5;
+        for(let j=0;j<width*2;j++){
+          const dx=j-width, y=top+Math.abs(dx)*.64;
+          rect(32+dx,y,1,9+rnd(5),palette[0]);
+          rect(32+dx,y-3,1,9+rnd(4),palette[dx<0?2:1]);
+          rect(32+dx,y-5,1,4+rnd(4),palette[dx<0?4:3]);
+        }
+      }
+    } else {
+      for (const [x,y,r] of [[31,42,12],[15,39,10],[48,38,11],[37,33,12],[20,25,12],[46,24,9],[33,16,11]]) {
+        leaves(x+rnd(4)-2,y+rnd(4)-2,r);
+      }
+    }
+    return canvas;
+  }
+
+  // Separate coat, scarf and headphone colors keep the crew readable at night.
+  function person(o, phase, back) {
+    const { canvas, rect, oval, line } = painter(24, 31);
+    const skin = "#ffd3a6", shade = "#c37766", hair = o.hair;
+    const accent = o.accent, coat = o.coat;
+    for (const s of [-1,1]) {
+      const x = s<0?7:13, y=25+phase*s;
+      rect(x,y,4,5,ink); rect(x+1,y+1,2,2,"#4d4463");
+      rect(x,y+3,4,1,"#ac6358");
+      rect(x-1,y+4,6,1,ink);
+      const arm=s<0?4:17;
+      rect(arm,20-phase*s,3,6,ink); rect(arm+1,21-phase*s,1,3,coat);
+      rect(arm+1,24-phase*s,1,1,skin);
+    }
+    rect(6,17,12,10,ink); rect(7,18,10,8,coat);
+    rect(7,19,2,7,"#ffffff35"); rect(14,20,3,6,"#38194566");
+    rect(11,20,1,6,ink); rect(8,24,2,1,accent);
+    rect(6,17,12,3,accent); rect(8,18,4,1,cream);
+    if (back) {
+      rect(8,20,8,6,ink); rect(9,21,6,4,"#925445"); rect(10,22,4,1,gold);
+    }
+    oval(11,11,8,7,ink);
+    oval(11,11,7,6,hair);
+    if(o.headphones) {
+      oval(11,11,8,6,accent); oval(11,12,7,5,hair);
+      rect(8,5,6,1,cream);
+    }
+    rect(8,8,6,1,"#725475"); rect(6,9,3,1,"#ad7180");
+    if(!back) {
+      rect(6,12,11,4,skin); rect(8,16,7,1,shade);
+      rect(8,13,2,2,ink); rect(14,13,2,2,ink);
+      rect(7,15,2,1,"#f4917e"); rect(15,15,2,1,"#f4917e");
+      rect(10,11,2,2,hair); rect(6,11,2,2,hair);
+    }
+    if(o.headphones) for(const x of [3,17]) {
+      rect(x,11,4,6,ink); rect(x+1,12,2,4,accent); rect(x+1,12,2,1,cream);
+    }
+    if(o.umbrella) {
+      line(19,7,19,23,gold);
+      for (let y=0;y<9;y++) {
+        const r = Math.round(Math.sqrt(1-((y-8)/8)**2)*11);
+        rect(11-r,y,2*r+1,1,ink);
+        if (r>1) rect(12-r,y+1,2*r-1,1,accent);
+      }
+      line(11,2,4,8,cream); line(11,2,18,8,cream);
+      rect(1,9,21,1,ink);
+    }
+    return canvas;
+  }
+
+  function stone() {
+    const {canvas, rect, rnd} = painter(192,192,47);
+    rect(0,0,192,192,"#292538");
+    for(let y=0;y<192;y+=12) for(let x=y%24?-16:0;x<192;x+=32){
+      const c=["#42394e","#483f54","#3e394e","#494154","#403950"][rnd(5)];
+      rect(x+1,y+1,31,11,c);
+      rect(x+2,y+1,28,1,"#635569"); rect(x+1,y+2,1,8,"#53495d");
+      rect(x+2,y+11,29,1,"#363246");
+      for(let n=0;n<6;n++) rect(x+2+rnd(25),y+2+rnd(8),2+rnd(4),1,rnd(2)?"#fff5ce12":"#170f2b33");
+    }
+    return canvas;
+  }
+
+  function building(b) {
+    const w=Math.round(b.w/2), h=Math.round(b.h/2), wall=Math.max(17,Math.round(b.hgt/2));
+    const {canvas,g,rect,oval,line,rnd,light}=painter(w+36,h+wall+56,b.x*17+b.y);
+    g.translate(12,22);
+    const base=h+wall, mid=Math.floor(w/2), shop=!!b.sign;
+    const colors=[
+      ["#292340","#433e62","#686087","#9b94ae"],
+      ["#392138","#773849","#ae5856","#e98e69"],
+      ["#182139","#23505e","#387782","#6eb3ab"],
+      ["#2a1e33","#53374c","#8b5766","#c98277"]
+    ];
+    const roof=colors[b.kind==="ramen"?1:b.kind==="arcade"?2:rnd(4)];
+    rect(5,wall+5,w+4,h+1,"#0d0b20a6");
+    rect(0,h,w,wall,ink);
+    rect(1,h,w-2,wall-3,"#604051");
+    for(let y=h+1;y<base-4;y+=4) for(let x=2+(y%8);x<w-10;x+=10)
+      rect(x,y,9,3,["#80505a","#704755","#52364c"][rnd(3)]);
+    for(let x=2;x<w-3;x+=14){
+      rect(x,h,2,wall-2,"#321f38"); rect(x,h,1,wall-2,"#b2735b");
+    }
+    for(let x=6;x<w-12;x+=14){
+      const lit = shop || rnd(4)>0, y=base-14;
+      rect(x-1,y-1,10,13,ink); rect(x,y,8,10,lit?"#ec8652":"#28344e");
+      rect(x,y+1,8,6,lit?cream:"#385070");
+      rect(x+3,y,1,10,"#4c2536"); rect(x,y+4,8,1,"#4c2536");
+      rect(x-2,y+11,12,1,"#d89570");
+      if(lit) light(x+4,y+3,14,"#ffb54755");
+      if(wall>=32) {
+        rect(x-1,h+5,10,9,ink); rect(x,h+6,8,6,rnd(3)?gold:"#38425c");
+        rect(x+3,h+6,2,6,ink);
+      }
+    }
+    rect(mid-7,base-17,14,18,ink); rect(mid-5,base-15,10,15,"#63374a");
+    rect(mid-4,base-14,8,8,shop?cream:"#bd714e"); rect(mid,base-15,1,14,ink);
+    rect(mid-10,base,20,2,"#c89779"); rect(mid-12,base+2,24,2,"#715163");
+    light(mid,base+3,27,shop?"#ffbd5659":"#ff8b4338");
+    if(shop) for(let x=1;x<w-5;x+=5) {
+      rect(x,base-20,5,5,(x%10===1)?b.accent:"#ffe0aa");
+      rect(x,base-17,5,3,"#5c294977"); rect(x,base-14,5,1,ink);
+    }
+    // Each course has a dark lip and a bright edge. The hips converge at the ridge.
+    rect(-2,0,w+4,h+3,ink);
+    const ridge=Math.round(h*.28);
+    for(let y=1;y<h;y+=3){
+      for(let x=-1;x<w;x+=6) {
+        const side = Math.min(x,w-x)<(h-y)*.53;
+        const color=side ? (x<mid?2:0) : y<ridge?0:1;
+        rect(x,y,6,3,roof[color]); rect(x,y,6,1,roof[Math.min(3,color+rnd(2))]);
+        rect(x,y,1,2,roof[Math.min(3,color+1)]); rect(x,y+2,6,1,"#100b2444");
+      }
+    }
+    for(const s of [-1,1]){
+      const edge=s<0?0:w;
+      line(edge,h,edge-s*(h-ridge)*.53,ridge,ink,2);
+      line(edge,h-1,edge-s*(h-ridge)*.53,ridge-1,roof[3]);
+    }
+    rect(-3,h-2,w+6,4,ink); rect(-3,h-2,w+6,1,roof[3]);
+    rect(1,ridge-1,w-2,3,ink); rect(1,ridge-1,w-2,1,roof[3]);
+    if(b.kind==="container"){
+      rect(0,0,w,base,"#3b2a43");
+      for(let x=2;x<w-2;x+=5){ rect(x,1,4,h,b.accent);rect(x,h,4,wall-2,roof[2]); }
+      rect(0,0,w,h,"#190f3088");
+    } else {
+      for(let x=20;x<w-13;x+=34){
+        const y=Math.floor(h*.66);
+        if((b.kind==="vinyl"||b.kind==="laundromat") || h<30) break;
+        rect(x-7,y-5,15,11,ink); rect(x-5,y-4,11,8,"#b66c5e");
+        rect(x-3,y-3,7,6,rnd(3)?cream:"#475a74"); rect(x,y-3,1,6,ink);
+        for(let i=0;i<9;i++)rect(x-i,y-13+i,2*i+1,2,roof[0]);
+        line(x-9,y-4,x,y-13,roof[3]); line(x,y-13,x+9,y-4,roof[3]);
+        rect(x-8,y+5,17,1,gold);
+      }
+      const chimney = w-19;
+      rect(chimney-1,-6,10,19,ink); rect(chimney,-6,8,17,"#73424a");
+      rect(chimney,-6,3,17,"#b27162"); rect(chimney-2,-7,12,3,ink); rect(chimney-2,-7,12,1,"#dda578");
+      if(b.kind==="tower"){
+        line(15,10,15,-19,ink,2); rect(9,-12,15,1,gold);rect(10,-7,12,1,gold);
+        rect(15,-19,2,2,"#ff7165");
+      }
+      for (const x of [3,w-6]) {
+        rect(x-2,base-7,7,7,"#853c38"); oval(x+1,base-8,5,4,"#20534b"); oval(x,base-10,4,2,"#8eb261");
+        rect(x+1,base-12,2,2,"#ff986f");
+      }
+    }
+    if (b.kind==="laundromat") {
+      for(let i=0;i<4;i++){
+        const x=18+i*27, y=Math.round(h/2);
+        oval(x,y,10,10,ink);oval(x,y,8,8,b.accent);oval(x,y,7,7,"#332947");
+        rect(x-4,y-3,3,2,cream);rect(x-2,y-5,4,2,cream);
+      }
+    }
+    if (b.kind==="diner") {
+      for(let x=0;x<w-4;x+=4){
+        rect(x,2,4,4,x%8?cream:ink);
+        rect(x,6,4,4,x%8?ink:cream);
+      }
+    }
+    if(shop) {
+      const width=Math.min(w-5, b.sign.length*5+12);
+      rect(mid-width/2,h-10,width,11,ink); rect(mid-width/2+1,h-9,width-2,9,b.accent);
+      rect(mid-width/2+2,h-8,width-4,7,"#24192e");
+      g.font="bold 7px monospace";g.textAlign="center";g.fillStyle=cream;
+      g.fillText(b.sign,mid,h-2,width-5);
+      for(const x of [3,w-4]){
+        rect(x,h,1,6,ink); oval(x,h+6,3,4,ink);oval(x,h+6,2,3,"#ff854c");
+        rect(x-1,h+4,2,5,cream); light(x,h+6,12,"#ff984885");
+      }
+    }
+    return {canvas,drawX:b.x-24,drawY:b.y+b.h-2*(base+22)};
+  }
+
+  function spire() {
+    const {canvas,rect,oval,line,light}=painter(100,134);
+    const brass="#be6f46", berry="#973955", iron="#352944";
+    oval(53,121,44,11,"#100f2566");
+    for(let j=0;j<3;j++){
+      const r=39-j*3;
+      rect(50-r,119-3*j,2*r,4,ink); rect(50-r,119-3*j,2*r,1,"#b67b62");
+    }
+    // Lower gallery and enamel roof.
+    rect(21,87,58,26,ink); rect(23,89,54,23,"#673b43");
+    for(let x=25;x<76;x+=8) {
+      rect(x-1,93,7,16,iron);rect(x,95,5,11,gold);rect(x,98,5,6,cream);
+      rect(x,99,5,1,brass);rect(x-3,108,9,1,brass);
+    }
+    rect(42,93,16,20,ink);rect(44,94,12,19,"#387079");
+    rect(45,96,10,10,cream);rect(49,94,2,19,ink);
+    for(const x of [19,79]) {
+      rect(x,86,3,27,ink); rect(x,88,1,24,gold);
+      oval(x+1,94,3,4,"#ff9571"); rect(x,91,2,6,cream);light(x+1,94,18,"#ff994588");
+    }
+    for(let y=0;y<13;y++){
+      rect(30-y,76+y,41+2*y,1,y%3===0?"#ca6370":berry);
+      rect(51+y*2,76+y,19-y,1,"#642d49");
+    }
+    rect(15,88,71,4,ink);rect(15,88,71,1,gold);
+    // Clock housing, bandstand rails and antenna.
+    rect(34,42,33,36,ink);rect(36,44,29,32,iron);
+    for (const x of [36,63]) {rect(x,45,2,33,brass);rect(x,45,1,32,gold);}
+    for (const y of [72,44]){
+      rect(28,y,45,4,ink); rect(28,y,45,1,gold);
+      for(let x=29;x<73;x+=4) rect(x,y-5,1,5,brass);
+      rect(28,y-6,45,1,gold);
+    }
+    oval(50,57,14,14,ink); oval(50,57,12,12,gold); oval(50,57,11,11,iron);
+    oval(50,57,10,10,cream);
+    for(let j=0;j<12;j++)rect(50+Math.sin(j*Math.PI/6)*9,57+Math.cos(j*Math.PI/6)*9,1,1,berry);
+    line(50,57,50,50,ink);line(50,57,55,60,ink);oval(50,57,1,1,berry);
+    light(50,57,28,"#ffad4638");
+    for(let y=0;y<21;y++){
+      const r= Math.round(3+17*(y/20)**1.6);
+      rect(50-r,18+y,2*r+1,1,ink);rect(51-r,18+y,r-1,1,"#bf4c59");
+      rect(50,18+y,r-1,1,"#723155");rect(51-r,18+y,1,1,gold);
+    }
+    rect(49,2,3,17,ink);rect(49,3,1,17,cream);
+    for(const y of [8,14]) rect(43,y,15,1,brass);
+    for(const x of [12,88]){
+      rect(x,47,1,37,ink);rect(x,46,1,26,gold);
+      rect(x-1,45,3,2,cream);
+      for(let j=0;j<10;j++)rect(x+(x<50?-1:1)*j,49+Math.floor(j/3),1,9-Math.floor(j/2),j<3?gold:"#d84663");
+      line(x,47,50,13,"#543548");
+    }
+    return canvas;
+  }
+
+  // The title scene has a fixed horizon. Its resolution depends on the
+  // aspect ratio, not the display pixel ratio. No assets load over the network.
+  function skyline(ctx, width, height) {
+    const w=Math.min(1000,Math.round(320*width/height)), h=320;
+    const {canvas,g,rnd,rect,oval,line,light}=painter(w,h,317);
+    const sky=g.createLinearGradient(0,0,0,245);
+    ["#111532","#443467","#b35374","#ff986c","#ffce86"].forEach((c,i)=>sky.addColorStop(i/4,c));
+    rect(0,0,w,h,sky);
+    for(let i=0;i<w;i++)rect(rnd(w),rnd(144),1,1,["#fce3bc","#ffdeb880","#b2d6ff62"][rnd(3)]);
+    const mx=Math.round(w*.77);
+    light(mx,87,89,"#ff9c78ca"); oval(mx,87,26,26,"#ffdf9e"); oval(mx,86,25,25,"#fff1bf");
+    for(let i=0;i<37;i++){
+      const x=rnd(w), y=48+rnd(120), c=y<96?"#805077":"#c96a7a";
+      for(let j=0;j<9;j++)oval(x+rnd(79)-40,y-rnd(6),6+rnd(15),1+rnd(4),c);
+      rect(x-48,y+3,90,1,"#ffb88080");rect(x-13,y+6,73,1,"#ffb88050");
+    }
+    for(let j=0;j<3;j++)for(let x=0;x<w;x++){
+      const y=153+j*20+Math.sin(x*.031+j)*9+Math.sin(x*.083)*4+rnd(3);
+      rect(x,y,1,100,["#af5a78","#77466c","#513555"][j]);
+    }
+    for(let j=0;j<3;j++){
+      for(let x=-8;x<w;){
+        const bw=9+rnd(24), y=181+j*24-rnd(47), c=["#77476b","#43305a","#241e40"][j];
+        rect(x,y,bw,240-y,c); rect(x+3,y-4,bw/2,4,c);
+        if(!rnd(3)){rect(x+5,y-17,1,17,c);rect(x+5,y-17,1,1,"#ffb98b");}
+        rect(x,y,2,240-y,"#ffb47920");
+        for(let a=3;a<bw-2;a+=4)for(let b=y+3;b<239;b+=5)
+          if(!rnd(3))rect(x+a,b,2,2,["#ffdb84","#fb9061","#b67979","#71afb8"][rnd(4)]);
+        x+=bw;
+      }
+    }
+    rect(0,240,w,80,"#201d40");
+    for(let i=0;i<w*2;i++)rect(rnd(w),240+rnd(77),1+rnd(17),1,"#8363a632");
+    for(let x=1;x<w;x+=6+rnd(19)){
+      const color=["#ffc180","#e37886","#7dd7d3"][rnd(3)];
+      light(x,241,16,color+"55");rect(x-1,239,3,2,cream);
+      for(let j=0;j<27;j++)rect(x-3+rnd(6),243+j*3,1+rnd(6),1,color+(j<9?"99":"48"));
+    }
+    const tx=Math.floor(w*.71);
+    rect(tx-43,225,86,15,ink);
+    for(let i=-40;i<42;i+=5)rect(tx+i,230,3,6,"#b55e58");
+    g.drawImage(spire(),tx-50,105);
+    light(tx,108,22,"#ff4e4980");rect(tx-1,106,3,3,cream);
+    for(const s of [-1,1]){
+      g.save();g.translate(s<0?0:w,0);g.scale(-s,1);
+      const pole=Math.floor(w*.055);
+      rect(pole,79,5,238,ink);
+      for(const y of [94,107,171]){
+        rect(pole-13,y,31,3,ink);
+        for(let k=0;k<3;k++) rect(pole-10+k*11,y-4,2,4,ink);
+        for(let x=-pole;x<=0;x++)rect(x+pole,y+Math.sin(-x/pole*2)*13+x*.57,1,1,ink);
+      }
+      for(let x=0;x<w*.34;x++) {
+        const y=249+x*.46+rnd(3);
+        rect(x,y,1,90,ink);rect(x,y,1,1,"#aa596d");
+      }
+      for(let i=0;i<36;i++)oval(rnd(Math.floor(w*.27)),302+rnd(26),10+rnd(12),10+rnd(12),"#0d0d20");
+      g.restore();
+    }
+    if(w>370){
+      const shade=g.createLinearGradient(0,0,w*.68,0);
+      shade.addColorStop(0,"#100d25dc");shade.addColorStop(.53,"#21102b82");shade.addColorStop(1,"#21102b00");
+      rect(0,0,w,h,shade);
+    }
+    ctx.drawImage(canvas,0,0,width,height);
+  }
+
+  function vehicle(kind, color) {
+    const {canvas,rect,oval,line}=painter(34,20);
+    oval(17,12,16,7,"#110f2499");
+    if(kind==="boat"){
+      for(let i=0;i<3;i++) {
+        rect(2+i,2+i,17,15-i*2,[ink,cream,color][i]);
+        for(let x=0;x<14-i;x++){
+          const r=Math.floor((7-i)*Math.sqrt(1-(x/(14-i))**2));
+          rect(x+18,9-r,1,r*2+1,[ink,cream,color][i]);
+        }
+      }
+      rect(0,6,4,7,ink);rect(1,7,2,3,"#745a63");
+      rect(5,5,13,9,"#744145");rect(6,6,11,7,"#b77552");
+      rect(9,6,1,7,ink);rect(14,6,1,7,ink);
+      rect(17,5,5,9,ink);rect(18,6,3,7,"#5cabc2");line(18,7,20,9,cream);
+      rect(25,8,3,3,cream);
+    } else {
+      for(const x of [6,22])rect(x,1,6,17,ink);
+      rect(2,4,30,12,ink);rect(4,2,26,15,ink);
+      rect(3,5,28,9,color);rect(5,3,24,13,color);
+      rect(4,4,26,1,"#fff6ce88");rect(4,13,26,3,"#45193566");
+      rect(8,4,15,11,ink);rect(9,5,13,9,"#294361");
+      line(17,5,21,9,"#76b1ba");line(20,5,21,6,cream);
+      rect(12,4,7,11,kind==="taxi"?gold:cream);
+      if(kind==="taxi")rect(14,7,3,5,ink);
+      if(kind==="van")rect(4,4,14,11,"#b5c3bb");
+      for(const y of [5,11]){
+        rect(29,y,2,3,cream);rect(3,y,2,3,"#fc554c");
+      }
+    }
+    return canvas;
+  }
+
+  function lighthouse() {
+    const {canvas,rect,oval,light}=painter(60,77);
+    oval(32,69,24,6,"#0d112973");
+    for(let i=0;i<46;i++){
+      const r=7+Math.floor(i/7),red=Math.floor(i/9)%2;
+      rect(30-r,22+i,2*r+1,1,ink);
+      rect(31-r,22+i,2*r-1,1,red?"#c34852":"#ffdfac");
+      rect(32,22+i,r-2,1,red?"#772a46":"#aa8989");
+      rect(32-r,22+i,2,1,red?"#ff8d63":cream);
+    }
+    for(const y of [26,42,58]){
+      rect(26,y,6,10,ink);rect(27,y+1,4,6,gold);rect(28,y+2,2,4,cream);
+    }
+    for(let i=0;i<3;i++) rect(17-i*2,67+i*2,27+i*4,2,i%2?"#ab7351":ink);
+    rect(22,12,17,10,ink); rect(24,13,13,8,cream);
+    rect(29,2,2,8,gold);oval(30,3,2,1,cream);
+    for(let i=0;i<8;i++) rect(27-i,5+i,7+i*2,1,i%3?"#973955":"#c96153");
+    rect(17,22,27,3,ink);rect(17,21,27,1,gold);
+    for(let x=18;x<44;x+=4)rect(x,18,1,4,ink);
+    rect(17,17,27,1,ink);light(30,18,22,"#ffdd6b88");
+    return canvas;
+  }
+
+  function receiver(accent) {
+    const {canvas,rect,oval}=painter(44,38);
+    rect(2,21,40,15,ink);rect(4,19,36,15,"#98543f");
+    rect(4,19,36,2,gold);rect(5,22,34,10,"#3d283f");
+    for(const x of [11,33]){
+      oval(x,27,5,5,ink);oval(x,27,4,4,"#696079");oval(x,27,3,3,ink);oval(x,27,1,1,accent);
+    }
+    rect(17,23,11,5,ink);rect(18,24,9,3,accent);rect(20,29,5,2,gold);
+    rect(21,2,2,17,ink);rect(21,2,1,17,gold);
+    rect(15,8,14,1,cream);rect(17,4,10,1,cream);rect(20,1,4,2,accent);
+    return canvas;
+  }
+
+  const sprites = new Map();
+  function cached(key,paint) {
+    if(!sprites.has(key)) sprites.set(key,paint());
+    return sprites.get(key);
+  }
+  window.CityArt = {
+    skyline, stone, building,
+    vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
+    receiver:color => cached("radio"+color,()=>receiver(color)),
+    lighthouse: () => cached("lighthouse",lighthouse),
+    tower: () => cached("spire",spire),
+    tree: (kind,i) => cached(kind+i,()=>tree(kind,i)),
+    person(o,phase,back) {
+      const key=[o.coat,o.hair,o.accent,o.headphones,o.umbrella,phase,back].join("/");
+      return cached(key,()=>person(o,phase,back));
+    },
+  };
+})();

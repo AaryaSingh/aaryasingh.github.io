@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pirate Radio City · Harbor study</title>
+<style>
+:root{color-scheme:dark;--paper:#141220;--line:#423949;--ink:#fcf0da;--quiet:#cbc0cd;--peach:#ffaf7f;--mint:#95efd6}
+*{box-sizing:border-box}
+body{margin:auto;padding:0 5vw 60px;max-width:1290px;background:var(--paper);color:var(--ink);font:16px/1.58 system-ui,sans-serif}
+header,footer,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,footer,small,button,.tag,select{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.045em}
+header,footer{padding:21px 0;color:var(--quiet)}
+header,section{border-bottom:1px solid var(--line)}
+.tag,small,header{text-transform:uppercase;color:var(--peach)}
+h1,h2,h3{font:normal 44px/1.04 Georgia,serif;letter-spacing:-.035em;text-wrap:balance;margin:15px 0}
+h1{font-size:clamp(43px,6vw,78px)}
+h2{font-size:clamp(33px,4vw,50px)}h3{font-size:28px}
+a,strong,output{color:var(--mint)}a{text-underline-offset:4px}
+p,li,figcaption{color:var(--quiet);margin:10px 0;max-width:75ch}
+section{padding:38px 0}
+.lead,.split,.three,.phones{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+.lead{grid-template-columns:1.2fr 1fr;margin-bottom:24px}
+.lead p{font-size:18px}
+.three{grid-template-columns:repeat(3,1fr);align-items:start;margin-top:26px}
+.three article{border-top:2px solid var(--peach);padding-top:18px}
+.phones{gap:12px;max-width:436px;margin:auto}
+figure{margin:20px 0 0}
+img{width:100%;display:block;border:1px solid var(--line)}
+figcaption,.note,li{font-size:14px}
+.controls{margin-bottom:10px}
+button,select{padding:9px 12px;background:none;border:1px solid var(--line);cursor:pointer;color:var(--ink)}
+button[aria-pressed=true]{background:var(--peach);border-color:var(--peach);color:var(--paper)}
+button:hover,select:hover{border-color:var(--peach)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.group{display:flex;gap:5px;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;margin:24px 0;font-variant-numeric:tabular-nums}
+td,th{padding:12px 7px;border-bottom:1px solid var(--line)}
+td:last-child{color:var(--mint)}
+details{margin-top:20px;border-top:1px solid var(--line);padding:18px 0 0}
+summary{cursor:pointer;color:var(--mint)}
+ul,ol{padding-left:1.3em}
+@media(max-width:820px){.lead,.split,.three{grid-template-columns:auto;gap:12px}.split{display:block}.three{gap:22px}section{padding:26px 0}button,select{padding:9px 8px}header{font-size:11px}.lead p{font-size:16px}table{font-size:13px}td,th{padding:10px 3px}h1{margin-bottom:0}}
+</style>
+<header><span>00.00 FM &nbsp; / &nbsp; Pirate Radio City</span><span>Design study &nbsp; · &nbsp; 01</span></header>
+<main>
+<section>
+<small>Graphics update &nbsp; / &nbsp; <a href="../city.html">Play Pirate Radio City</a></small>
+<h2>00.00 FM Plaza</h2>
+<img src="plaza.jpg" alt="A radio operator stands in front of the new spire. Trees and lamps surround the station.">
+<p>The city now uses pixel art for the buildings, trees, vehicles and characters. The new renderer stores each sprite for later use.</p>
+<p>In the updated game, the cruiser test ran at 60 FPS. All 240 frames showed the complete road. The test used headless Chrome at 2560 × 1440.</p>
+<p class="note">The study below records the earlier prototype. Its screenshots and results apply to that version.</p>
+</section>
+<section>
+<div class="lead">
+<h1>Bring the harbor<br>on air.</h1>
+<p>Start with West Gantry Pier. Give it a silhouette you can recognize from a boat, a reason to go ashore and a visible memory of your visit. The current map already has room for all three.</p>
+</div>
+<figure>
+<div class="controls"><span class="tag">West Gantry Pier &nbsp; / &nbsp; 890, 4445</span>
+<div class="group" role="group" aria-label="Compare pier states">
+<button data-src="pier.jpg" aria-pressed="false">Current</button>
+<button data-src="crane.jpg" aria-pressed="false">Prototype</button>
+<button data-src="live.jpg" aria-pressed="true">Discovered</button>
+</div></div>
+<img src="live.jpg" alt="The prototype crane and its lit turquoise landing lights after discovery">
+<figcaption aria-live="polite">Discovery turns the pier lights turquoise. They pulse with the existing beat and stay lit on return visits.</figcaption>
+</figure>
+<p>The prototype draws the crane and freight container into one reusable 525 × 270 canvas, about 0.54 MiB of raw pixels. Only the lights and reflections change. Eco skips the reflections, reduced motion keeps the new lights steady, and the crane fades as you walk behind it. The existing landmark flag stores the change.</p>
+</section>
+<section>
+<small>01 &nbsp; / &nbsp; What to build next</small>
+<h2>Give each district a second act.</h2>
+<p>The 9,200 × 6,200 world already has 129 buildings, six playable interiors, eight subway stops, four islands and six four-step quests. Each quest ends with a hand-in and a tuning challenge. The three optional landmarks currently reward discovery with a message and a map change. Use them to try different kinds of play.</p>
+<div class="three">
+<article><small>First visit &nbsp; / &nbsp; Plaza</small><h3>Follow one signal</h3>
+<p>Open with “Find a relay. Tune its track. Bring the city on air.” Let DJ Static offer the first lead. Point one bright arrow at the active NPC, shop or pickup. Keep all six relays available on the map.</p>
+<p>Turn the plaza dial into six spokes. Light the actual captured stem on the spire. Today, capturing Brass first lights the Drums rung and the ground has only five rings.</p></article>
+<article><small>First expansion &nbsp; / &nbsp; Docks</small><h3>Run the night ferry</h3>
+<p>After the Dockmaster conversation, offer a short optional run to West Lantern Atoll. Follow three pairs of blinking buoys in the launch. Passing a gate on the beat earns a brighter mark on the postcard sleeve. Missing one never blocks the Brass quest.</p>
+<p>Use a painted arrow and steady lamp shapes in Eco and reduced motion. Time gates from the audio clock and check the boat’s path between frames so fast crossings count.</p></article>
+<article><small>Return visits &nbsp; / &nbsp; Highlands</small><h3>Play the skyline</h3>
+<p>Let players arrange captured stems on the Skyline Dancefloor for eight bars. Light the terrace windows with the chosen colors. Save the combination as a preset for the finale.</p>
+<p>Give Koi Pond a quiet listening challenge. Follow rings across lily pads to stamp the sleeve. Reuse the player’s existing mix and keep a visual cue available while muted.</p></article>
+</div>
+</section>
+<section>
+<small>02 &nbsp; / &nbsp; Renderer</small>
+<h2>60 FPS can still leave holes in the street.</h2>
+<p>In the cruiser, the camera zooms out to 0.72×. At 2560 × 1440 it requested 40 ground tiles at the test position. The cache evicted tiles after 36 and rebuilt only two per frame. Look above the plaza and along the bottom edge.</p>
+<figure>
+<div class="controls"><span class="tag">Cruiser &nbsp; / &nbsp; Eco</span>
+<div class="group" role="group" aria-label="Compare ground coverage">
+<button data-src="orig-cruiser.jpg" aria-pressed="true">Current</button>
+<button data-src="new-cruiser.jpg" aria-pressed="false">Prototype</button>
+</div></div>
+<img src="orig-cruiser.jpg" alt="Missing ground leaves black rectangles above the plaza and at the lower edge">
+<figcaption aria-live="polite">Current cache · 120 of 120 stationary frames had missing ground tiles.</figcaption>
+</figure>
+<div class="split">
+<div><h3>Size the cache to the camera</h3>
+<p>Reserve enough tiles for the widest view, including margins and partial tiles. Trade some ground texture resolution for coverage on large screens. Keep characters and signs at their existing resolution.</p>
+<label for="viewport">Try a viewport &nbsp;</label><select id="viewport"><option>390×844</option><option>1280×800</option><option>1920×1080</option><option selected>2560×1440</option><option>3840×2160</option></select>
+<p><output id="budget" for="viewport"></output></p>
+<p class="note">Calculated upper bound in CSS pixels. High retains a 36 MiB raw ground pixel budget and Eco retains 9 MiB. GPU copies, other canvases and browser overhead are extra.</p></div>
+<div>
+<table>
+<thead><tr><th>Local test</th><th>Current</th><th>Prototype</th></tr></thead>
+<tbody>
+<tr><td>Driving · frames with visible gaps</td><td>240 / 240</td><td>0 / 241</td></tr>
+<tr><td>Driving · p95 frame interval</td><td>16.8 ms</td><td>16.7 ms</td></tr>
+<tr><td>Driving · median tile builds per frame</td><td>2</td><td>0</td></tr>
+<tr><td>Pier · p95 frame interval</td><td>16.8 ms</td><td>16.8 ms</td></tr>
+<tr><td>Pier · median JS render time</td><td>2.1 ms</td><td>2.3 ms</td></tr>
+</tbody>
+</table>
+<p class="note">Both pier samples ran at 60 FPS. The extra detail had a small measured cost in this run. The comparison includes all prototype changes.</p>
+</div>
+</div>
+<details><summary>Test method and limits</summary>
+<p>Local headless Chrome 159 on macOS, separate temporary copies of commit 6542fd1 with instrumentation. The audio engine ran with browser output muted. Both driving runs used High, 2560 × 1440 at DPR 1, starting at (4600, 2832) heading east. Held W for 0.8 seconds before sampling for four seconds, ending around x = 6619. Counted skipped tiles intersecting the actual viewport, excluding the prefetch margin. Six frames in a separate prototype drive lacked a tile in the larger padded area.</p>
+<p>The stationary Eco comparison used the same cruiser position for two seconds after warmup. Pier measurements used High at 1280 × 800 for three seconds per version, 180 frames each. p95 is the 95th percentile of requestAnimationFrame intervals. JS timings wrap render() and exclude deferred GPU work. An initial High resize run stalled for about 2.35 seconds. This remains unisolated and is outside the warmed driving samples.</p>
+<p>These short checks do not establish sustained performance, battery use or audio latency on phones. Test actual iOS Safari and Android Chrome before rollout. A separate 1440 × 900 DPR 2 plaza check reached 60 FPS in both High and Eco. The timing data gives no reason to remove bloom globally.</p>
+</details>
+</section>
+<section class="split">
+<div>
+<small>03 &nbsp; / &nbsp; Access and travel</small>
+<h2>Keep the controls clear and the boat within reach.</h2>
+<p>At 390 × 844, both touch targets landed on the map. The prototype raises and shrinks the map, fits six stem buttons across the bottom, and moves the prompt between the thumbs. Chrome hit tests reached both Dash and the joystick.</p>
+<p>At (4600, 5680), docking on Brass Bell Isle leaves the closest walkable point 114 units from the launch. Boarding requires less than 96. The prototype checks the landing point first. It refused that landing and allowed docking and a boarding prompt at (4600, 5625).</p>
+</div>
+<div class="phones">
+<figure><img src="orig-phone.jpg" alt="The original map hides Dash and overlaps the joystick"><figcaption>Current · 390 × 844</figcaption></figure>
+<figure><img src="new-phone.jpg" alt="Compact map above the unobstructed controls"><figcaption>Prototype · emulated</figcaption></figure>
+</div>
+</section>
+<section>
+<small>04 &nbsp; / &nbsp; Engineering order</small>
+<h2>Keep the Canvas 2D renderer.</h2>
+<ol>
+<li><strong>Protect travel and timing first.</strong> Review the prototype changes in city.js, city-graphics.js and city.css. They also skip idle map redraws and separate real FPS from the 50 ms physics clamp. Before shipping, test cold subway arrivals, resize and vehicle changes. Warm destination tiles during the subway flash and prioritize visible tiles before the margin.</li>
+<li><strong>Ship one harbor route.</strong> Keep the crane as the visual anchor. Store optional route progress separately from relay state. Add a sleeve stamp, then test a full trip from the pier through Brass Hall and back with an old save. Check all island corners and landing spots for reboarding.</li>
+<li><strong>Budget future art.</strong> The existing building sprite cache can retain about 65.5 MiB of raw pixels if all 129 sprites load. Track canvas bytes and evict distant sprites when the budget fills. Bake static map geometry once per map size. If object counts grow, index static props and collision boxes by existing 512-unit tiles, including overlap at boundaries.</li>
+<li><strong>Keep rhythm independent of graphics.</strong> Keep Web Audio as the clock. The scheduler calls step listeners up to 140 ms early. Use the supplied step time for new visual cues. When tuning, reduce background rendering first and leave lane input and judgement at full speed.</li>
+</ol>
+<p><strong>Proposed release checks</strong> &nbsp; Run a 60-second drive, subway warp, harbor crossing and six-stem finale. Target p95 frame intervals below 18 ms on a 60 Hz desktop and 34 ms on a lower-end phone in Eco. Require zero visible ground holes, no skipped inputs or audible gaps, and stable cache size over repeated loops.</p>
+<p class="note">The optional patch contains the pier artwork, camera cache adjustment, FPS and minimap changes, mobile layout and docking guard. The routes, plaza changes, music presets and further optimizations are proposals. The patch applies to the original game at commit 6542fd1. Do not apply it to the updated game.</p>
+</section>
+</main>
+<footer><span>00.00 FM &nbsp; / &nbsp; Local prototype</span><a href="preview.patch" download>Download archived patch ↓</a></footer>
+<script>
+const captions = {
+  "pier.jpg": "The original pier has rails and a discovery marker. Its silhouette is a wooden rectangle.",
+  "crane.jpg": "The orange crane marks the landing from the water. Amber lights show that the pier is still on standby.",
+  "live.jpg": "Discovery turns the pier lights turquoise. They pulse with the existing beat and stay lit on return visits.",
+  "orig-cruiser.jpg": "Current cache · 120 of 120 stationary frames had missing ground tiles.",
+  "new-cruiser.jpg": "Prototype · 0 of 120 stationary frames had missing ground tiles."
+};
+for (const button of document.querySelectorAll("[data-src]")) {
+  button.addEventListener("click", () => {
+    const figure = button.closest("figure");
+    for (const option of figure.querySelectorAll("button")) option.setAttribute("aria-pressed", String(button === option));
+    const source = button.dataset.src;
+    figure.querySelector("img").src = source;
+    figure.querySelector("img").alt = captions[source];
+    figure.querySelector("figcaption").textContent = captions[source];
+  });
+}
+const viewport = document.querySelector("#viewport");
+function showBudget() {
+  const [w, h] = viewport.value.split("×").map(Number);
+  const columns = Math.ceil((w / .72 + 140) / 512) + 1;
+  const rows = Math.ceil((h / .72 + 180) / 512) + 1;
+  const capacity = Math.max(36, columns * rows);
+  const scale = Math.sqrt(36 / capacity);
+  document.querySelector("#budget").textContent = `${columns} × ${rows} tiles at most · ${capacity} slots · ${Math.floor(512*scale)} px per side on High, ${Math.floor(256*scale)} px on Eco.`;
+}
+viewport.addEventListener("change", showBudget);
+showBudget();
+</script>
+</html>

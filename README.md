@@ -52,7 +52,16 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 
 ## Pirate Radio City
 
-`city.html` is a standalone open-world music game inside the `00.00 FM` universe (`city.css`, `city-audio.js`, `city-world.js`, `city-graphics.js`, `city.js`). Explore a `9200×6200` HD-2D / Octopath-inspired nocturnal metropolis — North Highlands (with Highland Koi Pond & 120 BPM Skyline Equalizer Dancefloor), West Cargo Docks (with West Gantry Pier), East Midtown, and four harbor islands across the Grand Harbor (`Lighthouse Island`, `West Lantern Atoll`, `East Soundbar Isle`, and boat-only `Brass Bell Isle`). Features a strictly diatonic 16-bar 120 BPM Web Audio arrangement across **6 stems** (`Drums`, `Chords`, `Bass`, `Arp`, `Lead`, and `Brass`) with Break lead drop-out, Side C shimmer harmony, and toggleable **Victory Gate** brass-anthem mode; a clock-quantized 2-bar build + 4-bar drop broadcast finale with permanent Encore layers; **6 multi-stage simultaneous relay quests** across **6 enterable building interiors** (with indoor low-pass filtering) forming a hexagon around `00.00 FM SPIRE`; **6 tower-linked Field Tapes** that unlock bonus overdub layers only when their linked tower is powered ON; a **drivable Neon Cruiser car** (headlights, nitro, horn, 4-side safe exit) and **drivable Harbor Launch boat** (searchlight, wakes, foghorn, boat-vs-boat collisions, sailing under all 5 bridges); interactive traffic cars; 8-station subway loop; nearest-neighbor pixel rendering, pre-baked blob shadows, baked storefront sidewalk light spill, sixth-res threshold bloom, vertical tilt-shift depth-of-field, pixel rain splashes, drifting petals, fluttering tapered scarf ribbon, always-on zoomable hexagon radar minimap (`M` / click to zoom), quality/look toggles, and PNG postcard sleeve with replayable drop. Zero external samples, packages, or backend. Linked from `mixtape.html` and excluded from indexing.
+`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The city has six interiors, four islands, eight subway stops, a car and a boat.
+
+- `city-world.js` defines the map, quests and collision rules.
+- `city-art.js` draws the title scene and creates the pixel sprites.
+- `city-graphics.js` stores ground tiles and building sprites. The camera sets the tile resolution to limit the size of the cache.
+- `city.js` controls input, movement, tuning, the display and local saves.
+- `city-audio.js` generates the music and sound effects with Web Audio.
+- `city.css` sets the layout for desktop and touch controls.
+
+For a graphics check, start the radio. Check the plaza clock, the shop doors and the lights at West Gantry Pier. Drive east from the plaza at 2560 × 1440. Check the road for gaps in High and Eco modes. On a phone, check the joystick and Dash button with the map open. Check that you can board the boat again after you land.
 
 ## Binder project
 

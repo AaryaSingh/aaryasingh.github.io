@@ -1,6 +1,6 @@
-/* Pirate Radio City — expanded 5600×4000 HD-2D / Octopath-inspired nocturnal region.
+/* Pirate Radio City — expanded 9200×6200 HD-2D / Octopath-inspired nocturnal region.
  * Features elevated northern terrace with stone cliffs & stairs, Bamboo Shrine,
- * Observatory Deck, Railyard, Amphitheater, 5-station Subway Loop, 16 Field Tapes,
+ * Observatory Deck, Railyard, Amphitheater, 8-station Subway Loop, 6 Field Tapes,
  * Grand Neon Canal with Lighthouse Island, and 3-stage pre/ready/post-finale NPC dialogue.
  */
 "use strict";
@@ -256,7 +256,7 @@
   const CAT = {
     x: 2082, y: 1965, name: "SCOOBERT",
     line: "Mrrp… *purrs steadily in 120 BPM F minor*",
-    readyLine: "Mrrp! *ears twitch toward the central spire — sounds like all five relays are awake*",
+    readyLine: "Mrrp! *ears twitch toward the central spire — sounds like all six relays are awake*",
     finaleLine: "Purrrr!! *bats joyfully at a floating neon spark; the whole alley hums tonight*",
   };
 
@@ -409,79 +409,79 @@
     { x: 1480, y: 3550, angle: -0.04, c: "#ffe5a3", ox: 0, oy: 0, vx: 0, vy: 0 },
   ];
 
-  // 11 NPCs with full 3-stage dialogue: line (pre), readyLine (5/5 captured), finaleLine (post-broadcast!)
+  // Characters have separate lines before and after the broadcast.
   const NPCS = [
     {
       name: "DJ STATIC", x: 2685, y: 1945, color: "#f9f0db", coat: "#3b2c52",
-      line: "Five relays went dark. Ride the 5-stop metro or Sync-Dash on the beat — bring every stem back to the spire.",
-      readyLine: "All five relays are humming in my headset! Step up to the spire and press E to take 00.00 FM live!",
-      finaleLine: "We did it! Every rooftop, alley, and buoy is vibrating at 120 BPM. Free-roam all night — or save your postcard sleeve at the spire!",
+      line: "Find the six relays on the map. Start with the drums at Subway Grate, northwest of the plaza.",
+      readyLine: "I hear all six tracks. Go to the 00.00 FM Spire to start the broadcast.",
+      finaleLine: "We are on the air. You can save your cover at the spire.",
     },
     {
       name: "CONDUCTOR M.", x: 965, y: 1325, color: "#d4ee91", coat: "#244038",
-      line: "Subway line loops all five districts now. Listen under the grate for the kick drum before the train roars through.",
-      readyLine: "The breakbeat is locked tight across the whole tunnel network. Head back to the central spire when you're ready!",
-      finaleLine: "First time in years every commuter on the midnight line is nodding in perfect sync. Best broadcast we ever aired.",
+      line: "The subway has eight stops. Listen for the drums under the grate.",
+      readyLine: "I can hear the drums in every tunnel. Return to the spire.",
+      finaleLine: "Every passenger on the midnight train moves to the beat.",
     },
     {
       name: "TUMBLE", x: 1255, y: 2525, color: "#ff85bc", coat: "#4f2746",
-      line: "Washer #4 hums an Fm9 chord on spin cycle. Lantern Alley wraps right around back if you're hunting field tapes.",
-      readyLine: "Whole laundromat glass is buzzing pink! Tell DJ Static to flip the big switch.",
-      finaleLine: "Even the soap bubbles are pulsing in stereo tonight! Pull up a stool — ramen's on the house for the DJ.",
+      line: "Washer 4 plays an Fm9 chord when it spins. Lantern Alley is behind the shop.",
+      readyLine: "The windows are pink again. Start the broadcast at the spire.",
+      finaleLine: "Even the bubbles move to the beat. The ramen is free for the DJ tonight.",
     },
     {
       name: "LATE SHIFT", x: 4325, y: 2530, color: "#f5b17c", coat: "#4f3229",
-      line: "Trucks cross the overpass on the downbeat. Keep heading south past the boardwalk if you want to hear the lighthouse.",
-      readyLine: "Coffee mugs are literally rippling from the sub-bass. Go light up the spire!",
-      finaleLine: "Truckers three towns over just dialed into 00.00 FM. Never seen the diner sign shine this warm.",
+      line: "The trucks cross the overpass on the beat. The lighthouse is south of the boardwalk.",
+      readyLine: "The bass makes the coffee cups shake. The spire is ready.",
+      finaleLine: "Drivers three towns away can hear us on 00.00 FM.",
     },
     {
       name: "PIX", x: 4620, y: 1335, color: "#91e9ed", coat: "#1e4152",
-      line: "Glasshouse arps bounce off the rain all night. Up the east stairs sits the Starlight Observatory if you want a view.",
-      readyLine: "Every cabinet in the arcade just switched to attract mode in F minor. Spire's waiting for you!",
-      finaleLine: "Check out the skylights — the whole arcade's dancing under the beam! Found all 5 linked field tapes yet?",
+      line: "The rain sounds like an arpeggio. Take the east stairs to the Starlight Observatory.",
+      readyLine: "Every machine in the arcade now plays in F minor. The spire is ready.",
+      finaleLine: "The arcade is full. Did you find all six field tapes?",
     },
     {
       name: "CLERK 09", x: 2645, y: 365, color: "#91adff", coat: "#2d3560",
-      line: "Welcome up to the ridge! Slip through the narrow alley directly behind me for a secret Side C shimmer cassette.",
-      readyLine: "You can hear the whole valley warming up from up here. Drop down the meridian stairs and go live!",
-      finaleLine: "Best view in the region right now. I'm pressing tonight's live set onto heavyweight translucent wax.",
+      line: "The alley behind me leads to a secret Side C cassette.",
+      readyLine: "I hear the whole valley from here. Take the stairs south to the plaza.",
+      finaleLine: "I am making a record of your broadcast.",
     },
     {
       name: "MARINER", x: 2265, y: 3295, color: "#79d8f0", coat: "#203b4d",
-      line: "Wooden pier's my quiet corner. Keep east along the bridge for the Lighthouse Island — great foghorn drone.",
-      readyLine: "The canal stopped rippling randomly and started breathing on the quarter note. Time to broadcast!",
-      finaleLine: "Every boat in the basin is lit like a lantern. Listen to how the lead echoes off the dark water.",
+      line: "I keep the boat beside Central Pier. You can reach Lighthouse Island from here.",
+      readyLine: "The waves move with the beat. You can start the broadcast now.",
+      finaleLine: "Every boat has a light. I can hear your music across the water.",
     },
     {
       name: "SHRINE KEEPER", x: 820, y: 320, color: "#f7a8c4", coat: "#522b40",
-      line: "The sakura blossoms fall softer up here above the highway hum. Sit a beat and breathe.",
-      readyLine: "Your Walkman carries the whole city's heartbeat up these stone steps. Bring it home to the spire.",
-      finaleLine: "Even the wind through the bamboo found the groove. Thank you for waking the skyline gently.",
+      line: "The cherry trees shelter us from the noise of the highway.",
+      readyLine: "I hear your mix on the steps. Take it to the spire.",
+      finaleLine: "Even the bamboo moves with the music.",
     },
     {
       name: "ASTRONOMER", x: 4780, y: 425, color: "#9fd6ff", coat: "#1f3254",
-      line: "From the Observatory terrace you can trace all five dead relays by their quiet static halos.",
-      readyLine: "My dome picked up five clean carrier waves locking together! Light the central tower!",
-      finaleLine: "00.00 FM is bouncing clean off the low clouds tonight. Somewhere up there, satellites are tapping along.",
+      line: "From the observatory, I can see all six relays.",
+      readyLine: "I receive six clear signals. Start the broadcast at the spire.",
+      finaleLine: "The signal reaches the clouds tonight.",
     },
     {
       name: "RAILBIRD", x: 640, y: 1930, color: "#e8c47c", coat: "#453624",
-      line: "Boxcars make decent shelter from the drizzle. Tucked a rusty coupler tape near the southern stack.",
-      readyLine: "Steel rails are humming with bass all the way from the overpass. Go flip that broadcast switch!",
-      finaleLine: "Whole railyard turned into an outdoor stereo! Best night shift I've worked in a decade.",
+      line: "I left a field tape near the south end of the railyard.",
+      readyLine: "The bass travels along the rails. The spire is ready.",
+      finaleLine: "I can hear the music across the yard. This is my best night shift in ten years.",
     },
     {
       name: "KEEPER SOL", x: 2800, y: 3810, color: "#ffe5a3", coat: "#4d3f26",
-      line: "Welcome to Lighthouse Island! Keep an ear out for the two buoys singing on the eighth notes.",
-      readyLine: "I can see the spire pulsing through the sea mist from here. Go make history on 00.00 FM!",
-      finaleLine: "Synced my lantern rotation straight to your 120 BPM master clock! Every ship knows this harbor now.",
+      line: "Welcome to Lighthouse Island. Listen for the two buoys.",
+      readyLine: "I can see the light on the spire through the mist. Start your broadcast there.",
+      finaleLine: "The lighthouse beam now turns in time with your broadcast.",
     },
     {
       name: "BUSKER VEE", x: 5010, y: 2050, color: "#c2a8ff", coat: "#3b2c5c",
-      line: "Amphitheater acoustics are wild after midnight — clap once and you get a whole dotted-eighth echo.",
-      readyLine: "Rows are empty now, just waiting on the signal from the plaza. Go trigger the drop!",
-      finaleLine: "Standing room only out here now! Come back whenever — the stage stays yours all night.",
+      line: "Clap once in the amphitheater. Listen for the echo.",
+      readyLine: "We are ready for the show. Return to the plaza.",
+      finaleLine: "All the seats are full. The stage is yours tonight.",
     },
   ];
 
@@ -660,27 +660,27 @@
       stem: "drums", npc: "CONDUCTOR M.", interiorId: "metro",
       door: { x: 872, y: 1248, label: "METRO STATION" },
       itemName: "Brass Fuse", itemColor: "#d4ee91",
-      startLine: "Relay 01 is dark — someone pulled the Brass Fuse and tripped the main locker! Ask RAILBIRD down at the Westside Railyard what he saw.",
-      activeLine: "Start with RAILBIRD in the Railyard, then reset the breaker inside METRO to pop open the Brass Fuse locker.",
-      turnInLine: "You got the Brass Fuse and reset the breaker! *CLUNK — kick drum roars online!* Step onto the booth to lock it into your Walkman!",
+      startLine: "The Brass Fuse is missing from Relay 01. Ask RAILBIRD at the Westside Railyard about the fuse.",
+      activeLine: "Talk to RAILBIRD at the Westside Railyard. Reset the breaker inside METRO to open the locker.",
+      turnInLine: "The new fuse works. Tune Relay 01 to add the drums.",
       steps: [
         {
           type: "npc", npc: "RAILBIRD",
           hint: "Ask RAILBIRD (Westside Railyard)",
           prompt: "Question RAILBIRD about the fuse",
-          doneLine: "RAILBIRD: Saw a tech dash into METRO after blowing the locker! Flip the breaker right in front of the ticket counter first.",
+          doneLine: "RAILBIRD: Reset the breaker in front of the METRO ticket counter.",
         },
         {
           type: "switch", interiorId: "metro", x: 180, y: 168, label: "Ticket Breaker",
           hint: "Flip Ticket Breaker (METRO)",
           prompt: "Flip Ticket Hall breaker",
-          doneLine: "*KA-CHUNK!* Breaker online — the Brass Fuse locker just clicked open across the hall!",
+          doneLine: "The locker is open. Get the Brass Fuse from the locker.",
         },
         {
           type: "item", interiorId: "metro", x: 536, y: 160, label: "Brass Fuse",
-          hint: "Grab Brass Fuse (METRO)",
+          hint: "Get the Brass Fuse (METRO)",
           prompt: "Pick up Brass Fuse",
-          doneLine: "Got the Brass Fuse! Bring it back to CONDUCTOR M. by Relay 01.",
+          doneLine: "Take the Brass Fuse to CONDUCTOR M. at Relay 01.",
         },
         {
           type: "turnIn", npc: "CONDUCTOR M.",
@@ -693,27 +693,27 @@
       stem: "chords", npc: "TUMBLE", interiorId: "wash",
       door: { x: 920, y: 2492, label: "WASH & SPIN" },
       itemName: "Vintage Tube", itemColor: "#ff85bc",
-      startLine: "Chord relay blew out again. Grab the Blown Tube inside Wash & Spin so we can match the pinout — we'll need a real spare!",
-      activeLine: "Check the back corner of WASH & SPIN first for the Blown Tube, then we'll track down a warm replacement.",
-      turnInLine: "A genuine Vintage Tube! *Glass glows soft pink!* Chords are humming warm again — hop on the booth to tune it in!",
+      startLine: "Relay 02 needs a new tube. Check the Blown Tube inside Wash & Spin.",
+      activeLine: "Check the Blown Tube inside Wash & Spin. Ask CLERK 09 for a replacement.",
+      turnInLine: "The Vintage Tube works. Tune Relay 02 to add the chords.",
       steps: [
         {
           type: "item", interiorId: "wash", x: 548, y: 162, label: "Blown Tube",
           hint: "Inspect Blown Tube (WASH & SPIN)",
           prompt: "Take Blown Tube",
-          doneLine: "Filament's totally scorched — stamped 'MATCH AT VINYL RIDGE'. Ask CLERK 09 up north for a spare!",
+          doneLine: "The tube has a damaged filament. Ask CLERK 09 for a replacement.",
         },
         {
           type: "npc", npc: "CLERK 09",
           hint: "Ask CLERK 09 (Clocktower Ridge)",
           prompt: "Ask CLERK 09 for a tube spare",
-          doneLine: "CLERK 09: Lucky you — I stashed a Vintage Tube by the Ambient/Hyperpop crates inside the Vinyl Shop. Grab it!",
+          doneLine: "CLERK 09: Get the Vintage Tube near the record cases in the Vinyl Shop.",
         },
         {
           type: "item", interiorId: "vinyl", x: 255, y: 295, label: "Vintage Tube",
           hint: "Take Vintage Tube (VINYL SHOP)",
           prompt: "Pick up Vintage Tube",
-          doneLine: "Got the Vintage Tube! Head back south to TUMBLE at Wash & Spin.",
+          doneLine: "Take the Vintage Tube to TUMBLE at Wash & Spin.",
         },
         {
           type: "turnIn", npc: "TUMBLE",
@@ -726,27 +726,27 @@
       stem: "bass", npc: "LATE SHIFT", interiorId: "diner",
       door: { x: 4252, y: 2492, label: "24H DINER" },
       itemName: "Sub-Amp Coil", itemColor: "#f5b17c",
-      startLine: "Sub-bass tower tripped dead! Check the spare drawer inside the 24H Diner — my last coil disappeared with a harbor courier.",
-      activeLine: "Look in the 24H DINER drawer for the courier tag, then follow the trail down to the canal pier!",
-      turnInLine: "Salt-crusted and still heavy! *THOOM — highway wakes up!* Step onto Relay 03 to capture the bassline!",
+      startLine: "Relay 03 needs a Sub-Amp Coil. Look in the drawer at the 24H Diner for the Courier Tag.",
+      activeLine: "Find the Courier Tag inside the 24H Diner. Take it to MARINER at Central Pier.",
+      turnInLine: "The coil works. Tune Relay 03 to add the bass.",
       steps: [
         {
           type: "item", interiorId: "diner", x: 595, y: 145, label: "Courier Tag",
           hint: "Find Courier Tag (24H DINER)",
           prompt: "Grab Salt-Stained Courier Tag",
-          doneLine: "Tag reads 'DROPPED AT CENTRAL PIER'. Talk to MARINER down by the Harbor Launch!",
+          doneLine: "The tag shows Central Pier. Talk to MARINER near the boat.",
         },
         {
           type: "npc", npc: "MARINER",
           hint: "Ask MARINER (Central Pier)",
           prompt: "Ask MARINER about the coil crate",
-          doneLine: "MARINER: Crate drifted right onto Lighthouse Island! Take my Harbor Launch east and glide under Meridian Arch.",
+          doneLine: "MARINER: The crate is on Lighthouse Island. Take the boat east from Central Pier.",
         },
         {
           type: "outdoor", x: 2690, y: 3720, r: 22, label: "Sub-Amp Coil",
           hint: "Salvage Coil (Lighthouse Island)",
           prompt: "Salvage Sub-Amp Coil crate",
-          doneLine: "Salvaged the Sub-Amp Coil! Bring it back north to LATE SHIFT by the 24H Diner.",
+          doneLine: "Take the Sub-Amp Coil to LATE SHIFT at the 24H Diner.",
         },
         {
           type: "turnIn", npc: "LATE SHIFT",
@@ -759,27 +759,27 @@
       stem: "arp", npc: "PIX", interiorId: "arcade",
       door: { x: 4308, y: 1250, label: "SKY ARCADE" },
       itemName: "Prism Chip", itemColor: "#91e9ed",
-      startLine: "Arp relay lost sync! Go check with ASTRONOMER up at the Starlight Observatory — she locked the harmonic mirror sequence.",
-      activeLine: "Talk to ASTRONOMER up the northeast stairs, align the Amphitheater mirror, then pull the Prism Chip from Sky Arcade!",
-      turnInLine: "Mirror calibrated AND chip slotted! *Glass arps sparkle across the terrace!* Step onto the booth to sync it!",
+      startLine: "Relay 04 lost its signal. Ask ASTRONOMER at the Starlight Observatory about the mirror.",
+      activeLine: "Talk to ASTRONOMER. Align the mirror at the Rim Amphitheater. Get the Prism Chip from Sky Arcade.",
+      turnInLine: "The mirror and the Prism Chip are ready. Tune Relay 04 to add the arpeggio.",
       steps: [
         {
           type: "npc", npc: "ASTRONOMER",
           hint: "Visit ASTRONOMER (Observatory)",
           prompt: "Get harmonic code from ASTRONOMER",
-          doneLine: "ASTRONOMER: Frequency locked! Go align the acoustic mirror node down at Rim Amphitheater — then check Sky Arcade.",
+          doneLine: "ASTRONOMER: Align the mirror at the Rim Amphitheater.",
         },
         {
           type: "outdoor", x: 5010, y: 1980, r: 22, label: "Mirror Node",
           hint: "Align Mirror (Rim Amphitheater)",
           prompt: "Align Amphitheater mirror node",
-          doneLine: "*PING!* Mirror locked to 120 BPM — Sky Arcade's Prism Chip locker just powered up!",
+          doneLine: "The mirror is ready. Get the Prism Chip from the locker at Sky Arcade.",
         },
         {
           type: "item", interiorId: "arcade", x: 544, y: 162, label: "Prism Chip",
           hint: "Collect Prism Chip (SKY ARCADE)",
           prompt: "Pick up Prism Chip",
-          doneLine: "Got the Prism Chip! Return to PIX up on the Sky Arcade terrace.",
+          doneLine: "Take the Prism Chip to PIX at Sky Arcade.",
         },
         {
           type: "turnIn", npc: "PIX",
@@ -792,27 +792,27 @@
       stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
       itemName: "Gold Stylus", itemColor: "#91adff",
-      startLine: "Lead relay needs a calibrated Gold Stylus. Visit SHRINE KEEPER at Bamboo Overlook first — she holds the velvet alignment case.",
-      activeLine: "Visit SHRINE KEEPER west along the ridge, pick up the Stylus Case in 24H Diner, then fit the Gold Stylus in VINYL SHOP!",
-      turnInLine: "Needle drops clean! *Lead melody soars over the ridge!* Hop onto Relay 05 to wire the final hook to the spire!",
+      startLine: "Relay 05 needs a Gold Stylus. Ask SHRINE KEEPER at Bamboo Overlook about the case.",
+      activeLine: "Talk to SHRINE KEEPER. Get the Stylus Case from the 24H Diner. Take it to the Vinyl Shop.",
+      turnInLine: "The Gold Stylus fits. Tune Relay 05 to add the lead.",
       steps: [
         {
           type: "npc", npc: "SHRINE KEEPER",
           hint: "Visit SHRINE KEEPER (Bamboo Overlook)",
           prompt: "Ask SHRINE KEEPER for alignment note",
-          doneLine: "SHRINE KEEPER: The velvet case is waiting by the jukebox inside the 24H Diner. Pair it with the stylus in our Vinyl Shop.",
+          doneLine: "SHRINE KEEPER: Get the Stylus Case near the jukebox in the 24H Diner.",
         },
         {
           type: "item", interiorId: "diner", x: 92, y: 170, label: "Stylus Case",
-          hint: "Grab Stylus Case (24H DINER)",
+          hint: "Get the Stylus Case (24H DINER)",
           prompt: "Pick up Velvet Stylus Case",
-          doneLine: "Got the Stylus Case! Now grab the Gold Stylus in the back corner of the Vinyl Shop.",
+          doneLine: "Get the Gold Stylus from the back of the Vinyl Shop.",
         },
         {
           type: "item", interiorId: "vinyl", x: 534, y: 162, label: "Gold Stylus",
           hint: "Collect Gold Stylus (VINYL SHOP)",
           prompt: "Pick up Gold Stylus",
-          doneLine: "Gold Stylus fits snug! Step outside to hand it to CLERK 09 at Relay 05.",
+          doneLine: "Take the Gold Stylus to CLERK 09 at Relay 05.",
         },
         {
           type: "turnIn", npc: "CLERK 09",
@@ -1155,21 +1155,21 @@
   NPCS.push(
     {
       name: "DOCKMASTER", x: 1480, y: 3410, color: "#e8a87c", coat: "#453024",
-      line: "Cargo cranes hum at half-time out here in the West Docks. Grab the Neon Cruiser if you're looping the whole coast!",
-      readyLine: "Every freight container out on the wharf is humming in F minor! Time to wake the central spire!",
-      finaleLine: "Ships past the outer buoy are picking up 00.00 FM crystal clear tonight!",
+      line: "The cranes move at half the speed of the beat. Take the cruiser along the coast.",
+      readyLine: "The containers vibrate in F minor. The spire is ready.",
+      finaleLine: "The ships beyond the last buoy receive a clear signal.",
     },
     {
       name: "ROOFTOP KAI", x: 7660, y: 3400, color: "#b38eff", coat: "#312352",
-      line: "East Midtown's towers bounce the synth reverb for miles. Take Midtown Ave straight south to East Soundbar Isle!",
-      readyLine: "Glass towers across Midtown are glowing purple on the downbeat — go light up the spire!",
-      finaleLine: "Whole east skyline looks like one giant equalizer! Best night this city ever saw.",
+      line: "The towers reflect the sound. Follow Midtown Avenue south to East Soundbar Isle.",
+      readyLine: "The towers turn purple on the beat. Return to the spire.",
+      finaleLine: "The lights on the towers show the beat.",
     },
     {
       name: "ISLE MIRA", x: 7980, y: 5690, color: "#80f0d8", coat: "#1a3c42",
-      line: "You sailed all the way out to East Soundbar Isle! Check out West Lantern Atoll on the far side of the harbor too.",
-      readyLine: "Water's glowing turquoise straight back to Meridian Arch. Go trigger that broadcast!",
-      finaleLine: "Every island in the harbor's in sync tonight — pull up a chair and listen to the sea mix!",
+      line: "Welcome to East Soundbar Isle. West Lantern Atoll is across the harbor.",
+      readyLine: "I can see a blue light at Meridian Arch. Start your broadcast at the spire.",
+      finaleLine: "Every island can hear the broadcast.",
     }
   );
 
@@ -1254,9 +1254,9 @@
   // 6th NPC owning the Brass relay quest right on Brass Bell Isle
   NPCS.push({
     name: "HORNBLOWER", x: 4475, y: 5435, color: "#ffd166", coat: "#4f3a1f",
-    line: "You sailed out to Brass Bell Isle! Our victory horn tower completes the hexagon — talk to me to track down the missing Valve Bell.",
-    readyLine: "All six hexagon relays are roaring! Sail back up to the 00.00 FM spire and launch the Victory Gate broadcast!",
-    finaleLine: "Pure gold echoing from every vertex of the hexagon! Toggle VICTORY anytime up top for the brass anthem!",
+    line: "Welcome to Brass Bell Isle. The Valve Bell is missing from Relay 06.",
+    readyLine: "All six relays work. Take the boat back to the city. Start the broadcast at the spire.",
+    finaleLine: "Select VICTORY to hear the brass arrangement.",
   });
 
   // 6th linked Field Tape tucked on East Soundbar Isle (rewards sailing across the archipelago!)
@@ -1285,27 +1285,27 @@
     stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Brass Mute", itemColor: "#ffd166",
-    startLine: "Relay 06 completes the hexagon, but its Valve Bell drifted west! Take your boat to DOCKMASTER in West Cargo Docks to trace the wreck.",
-    activeLine: "Visit DOCKMASTER in West Cargo Docks, salvage the Valve Bell on West Lantern Atoll, then grab the Brass Mute inside BRASS HALL here!",
-    turnInLine: "Gold rings true! *BUUU-WAAAH — all 6 hexagon horns blaze!* Step onto Relay 06 to capture BRASS!",
+    startLine: "We lost the Valve Bell for Relay 06. Ask DOCKMASTER at West Cargo Docks where to find it.",
+    activeLine: "Talk to DOCKMASTER. Find the Valve Bell on West Lantern Atoll. Get the Brass Mute from Brass Hall.",
+    turnInLine: "The horn is ready. Tune Relay 06 to add the brass.",
     steps: [
       {
         type: "npc", npc: "DOCKMASTER",
         hint: "Ask DOCKMASTER (West Cargo Docks)",
         prompt: "Ask DOCKMASTER about the Valve Bell",
-        doneLine: "DOCKMASTER: Crate washed right onto West Lantern Atoll! Sail the Harbor Launch south through the harbor to salvage it.",
+        doneLine: "DOCKMASTER: The crate is on West Lantern Atoll. Take the boat south to the island.",
       },
       {
         type: "outdoor", x: 1310, y: 5660, r: 22, label: "Valve Bell",
         hint: "Sail to West Lantern Atoll (Valve Bell)",
         prompt: "Salvage golden Valve Bell",
-        doneLine: "Got the Valve Bell! Now sail east to boat-only Brass Bell Isle and grab the Brass Mute inside BRASS HALL!",
+        doneLine: "Return to Brass Bell Isle. Get the Brass Mute from Brass Hall.",
       },
       {
         type: "item", interiorId: "brasshall", x: 520, y: 162, label: "Brass Mute",
-        hint: "Grab Brass Mute (BRASS HALL, Brass Isle)",
+        hint: "Get the Brass Mute (BRASS HALL, Brass Isle)",
         prompt: "Pick up Brass Mute",
-        doneLine: "Valve Bell + Brass Mute ready! Bring them outside to HORNBLOWER at Relay 06.",
+        doneLine: "Take the Valve Bell and the Brass Mute to HORNBLOWER at Relay 06.",
       },
       {
         type: "turnIn", npc: "HORNBLOWER",
@@ -1316,6 +1316,37 @@
   });
 
   // Override region coordinate checks cleanly for shifted RIDGE_Y, CANAL_Y & all 3 ISLANDS!
+  // Garden borders leave the cardinal paths and plaza entrances open.
+  for (const side of [-1, 1]) {
+    for (const [dx,dy,r,kind] of [
+      [340,-29,32,"pine"],[395,-58,28,"teal"],[352,40,26,"sakura"],
+      [192,-92,31,"sakura"],[125,-99,22,"gold"],[270,62,23,"pine"],
+      [338,200,35,"sakura"],[388,227,30,"pine"],[348,273,28,"teal"],
+      [174,268,27,"gold"],[106,281,23,"teal"],[437,80,25,"gold"]
+    ]) TREES.push({ x:TOWER.x+side*dx, y:TOWER.y+dy, r, kind });
+    for(const dy of [8,208]) LAMPS.push({x:TOWER.x+side*173,y:TOWER.y+dy,c:"#ffb660"});
+    STRING_LIGHTS.push({x1:TOWER.x+side*173, y1:TOWER.y-36, x2:TOWER.x+side*324, y2:TOWER.y-73,c:"#ff9252"});
+  }
+  // Edge plantings leave doors, quest items, crossings and roads visible.
+  const plantExclusions = [
+    ...NPCS, ...TREES, ...FIELD_TAPES, ...SUBWAY_PORTALS, ...LAMPS, ...QUESTS.map(q => q.door),
+    ...QUESTS.flatMap(q => q.steps.filter(step => step.type === "outdoor")),
+    ...STEM_DISTRICTS.map(d => d.booth), SECRET_CASSETTE, ...LANDMARKS, CAT
+  ];
+  for (const p of PLAZAS) {
+    if (p.style === "promenade" || p.x === 4280) continue;
+    const species = p.y < newRIDGE_Y ? ["pine","sakura"] :
+      p.x < 3300 ? ["gold","teal"] : p.x > 5700 ? ["sakura","pine"] : ["teal","gold"];
+    for (const dx of [44,p.w-44]) for (const dy of [72,p.h-58]) {
+      const x=p.x+dx, y=p.y+dy;
+      if (plantExclusions.some(o => Math.abs(o.x-x)<86 && Math.abs(o.y-y+38)<98)) continue;
+      if (BUILDINGS.some(b=>x>b.x-50 && x<b.x+b.w+50 && y>b.y-b.hgt-22 && y<b.y+b.h+85)) continue;
+      if (ROADS.some(r=>x>r.x-14 && x<r.x+r.w+14 && y>r.y-14 && y<r.y+r.h+14)) continue;
+      const tree={x,y,r:24,kind:species[dx===44 ? 0 : 1]};
+      TREES.push(tree);
+      plantExclusions.push(tree);
+    }
+  }
   const OUT_RIDGE_Y = newRIDGE_Y;
   const OUT_CANAL_Y = newCANAL_Y;
 
