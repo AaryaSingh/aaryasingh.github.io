@@ -76,6 +76,27 @@
     return midi - 12;
   }
 
+  // Pick a sparkling upper harmony voice strictly in D Major (falls back safely below if melody is sky-high!)
+  function safeUpperHarmony(midi, chord) {
+    const chordPcs = chord.map(mod12);
+    const clashes = (candidate) => {
+      const cpc = mod12(candidate);
+      if (!SCALE_PCS.includes(cpc)) return true;
+      for (const cp of chordPcs) {
+        const d = Math.abs(cpc - cp);
+        if (Math.min(d, 12 - d) === 1) return true;
+      }
+      const md = Math.abs(mod12(midi) - cpc);
+      const miv = Math.min(md, 12 - md);
+      return miv === 1 || miv === 6;
+    };
+    for (const off of [4, 3, 5, 7, 8, 9]) {
+      const cand = midi + off;
+      if (cand <= 91 && chordPcs.includes(mod12(cand)) && !clashes(cand)) return cand;
+    }
+    return safeHarmonyNote(midi, chord);
+  }
+
   // Open horn-section voicing strictly in D3–A5 (never muddy close clusters!)
   function hornVoicing(chord) {
     const rootPc = mod12(chord[0]);
@@ -136,9 +157,9 @@
   ];
   // Strictly consonant D Major pentatonic + chord-tone theme (0 minor-2nd/M7 clashes verified by Node!)
   const SKYLINE_LEAD = [
-    // --- 0–3 A: Verse (relaxed tease of hook; bar 1 fixed to natural 1-2-3-4 answer!) ---
+    // --- 0–3 A: Verse (relaxed tease of hook; bar 1 uses crisp 8th+16th+16th answer!) ---
     [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 4]],                          // Dadd9
-    [[0, 76, 3], [4, 81, 2], [8, 85, 3], [12, 83, 2], [14, 81, 2]],                          // Aadd9 (clean, natural!)
+    [[0, 76, 2], [2, 81, 1], [3, 85, 1], [4, 83, 2], [6, 81, 1], [7, 76, 1], [8, 85, 2], [10, 83, 1], [11, 81, 1], [12, 83, 2], [14, 85, 1], [15, 81, 1]], // Aadd9 (16th-note bounce!)
     [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 2], [14, 78, 2]],             // Bm7
     [[0, 79, 4], [6, 83, 2], [10, 86, 2], [12, 83, 2], [14, 79, 2]],                         // Gadd9
     // --- 4–7 B: Lift ---
@@ -215,9 +236,9 @@
     "G6",    "Dadd9", "Asus4", "Aadd9",  // 44–47 A'''' Victory Finale + Turnaround -> G!
   ];
   const HYPER_LEAD = [
-    // --- 0–3 A: Verse (bar 1 fixed to natural 1-2-3-4 answer!) ---
+    // --- 0–3 A: Verse (bar 1 uses crisp 8th+16th+16th answer!) ---
     [[0, 79, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 79, 4]],
-    [[0, 81, 3], [4, 83, 2], [8, 88, 3], [12, 86, 2], [14, 81, 2]],                          // Asus4 (clean, natural!)
+    [[0, 81, 2], [2, 83, 1], [3, 86, 1], [4, 88, 2], [6, 86, 1], [7, 83, 1], [8, 86, 2], [10, 83, 1], [11, 81, 1], [12, 83, 2], [14, 86, 1], [15, 81, 1]], // Asus4 (16th-note bounce!)
     [[0, 78, 3], [4, 81, 2], [6, 85, 3], [10, 81, 2], [12, 78, 4]],
     [[0, 71, 4], [6, 78, 2], [10, 81, 2], [12, 83, 2], [14, 81, 2]],
     // --- 4–7 B: Lift ---
@@ -891,12 +912,31 @@
         this.playArp(t, midi, Math.min(barLeft, STEP * (sec === "quiet" ? 2.6 : sec === "chorus" || sec === "counter2" || sec === "finale" ? 0.95 : 1.4)), aAcc, pan, sec !== "quiet" && (sec === "chorus" || sec === "counter1" || sec === "counter3" || this.victory));
         this.bumpMeter("arp", sec === "quiet" ? 0.36 : s % 4 === 0 ? 0.88 : 0.54, t);
       }
-      // TAPE 4 (arp): Contrary-motion glistening stereo echo harp descending while main arp ascends!
-      if (this.tapes.arp && (sec === "quiet" ? (s === 2 || s === 10) : (s === 1 || s === 5 || s === 9 || s === 13))) {
+      // TAPE 4 (arp): Wide stereo contrary-motion shimmer-arp weaving on every off-16th + 4-bar crystal glissando!
+      if (this.tapes.arp) {
         const pool = prog.arpPool[bar];
-        const idx = (pool.length - 1) - (Math.floor(s / 4) % pool.length);
-        const hm = pool[idx] + 12 <= 93 ? pool[idx] + 12 : pool[idx];
-        this.playBellPluck(t, hm, Math.min(barLeft, STEP * (sec === "quiet" ? 3.2 : 1.8)), sec === "quiet" ? 0.24 : 0.36, s % 8 === 1 ? -0.58 : 0.58);
+        if (sec === "quiet") {
+          if (s === 2 || s === 6 || s === 10 || s === 14) {
+            const idx = (pool.length - 1) - (Math.floor(s / 4) % pool.length);
+            const hm = pool[idx] + 12 <= 93 ? pool[idx] + 12 : pool[idx];
+            this.playBellPluck(t, hm, Math.min(barLeft, STEP * 3.0), 0.34, s % 8 === 2 ? -0.62 : 0.62);
+          }
+        } else {
+          if (s % 2 === 1) {
+            const stepIdx = (pool.length - 1) - ((Math.floor(s / 2) + bar) % pool.length);
+            const hm = pool[stepIdx] + 12 <= 93 ? pool[stepIdx] + 12 : pool[stepIdx];
+            const accent = s % 4 === 1 ? 0.56 : 0.42;
+            const pan = s % 4 === 1 ? -0.68 : 0.68;
+            this.playBellPluck(t, hm, Math.min(barLeft, STEP * 1.45), accent, pan);
+          }
+          if (bar % 4 === 3 && s === 12) {
+            for (let i = 0; i < 4; i++) {
+              const raw = pool[Math.min(pool.length - 1, i)] + 12;
+              const gm = raw > 93 ? raw - 12 : raw;
+              this.playBellPluck(t + i * (STEP * 0.5), gm, Math.min(barLeft, STEP * 1.4), 0.36 + i * 0.08, -0.62 + i * 0.41);
+            }
+          }
+        }
       }
 
       // ---- 5. LEAD + 6. BRASS (incl. Brass Lead solo, Brass+Lead Harmony Duet, and Quiet breakdown!) ----
@@ -909,10 +949,16 @@
           // Brass takes front-and-center melody! Synth lead tucks gently underneath so solo-lead saves never hit silence.
           const bm = melHit.n - 12;
           const bh = safeHarmonyNote(bm, chord);
-          this.playBrassHit(t, [bm, bh], Math.max(0.14, noteDur), this.victory ? 1.04 : 0.96, this.buses.brass.input);
+          this.playBrassHit(t, [...new Set([bm, bh])], Math.max(0.14, noteDur), this.victory ? 1.04 : 0.96, this.buses.brass.input);
           this.bumpMeter("brass", 1.0, t);
           this.playLead(t, melHit.n, noteDur, 0.3, null, false, false);
           this.bumpMeter("lead", 0.36, t);
+          // TAPE 6 (brass): Roaring high-trumpet octave sparkle doubling the Brass Lead solo!
+          if (this.tapes.brass) {
+            const hi = melHit.n <= 88 ? melHit.n : melHit.n - 12;
+            const hiH = safeHarmonyNote(hi, chord);
+            this.playBrassHit(t, [...new Set([hi, hiH])], Math.max(0.13, noteDur * 0.9), 0.56, this.buses.brass.input);
+          }
         } else if (sec === "duet") {
           // Lead sings soaring melody while Brass harmonizes note-for-note underneath!
           const duetHorn = safeHarmonyNote(melHit.n - 12, chord);
@@ -929,13 +975,23 @@
           this.playLead(t, melHit.n, noteDur, isChorus ? 0.94 : 0.84, harm, isChorus, isLift);
           this.bumpMeter("lead", 0.94, t);
         }
+        // TAPE 5 (lead): Soaring airy flute upper-harmony choir doubling the main lead!
+        if (this.tapes.lead && sec !== "quiet" && sec !== "brasslead") {
+          const fNote = safeUpperHarmony(melHit.n, chord);
+          this.playFluteCounter(t, fNote, Math.max(0.12, noteDur), sec === "chorus" || sec === "finale" || sec === "duet" ? 0.62 : 0.48, -0.32);
+        }
       }
-      // TAPE 5 (lead): Singable flute/whistle countermelody answering inside breathing gaps of the lead!
-      if (this.tapes.lead && !melHit && sec !== "brasslead" && (sec === "quiet" ? s === 4 : (s === 4 || s === 8 || s === 12 || (sec === "counter1" && s === 6)))) {
+      // TAPE 5 (lead): Expressive flute call-and-response echoing inside lead rests (incl. quiet & brasslead trills!)
+      if (this.tapes.lead && !melHit && (
+        sec === "quiet" ? (s === 4 || s === 10 || s === 14)
+        : sec === "brasslead" ? (s === 6 || s === 14)
+        : (s === 2 || s === 6 || s === 10 || s === 14)
+      )) {
         const pool = prog.arpPool[bar];
-        const noteA = pool[(bar + Math.floor(s / 4)) % pool.length];
-        const cm = noteA > 84 ? noteA - 12 : noteA;
-        this.playBellPluck(t, cm, Math.min(barLeft, STEP * (sec === "verse" || sec === "quiet" ? 2.6 : 1.7)), sec === "quiet" ? 0.28 : 0.48, s === 4 ? -0.25 : 0.25);
+        const noteA = pool[(bar + Math.floor(s / 2)) % pool.length];
+        const cm = noteA > 86 ? noteA - 12 : noteA;
+        const fDur = Math.min(barLeft, STEP * (sec === "quiet" || sec === "verse" ? 2.6 : 1.75));
+        this.playFluteCounter(t, cm, fDur, sec === "quiet" ? 0.36 : 0.64, s % 8 < 4 ? 0.36 : -0.26);
       }
 
       // ---- 6. BRASS SECTION STABS (skipped on brasslead/duet where horns lock directly to melHit!) ----
@@ -949,11 +1005,36 @@
         this.playBrassHit(t, hornVoicing(chord), bDur, bAcc, this.buses.brass.input);
         this.bumpMeter("brass", bAcc, t);
       }
-      // TAPE 6 (brass): Fanfare triple-tongue stabs & open-5th horn calls (silent during quiet break & brasslead!)
-      if (this.tapes.brass && sec !== "quiet" && sec !== "brasslead" && sec !== "duet" &&
-          ((bar % 2 === 1 && (s === 12 || s === 13 || s === 14)) || (sec === "counter2" && s === 10))) {
+      // TAPE 6 (brass): Full big-band fanfare upgrade — even-bar high stabs, odd-bar rising triple-tongue, duet horn bed & phrase-turn rips!
+      if (this.tapes.brass) {
         const hv = hornVoicing(chord);
-        this.playBrassHit(t, s === 14 ? [hv[1], hv[2] + 12] : [hv[0] + 12, hv[1] + 12], Math.min(barLeft, STEP * 0.95), 0.48, this.buses.brass.input);
+        if (sec === "quiet") {
+          if (bar === 39 && s === 8) {
+            this.playBrassHit(t, [...new Set([hv[1], hv[2] + 12])], barLeft, 0.48, this.buses.brass.input);
+          }
+        } else if (sec === "duet") {
+          if (s === 0 || s === 8) {
+            this.playBrassHit(t, [...new Set([hv[0], hv[1]])], Math.min(barLeft, STEP * 6), 0.54, this.buses.brass.input);
+          }
+        } else if (sec !== "brasslead") {
+          if (bar % 2 === 0 && (s === 6 || s === 14 || (sec === "counter3" && (s === 2 || s === 10)))) {
+            const notes = s === 14 ? [hv[1], hv[2] + 12] : [hv[0] + 12, hv[1] + 12];
+            this.playBrassHit(t, [...new Set(notes)], Math.min(barLeft, STEP * 1.35), 0.62, this.buses.brass.input);
+          }
+          if (bar % 2 === 1 && (s === 12 || s === 13 || s === 14)) {
+            const notes = s === 12 ? [hv[0] + 12, hv[1] + 12]
+              : s === 13 ? [hv[1], hv[2] + 12]
+              : [hv[1], hv[2] + 12, hv[1] + 12];
+            this.playBrassHit(t, [...new Set(notes)], Math.min(barLeft, STEP * (s === 14 ? 1.5 : 0.9)), 0.64, this.buses.brass.input);
+          }
+          if (bar % 8 === 7 && s === 10) {
+            // Heroic 3-step rising horn rip strictly from chord tones launching into the next 8-bar section!
+            [hv[0], hv[1], hv[2]].forEach((hm, i) => {
+              const pair = [...new Set([hm, safeHarmonyNote(hm, chord)])];
+              this.playBrassHit(t + i * (STEP * 0.65), pair, STEP * 0.85, 0.52 + i * 0.1, this.buses.brass.input);
+            });
+          }
+        }
       }
     }
 
@@ -1022,6 +1103,36 @@
       }
       mod.start(t); car.start(t); mod.stop(t + dur + 0.02); car.stop(t + dur + 0.02);
       this.disposeOnEnd(car, ...nodes);
+    }
+
+    // Airy anime/hyperpop flute counter-lead for Park Flute Harm cassette tape (distinct from saw lead & bell arp!)
+    playFluteCounter(t, midi, dur, accent, panOffset = 0) {
+      const f = hz(midi);
+      const tri = this.ctx.createOscillator(); tri.type = "triangle"; tri.frequency.setValueAtTime(f, t);
+      const air = this.ctx.createOscillator(); air.type = "sine"; air.frequency.setValueAtTime(f * 2, t);
+      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400; lp.Q.value = 0.9;
+      const g = this.env(t, dur, 0.056 * accent, 0.016, Math.min(dur * 0.48, 0.14));
+      const ag = this.env(t, dur, 0.018 * accent, 0.012, Math.min(dur * 0.55, 0.16));
+      tri.connect(g); air.connect(ag); g.connect(lp); ag.connect(lp);
+      const nodes = [air, g, ag, lp];
+      if (dur > 0.22) {
+        const vib = this.ctx.createOscillator(); vib.type = "sine"; vib.frequency.value = 5.8;
+        const vg = this.ctx.createGain();
+        vg.gain.setValueAtTime(0, t);
+        vg.gain.setValueAtTime(0, t + 0.08);
+        vg.gain.linearRampToValueAtTime(9, t + Math.min(dur, 0.28));
+        vib.connect(vg); vg.connect(tri.detune); vg.connect(air.detune);
+        vib.start(t); vib.stop(t + dur + 0.02);
+        nodes.push(vib, vg);
+      }
+      if (typeof this.ctx.createStereoPanner === "function") {
+        const p = this.ctx.createStereoPanner(); p.pan.value = panOffset;
+        lp.connect(p); p.connect(this.buses.lead.input); nodes.push(p);
+      } else {
+        lp.connect(this.buses.lead.input);
+      }
+      tri.start(t); air.start(t); tri.stop(t + dur + 0.02); air.stop(t + dur + 0.02);
+      this.disposeOnEnd(tri, ...nodes);
     }
 
     // SOPHIE-inspired pitched metallic snare ("pots & pans" crisp clang + tight body!)
