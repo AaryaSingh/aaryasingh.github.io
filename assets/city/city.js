@@ -4275,7 +4275,7 @@
     if (!state.broadcasted) {
       for (const u of bureauState.units) {
         add(`bureau-${u.def.id}`, "bureau", u, `${u.def.name} (Bureau)`, u.def.color, {
-          pinnable: false, angle: u.scanAngle ?? u.angle, alert: !!u.alert, kind: u.def.kind,
+          pinnable: false, angle: u.scanAngle ?? u.angle, alert: !!u.alert, kind: u.def.kind, pingRadius: u.def.pingRadius,
         });
       }
     }

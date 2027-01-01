@@ -349,7 +349,7 @@ window.CityMap = class CityMap {
       if (!atlas && marker.type === "tape" && marker.done) continue;
       const point = pixel(marker);
       if (point.x < 0 || point.y < 0 || point.x >= canvas.width || point.y >= canvas.height) continue;
-      this.drawMarker(ctx, point.x, point.y, marker, atlas);
+      this.drawMarker(ctx, point.x, point.y, { ...marker, pingPx: marker.pingRadius ? marker.pingRadius * scale : 0 }, atlas);
       visibleMarkers.push({ marker, ...point });
     }
 
@@ -392,11 +392,26 @@ window.CityMap = class CityMap {
 
   drawMarker(ctx, x, y, marker, atlas) {
     if (marker.type === "bureau") {
-      // Distinct Dead Air Bureau radar icon: directional sweep cone + dark hex shield + crimson/amber beacon!
+      // Distinct Dead Air Bureau 360° radar icon: pulsing ping ring + forward sweep beam + dark hex shield!
       const r = atlas ? 7.5 : 5;
-      const coneLen = atlas ? 20 : 14;
+      const coneLen = atlas ? 24 : 16;
       const ang = marker.angle || 0;
       const isAlert = !!marker.alert;
+      // Draw true world-scaled 360° ping radius ring on map so players can plan stealth routes!
+      const pingR = marker.pingPx ? Math.max(r + 4, marker.pingPx) : (atlas ? 22 : 14);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.arc(0, 0, pingR, 0, Math.PI * 2);
+      ctx.fillStyle = isAlert ? "rgba(255, 92, 76, 0.18)" : "rgba(255, 189, 89, 0.11)";
+      ctx.fill();
+      ctx.strokeStyle = isAlert ? "rgba(255, 92, 76, 0.72)" : "rgba(255, 140, 102, 0.48)";
+      ctx.lineWidth = atlas ? 1.4 : 1.1;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
@@ -404,7 +419,7 @@ window.CityMap = class CityMap {
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, coneLen, -0.46, 0.46);
       ctx.closePath();
-      ctx.fillStyle = isAlert ? "rgba(255, 92, 76, 0.42)" : "rgba(255, 189, 89, 0.28)";
+      ctx.fillStyle = isAlert ? "rgba(255, 92, 76, 0.46)" : "rgba(255, 189, 89, 0.34)";
       ctx.fill();
       ctx.restore();
 

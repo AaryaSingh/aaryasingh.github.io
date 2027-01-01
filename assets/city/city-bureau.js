@@ -23,7 +23,8 @@ window.CityBureau = (() => {
     { id: "p_saltpine", x: -985, y: 5590, label: "Club Gazebo Post", dist: "Saltpine Reserve" },
   ];
 
-  // Land & harbor Bureau patrols: base duo active at 0 relays, reinforcements deploy as relays go live!
+  // 11 land & harbor Bureau patrols with 360° expanding radar ping + long forward beam!
+  // Base 4 units patrol immediately (0+ relays); reinforcements deploy as relays come online.
   const PATROL_DEFS = [
     {
       id: "vale",
@@ -37,9 +38,10 @@ window.CityBureau = (() => {
         { x: 11260, y: 3370 },
         { x: 9660, y: 3370 },
       ],
-      speed: 135,
-      coneLen: 215,
+      speed: 140,
+      coneLen: 330,
       coneHalf: 0.44,
+      pingRadius: 235,
       color: BUREAU_AMBER,
       voice: {
         goal: "Keep Copper Night Market ticketed silent so Inspector Mute stops docking his overtime.",
@@ -64,9 +66,10 @@ window.CityBureau = (() => {
         { x: 5150, y: 5680 },
         { x: 4100, y: 5680 },
       ],
-      speed: 118,
-      coneLen: 245,
+      speed: 122,
+      coneLen: 365,
       coneHalf: 0.48,
+      pingRadius: 270,
       color: BUREAU_STATIC,
       voice: {
         goal: "Sweep Lighthouse Channel clean of unauthorized launches and brass bells.",
@@ -84,20 +87,21 @@ window.CityBureau = (() => {
       name: "AGENT HUSH",
       kind: "jammer",
       portrait: "vale",
-      minRelays: 1,
+      minRelays: 0,
       waypoints: [
         { x: 2894, y: 2134 },
         { x: 6306, y: 2134 },
         { x: 6306, y: 3371 },
         { x: 2894, y: 3371 },
       ],
-      speed: 142,
-      coneLen: 210,
+      speed: 146,
+      coneLen: 335,
       coneHalf: 0.43,
+      pingRadius: 235,
       color: BUREAU_AMBER,
       quips: [
-        "Active relay detected on Midtown Ave! Enjoy the foam walls, DJ.",
-        "Carrying unlicensed bass through Central Plaza? That's a chamber visit.",
+        "Midtown ping sweep caught you loud and clear! Enjoy the foam wedges, DJ.",
+        "Carrying unlicensed bass past Central Plaza? That's a chamber visit.",
       ],
     },
     {
@@ -105,19 +109,62 @@ window.CityBureau = (() => {
       name: "BUOY-7",
       kind: "sweep",
       portrait: "siren",
-      minRelays: 2,
+      minRelays: 0,
       waypoints: [
         { x: 1850, y: 4760 },
         { x: 3650, y: 4760 },
         { x: 3650, y: 5350 },
         { x: 1850, y: 5350 },
       ],
-      speed: 124,
-      coneLen: 240,
+      speed: 128,
+      coneLen: 360,
       coneHalf: 0.46,
+      pingRadius: 265,
       color: BUREAU_STATIC,
       quips: [
         "WEST CHANNEL BREACH. Towing suspect to Bureau soundproof holding.",
+      ],
+    },
+    {
+      id: "static_c",
+      name: "CARRIER-2",
+      kind: "jammer",
+      portrait: "vale",
+      minRelays: 1,
+      waypoints: [
+        { x: 2894, y: 3371 },
+        { x: 6306, y: 3371 },
+        { x: 6306, y: 4043 },
+        { x: 2894, y: 4043 },
+      ],
+      speed: 150,
+      coneLen: 340,
+      coneHalf: 0.44,
+      pingRadius: 245,
+      color: BUREAU_AMBER,
+      quips: [
+        "Overpass radar ping hit 100%! Time for some acoustic silence.",
+      ],
+    },
+    {
+      id: "cove_watch",
+      name: "COVE WATCH",
+      kind: "sweep",
+      portrait: "siren",
+      minRelays: 1,
+      waypoints: [
+        { x: 3600, y: 6050 },
+        { x: 5200, y: 6050 },
+        { x: 5200, y: 6750 },
+        { x: 3600, y: 6750 },
+      ],
+      speed: 132,
+      coneLen: 365,
+      coneHalf: 0.47,
+      pingRadius: 275,
+      color: BUREAU_STATIC,
+      quips: [
+        "SOUTH HARBOR PING LOCK. Return to shore after your chamber visit.",
       ],
     },
     {
@@ -125,19 +172,41 @@ window.CityBureau = (() => {
       name: "WARDEN 03",
       kind: "jammer",
       portrait: "mute",
-      minRelays: 3,
+      minRelays: 2,
       waypoints: [
         { x: 2894, y: 634 },
         { x: 6306, y: 634 },
         { x: 6306, y: 1686 },
         { x: 2894, y: 1686 },
       ],
-      speed: 148,
-      coneLen: 220,
+      speed: 154,
+      coneLen: 345,
       coneHalf: 0.44,
+      pingRadius: 250,
       color: BUREAU_STATIC,
       quips: [
-        "Three live relays triggered Highlands lockdown. Report to the chamber.",
+        "Active relays triggered Highlands lockdown. Report to the chamber.",
+      ],
+    },
+    {
+      id: "east_mid",
+      name: "STATIC-8",
+      kind: "jammer",
+      portrait: "vale",
+      minRelays: 3,
+      waypoints: [
+        { x: 6306, y: 1686 },
+        { x: 9660, y: 1686 },
+        { x: 9660, y: 3371 },
+        { x: 6306, y: 3371 },
+      ],
+      speed: 156,
+      coneLen: 345,
+      coneHalf: 0.44,
+      pingRadius: 250,
+      color: BUREAU_AMBER,
+      quips: [
+        "East Midtown radar ping locked! Off to Holding Bay 01.",
       ],
     },
     {
@@ -152,9 +221,10 @@ window.CityBureau = (() => {
         { x: 2894, y: 4043 },
         { x: 1220, y: 4043 },
       ],
-      speed: 152,
-      coneLen: 225,
-      coneHalf: 0.44,
+      speed: 158,
+      coneLen: 350,
+      coneHalf: 0.45,
+      pingRadius: 255,
       color: BUREAU_AMBER,
       quips: [
         "Westside noise sweep complete. Loading contraband headphones now.",
@@ -172,12 +242,34 @@ window.CityBureau = (() => {
         { x: 8450, y: 6100 },
         { x: 5750, y: 6100 },
       ],
-      speed: 132,
-      coneLen: 255,
+      speed: 138,
+      coneLen: 380,
       coneHalf: 0.48,
+      pingRadius: 290,
       color: BUREAU_STATIC,
       quips: [
         "EAST BAY LOCK. Five active stems exceeded maritime tolerance.",
+      ],
+    },
+    {
+      id: "outer_rim",
+      name: "ECHO-0",
+      kind: "jammer",
+      portrait: "mute",
+      minRelays: 5,
+      waypoints: [
+        { x: 1220, y: 634 },
+        { x: 4600, y: 634 },
+        { x: 4600, y: 1686 },
+        { x: 1220, y: 1686 },
+      ],
+      speed: 162,
+      coneLen: 355,
+      coneHalf: 0.45,
+      pingRadius: 260,
+      color: BUREAU_STATIC,
+      quips: [
+        "Upper Terrace sweep complete. Silence restored.",
       ],
     },
   ];
@@ -246,7 +338,9 @@ window.CityBureau = (() => {
       angle: 0,
       lure: null,
       alert: false,
+      alertBeam: false,
       sweepPhase: 0,
+      pingPhase: Math.random(),
     };
   }
 
@@ -298,7 +392,8 @@ window.CityBureau = (() => {
     if (state.hitCd > 0) state.hitCd = Math.max(0, state.hitCd - dt);
     let maxProx = 0;
     let spottedBy = null;
-    // Patrol spotlights detect the player even if audio is muted (never during interiors/challenges/cooldown).
+    let fastLock = false;
+    // Patrol radar pings detect the player even if audio is muted (never during interiors/challenges/cooldown).
     const canDetect = mode === "roam" && !activeInterior && !opts.inChallenge && state.hitCd <= 0;
 
     for (const u of state.units) {
@@ -323,28 +418,38 @@ window.CityBureau = (() => {
         u.angle += normAngle(desired - u.angle) * Math.min(1, dt * 4.5);
       }
       u.sweepPhase += dt * 1.4;
+      u.pingPhase = ((u.pingPhase || 0) + dt * 0.62) % 1;
       const scanAngle = u.angle + Math.sin(u.sweepPhase) * 0.34;
       u.scanAngle = scanAngle;
 
-      // Distance for Bureau detuned AM hum & spotlight cone detection
+      // Distance for Bureau detuned AM hum, 360° radar ping ring & high-gain forward beam detection!
       const pdx = player.x - u.x, pdy = player.y - u.y, pd = Math.hypot(pdx, pdy);
-      if (!activeInterior && pd < 520) {
-        maxProx = Math.max(maxProx, 1 - pd / 520);
+      if (!activeInterior && pd < 600) {
+        maxProx = Math.max(maxProx, 1 - pd / 600);
       }
-      let inside = false;
-      if (canDetect && pd > 16 && pd < def.coneLen) {
-        const pa = Math.atan2(pdy, pdx);
-        if (Math.abs(normAngle(pa - scanAngle)) <= def.coneHalf) inside = true;
+      const pingR = def.pingRadius || 235;
+      let inPing = false, inBeam = false;
+      if (canDetect) {
+        if (pd <= pingR) inPing = true;
+        if (pd < def.coneLen) {
+          const pa = Math.atan2(pdy, pdx);
+          if (Math.abs(normAngle(pa - scanAngle)) <= def.coneHalf) inBeam = true;
+        }
       }
+      const inside = inPing || inBeam;
       u.alert = inside;
-      if (inside) spottedBy = u;
+      u.alertBeam = inBeam || pd <= 110;
+      if (inside) {
+        spottedBy = u;
+        if (u.alertBeam) fastLock = true;
+      }
     }
 
     if (spottedBy) {
-      state.jam = Math.min(1, state.jam + dt * 0.72);
+      state.jam = Math.min(1, state.jam + dt * (fastLock ? 0.95 : 0.64));
       state.spottedName = spottedBy.def.name;
     } else {
-      state.jam = Math.max(0, state.jam - dt * 0.55);
+      state.jam = Math.max(0, state.jam - dt * 0.48);
       if (state.jam <= 0.02) state.spottedName = "";
     }
     state.hum = Math.min(1, Math.max(maxProx * 0.65, state.jam));
@@ -360,10 +465,41 @@ window.CityBureau = (() => {
   }
 
   function drawPatrol(ctx, u, bounds, now, eco) {
-    if (u.x + 280 < bounds.minX || u.x - 280 > bounds.maxX || u.y + 280 < bounds.minY || u.y - 280 > bounds.maxY) return;
     const def = u.def;
+    const pingR = def.pingRadius || 235;
+    const cull = Math.max(def.coneLen, pingR) + 50;
+    if (u.x + cull < bounds.minX || u.x - cull > bounds.maxX || u.y + cull < bounds.minY || u.y - cull > bounds.maxY) return;
 
-    // Rotating Bureau spotlight cone (amber/white when clear, sharp crimson-amber when locked!)
+    // 360° active radar ping perimeter + animated expanding pulse ring!
+    const pp = u.pingPhase || 0;
+    ctx.save();
+    ctx.translate(u.x, u.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, pingR, 0, Math.PI * 2);
+    ctx.fillStyle = u.alert
+      ? "rgba(255, 92, 76, 0.14)"
+      : u.lure
+        ? "rgba(145, 233, 237, 0.08)"
+        : "rgba(255, 189, 89, 0.065)";
+    ctx.fill();
+    ctx.strokeStyle = u.alert ? "rgba(255, 92, 76, 0.72)" : u.lure ? "rgba(145, 233, 237, 0.4)" : "rgba(255, 189, 89, 0.34)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([8, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (!eco) {
+      const waveR = 18 + pp * (pingR - 18);
+      ctx.beginPath();
+      ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+      ctx.strokeStyle = u.alert
+        ? `rgba(255, 92, 76, ${0.72 * (1 - pp)})`
+        : `rgba(255, 189, 89, ${0.46 * (1 - pp)})`;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Long high-gain forward sweep beam (faster lock inside beam!)
     ctx.save();
     ctx.translate(u.x, u.y);
     ctx.rotate(u.scanAngle ?? u.angle);
@@ -372,13 +508,13 @@ window.CityBureau = (() => {
     ctx.arc(0, 0, def.coneLen, -def.coneHalf, def.coneHalf);
     ctx.closePath();
     ctx.fillStyle = u.alert
-      ? "rgba(255, 118, 92, 0.28)"
+      ? "rgba(255, 118, 92, 0.3)"
       : u.lure
-        ? "rgba(255, 224, 110, 0.16)"
+        ? "rgba(145, 233, 237, 0.16)"
         : "rgba(220, 228, 240, 0.14)";
     ctx.fill();
     if (!eco) {
-      ctx.strokeStyle = u.alert ? "rgba(255,118,92,0.7)" : "rgba(255,189,89,0.28)";
+      ctx.strokeStyle = u.alert ? "rgba(255,118,92,0.75)" : "rgba(255,189,89,0.34)";
       ctx.lineWidth = 1.5; ctx.stroke();
     }
     ctx.restore();
