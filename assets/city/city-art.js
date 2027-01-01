@@ -489,6 +489,227 @@
     ctx.drawImage(canvas,0,0,width,height);
   }
 
+  const VEHICLE_CATALOG = {
+    car: {
+      title: "Neon Tune-Up Garage",
+      tiers: [
+        { id: 0, name: "Stock Cruiser", req: 0, stats: "1.0× speed · Base boost", look: "Classic cruiser coupe" },
+        { id: 1, name: "Street Tuner", req: 2, stats: "1.17× speed · Quick steer", look: "Lip spoiler · twin pipes" },
+        { id: 2, name: "Turbo Exhaust", req: 4, stats: "1.34× speed · Tight grip", look: "Hood scoop · rear wing · quad pipes" },
+        { id: 3, name: "Overdrive V8", req: 6, stats: "1.51× speed · Long boost", look: "Supercharger · GT wing · underglow" },
+      ],
+      paints: [
+        { id: "rose", name: "Rose Cruiser", req: 0, body: "#e85678", shade: "#a82d4d", trim: "#ffb3ce" },
+        { id: "mint", name: "Mint Drift", req: 0, body: "#6ab87b", shade: "#3f7d52", trim: "#d4ee91" },
+        { id: "cobalt", name: "Cobalt Night", req: 2, body: "#4b71d6", shade: "#2d4496", trim: "#91c2ff" },
+        { id: "amber", name: "Sunset Amber", req: 2, body: "#e08444", shade: "#9f4d22", trim: "#ffe084" },
+        { id: "gold", name: "Gold Mirage", req: 4, body: "#d4a83b", shade: "#8f691b", trim: "#fff4b0" },
+        { id: "prism", name: "Prism Chrome", req: 6, body: "#8c6ce6", shade: "#4e339e", trim: "#79f2e6" },
+      ],
+      designs: [
+        { id: "classic", name: "Clean", req: 0, desc: "Pure gloss coat" },
+        { id: "stripe", name: "Twin Stripe", req: 1, desc: "Center racing stripes" },
+        { id: "flames", name: "Side Flames", req: 2, desc: "Fender flame streaks" },
+        { id: "checker", name: "Rally Check", req: 4, desc: "Checkered belt + hood star" },
+        { id: "royal", name: "Radio Royal", req: 6, desc: "EQ bars + gold crown trim" },
+      ],
+    },
+    boat: {
+      title: "Lantern Drydock",
+      tiers: [
+        { id: 0, name: "Stock Hull", req: 0, stats: "1.0× speed · Single prop", look: "Classic cedar launch" },
+        { id: 1, name: "Twin Prop", req: 2, stats: "1.18× speed · Nimble turn", look: "Dual outboards · brass rail" },
+        { id: 2, name: "Hydrofoil Skim", req: 4, stats: "1.36× speed · Glide trim", look: "Hydrofoil wings · sleek canopy" },
+        { id: 3, name: "Jetstream Hull", req: 6, stats: "1.54× speed · Max boost", look: "Twin jets · radio fin · glow hull" },
+      ],
+      paints: [
+        { id: "lagoon", name: "Lagoon Teal", req: 0, body: "#4cb0b5", shade: "#2c737c", trim: "#9df0e8" },
+        { id: "coral", name: "Coral Drift", req: 0, body: "#df7878", shade: "#9c4347", trim: "#ffd0c7" },
+        { id: "navy", name: "Midnight Navy", req: 2, body: "#3a5a9e", shade: "#223466", trim: "#9ec4ff" },
+        { id: "lantern", name: "Lantern Gold", req: 2, body: "#d6a238", shade: "#946818", trim: "#ffefa0" },
+        { id: "sakura", name: "Sakura Pearl", req: 4, body: "#db7ca8", shade: "#99446e", trim: "#ffd8eb" },
+        { id: "aurora", name: "Aurora Chrome", req: 6, body: "#4fb4d6", shade: "#2b6b94", trim: "#d4ee91" },
+      ],
+      designs: [
+        { id: "classic", name: "Clean", req: 0, desc: "Warm cedar deck" },
+        { id: "stripe", name: "Harbor Stripe", req: 1, desc: "Bow-to-stern pinstripe" },
+        { id: "waves", name: "Wave Crest", req: 2, desc: "Foam chevrons along hull" },
+        { id: "compass", name: "Compass Rose", req: 4, desc: "Brass star on bow deck" },
+        { id: "royal", name: "Radio Royal", req: 6, desc: "Glowing EQ deck + gold crest" },
+      ],
+    },
+  };
+
+  function customVehicle(kind, opts = {}) {
+    const cat = VEHICLE_CATALOG[kind] || VEHICLE_CATALOG.car;
+    const tier = Math.max(0, Math.min(3, Math.floor(opts.tier || 0)));
+    const paint = cat.paints.find((p) => p.id === opts.paint) || cat.paints[0];
+    const design = cat.designs.find((d) => d.id === opts.design) || cat.designs[0];
+    const { canvas, rect, oval, line } = painter(42, 26);
+
+    if (kind === "boat") {
+      // Soft hull water shadow
+      oval(21, 15, 19, 8, "#0c152888");
+      // Tier 2+: swept hydrofoil side wings under the midship hull
+      if (tier >= 2) {
+        rect(14, 1, 10, 4, ink); rect(15, 2, 8, 2, tier === 3 ? "#d4ee91" : paint.trim);
+        rect(14, 21, 10, 4, ink); rect(15, 22, 8, 2, tier === 3 ? "#d4ee91" : paint.trim);
+        rect(18, 4, 3, 2, "#8c9bb0"); rect(18, 20, 3, 2, "#8c9bb0");
+      }
+      // Tapered outer hull + inner painted hull (3-layer outline/trim/paint)
+      for (let i = 0; i < 3; i++) {
+        rect(5 + i, 5 + i, 18, 16 - i * 2, [ink, i === 1 ? paint.trim : paint.body, paint.body][i]);
+        for (let x = 0; x < 16 - i; x++) {
+          const r = Math.floor((8 - i) * Math.sqrt(1 - (x / (16 - i)) ** 2));
+          rect(x + 22, 13 - r, 1, r * 2, [ink, paint.trim, paint.body][i]);
+        }
+      }
+      // Lower hull shadow band
+      rect(7, 15, 16, 3, paint.shade);
+      for (let x = 0; x < 11; x++) {
+        const r = Math.floor(6 * Math.sqrt(1 - (x / 11) ** 2));
+        if (r > 3) rect(x + 22, 14 + Math.max(0, r - 4), 1, 2, paint.shade);
+      }
+      // Cedar deck
+      rect(8, 8, 15, 10, "#744145");
+      rect(9, 9, 13, 8, design.id === "royal" ? "#3a284c" : "#b97954");
+      if (design.id !== "royal") {
+        rect(12, 9, 1, 8, "#8c5338"); rect(17, 9, 1, 8, "#8c5338");
+      }
+      // Designs / liveries
+      if (design.id === "stripe") {
+        rect(9, 12, 24, 2, cream);
+      } else if (design.id === "waves") {
+        line(11, 7, 18, 7, cream); line(15, 7, 23, 6, "#81ded8");
+        line(11, 18, 18, 18, cream); line(15, 18, 23, 19, "#81ded8");
+        rect(25, 11, 5, 4, "#81ded8"); rect(27, 12, 4, 2, cream);
+      } else if (design.id === "compass") {
+        rect(25, 12, 7, 2, gold); rect(28, 9, 2, 8, gold);
+        rect(27, 11, 4, 4, cream); rect(28, 12, 2, 2, paint.shade);
+        rect(9, 9, 13, 1, gold); rect(9, 16, 13, 1, gold);
+      } else if (design.id === "royal") {
+        for (const [bx, bh, bc] of [[10, 6, "#d4ee91"], [12, 4, "#ff85bc"], [14, 6, "#79d8f0"], [16, 5, "#ffd166"], [18, 6, "#d4ee91"]]) {
+          rect(bx, 13 - Math.floor(bh / 2), 1, bh, bc);
+        }
+        rect(26, 10, 5, 6, gold); rect(27, 11, 3, 4, cream); rect(29, 12, 4, 2, gold);
+        rect(8, 7, 16, 1, gold); rect(8, 18, 16, 1, gold);
+      }
+      // Tier 1+: brass bow rail
+      if (tier >= 1) {
+        line(24, 7, 34, 10, gold); line(24, 18, 34, 15, gold);
+        rect(34, 11, 2, 4, gold);
+      }
+      // Windshield / Tier 2+ sleek canopy
+      if (tier >= 2) {
+        rect(20, 7, 8, 12, ink); rect(21, 8, 6, 10, "#4ea9c4");
+        line(21, 9, 25, 13, cream); line(23, 8, 26, 11, "#d8f8ff");
+      } else {
+        rect(21, 8, 5, 10, ink); rect(22, 9, 3, 8, "#5cabc2"); line(22, 10, 24, 12, cream);
+      }
+      // Stern propulsion by tier
+      if (tier === 0) {
+        rect(2, 10, 4, 6, ink); rect(3, 11, 2, 4, "#745a63");
+      } else if (tier === 1) {
+        for (const oy of [7, 14]) { rect(1, oy, 5, 5, ink); rect(2, oy + 1, 3, 3, "#a8b3c2"); rect(0, oy + 2, 2, 1, gold); }
+      } else if (tier === 2) {
+        for (const oy of [6, 15]) { rect(1, oy, 5, 5, ink); rect(2, oy + 1, 3, 3, paint.trim); rect(0, oy + 2, 2, 1, cream); }
+      } else {
+        // Tier 3 Jetstream twin turbine pods + glowing cyan exhaust nozzles + gold radio fin!
+        for (const oy of [5, 15]) {
+          rect(1, oy, 7, 6, ink); rect(2, oy + 1, 5, 4, "#34445c");
+          rect(2, oy + 1, 4, 1, "#d4ee91");
+          rect(0, oy + 2, 2, 2, "#79f2e6");
+        }
+        rect(11, 12, 6, 2, gold); rect(11, 12, 3, 2, cream);
+      }
+      // Bow spotlight lamp
+      rect(33, 11, 3, 4, cream);
+      return canvas;
+    }
+
+    // Car (`kind === "car"`): 42×26 crisp top-down 2.5D cruiser with visual tier & livery mods!
+    oval(21, 14, 18, 9, tier === 3 ? "#79f2e650" : "#110f2499");
+    if (tier === 3 || design.id === "royal") {
+      rect(6, 3, 30, 1, design.id === "royal" ? "#ffd16688" : "#d4ee9188");
+      rect(6, 22, 30, 1, design.id === "royal" ? "#ffd16688" : "#d4ee9188");
+    }
+    // Wheels (wider on tier 2+)
+    const wheelH = tier >= 2 ? 4 : 3;
+    for (const wx of [10, 27]) {
+      rect(wx, 4 - (wheelH - 3), 6, wheelH, ink);
+      rect(wx, 19, 6, wheelH, ink);
+      if (tier >= 1) { rect(wx + 2, 4, 2, 1, paint.trim); rect(wx + 2, 21, 2, 1, paint.trim); }
+    }
+    // Exhaust pipes sticking out rear (left edge x=1..4)
+    if (tier === 1) {
+      rect(2, 8, 3, 2, "#c8d0dc"); rect(2, 16, 3, 2, "#c8d0dc");
+    } else if (tier === 2) {
+      for (const py of [7, 10, 14, 17]) rect(1, py, 4, 2, "#dce4f0");
+    } else if (tier === 3) {
+      for (const py of [7, 16]) {
+        rect(2, py, 4, 3, "#505a6e"); rect(0, py, 3, 3, "#ff914d"); rect(0, py + 1, 2, 1, "#fff6b8");
+      }
+    }
+    // Front lip splitter (tier 1+)
+    if (tier >= 1) rect(35, 6, 3, 14, tier === 3 ? "#d4ee91" : paint.trim);
+    // Main chassis body
+    rect(5, 6, 32, 14, ink); rect(7, 4, 28, 18, ink);
+    rect(6, 7, 30, 12, paint.body); rect(8, 5, 26, 16, paint.body);
+    rect(7, 6, 28, 2, paint.trim);
+    rect(7, 18, 28, 3, paint.shade);
+    // Tier 2+ sculpted side skirts
+    if (tier >= 2) {
+      rect(13, 4, 14, 2, paint.shade); rect(13, 20, 14, 2, paint.shade);
+    }
+    // Designs / liveries
+    if (design.id === "stripe") {
+      rect(7, 10, 28, 2, cream); rect(7, 14, 28, 2, cream);
+    } else if (design.id === "flames") {
+      for (const fy of [6, 18]) {
+        rect(22, fy, 8, 2, "#ff6b3d"); rect(16, fy, 7, 2, "#ffb347");
+        rect(11, fy, 6, 1, "#fff2a6");
+      }
+      rect(29, 10, 5, 6, "#ff7d40"); rect(31, 11, 4, 4, "#ffe28a");
+    } else if (design.id === "checker") {
+      for (let cx = 7; cx < 34; cx += 3) {
+        rect(cx, 6, 2, 2, (cx % 6 === 1) ? cream : ink);
+        rect(cx, 18, 2, 2, (cx % 6 === 1) ? ink : cream);
+      }
+      rect(29, 12, 5, 2, gold); rect(31, 10, 2, 6, gold);
+    } else if (design.id === "royal") {
+      for (const [bx, bh, bc] of [[8, 6, "#d4ee91"], [10, 8, "#ff85bc"], [12, 6, "#79d8f0"], [29, 6, "#ffd166"], [31, 8, "#d4ee91"]]) {
+        rect(bx, 13 - Math.floor(bh / 2), 1, bh, bc);
+      }
+      rect(7, 5, 28, 1, gold); rect(7, 20, 28, 1, gold);
+    }
+    // Cabin / windshield / roof
+    rect(12, 6, 16, 14, ink);
+    rect(13, 7, 14, 12, "#294361");
+    line(22, 7, 26, 11, "#79c2d0"); line(24, 7, 26, 9, cream);
+    rect(16, 7, 7, 12, design.id === "royal" ? "#3b2354" : paint.trim);
+    if (design.id === "stripe") { rect(16, 10, 7, 2, cream); rect(16, 14, 7, 2, cream); }
+    if (design.id === "royal") { rect(18, 10, 3, 6, gold); rect(19, 11, 2, 4, cream); }
+    // Hood scoop / supercharger (tier 2+)
+    if (tier === 2) {
+      rect(28, 10, 5, 6, ink); rect(29, 11, 3, 4, "#4b5a70"); rect(32, 11, 1, 4, cream);
+    } else if (tier === 3) {
+      rect(27, 9, 6, 8, ink); rect(28, 10, 4, 6, "#3a4559");
+      rect(29, 11, 3, 4, "#79f2e6"); rect(32, 11, 1, 4, cream);
+    }
+    // Rear wing / spoiler (tier 1 lip, tier 2 wing, tier 3 wide GT wing!)
+    if (tier === 1) {
+      rect(5, 7, 2, 12, ink); rect(5, 8, 2, 10, paint.trim);
+    } else if (tier === 2) {
+      rect(4, 5, 3, 16, ink); rect(5, 6, 2, 14, gold);
+    } else if (tier === 3) {
+      rect(3, 3, 4, 20, ink); rect(4, 4, 2, 18, "#d4ee91");
+      rect(3, 3, 4, 2, ink); rect(3, 21, 4, 2, ink);
+    }
+    // Headlights & taillights
+    for (const ly of [7, 16]) { rect(35, ly, 2, 3, cream); rect(5, ly, 2, 3, "#ff554c"); }
+    return canvas;
+  }
+
   function vehicle(kind, color) {
     const {canvas,rect,oval,line}=painter(34,20);
     oval(17,12,16,7,"#110f2499");
@@ -1091,9 +1312,13 @@
   }
 
   window.CityArt = {
-    skyline, stone, building,
+    skyline, stone, building, VEHICLE_CATALOG,
     portrait: cachedPortrait,
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
+    customVehicle: (kind, o = {}) => {
+      const key = `cv:${kind}:${o.tier || 0}:${o.paint || ""}:${o.design || ""}`;
+      return cached(key, () => customVehicle(kind, o));
+    },
     landmark:(kind, color) => cached(kind+color, () => landmark(kind, color)),
     receiver:color => cached("radio"+color,()=>receiver(color)),
     lighthouse: () => cached("lighthouse",lighthouse),

@@ -292,6 +292,16 @@ window.CityInteriors = (() => {
         rect(6, 19, 4, 3, "#89d2df"); rect(18, 19, 4, 3, "#89d2df");
         rect(6, 23, 4, 2, "#db9a70"); rect(18, 23, 4, 2, "#db9a70");
         break;
+      case "spray":
+        rect(9, 7, 10, 17, INK);
+        rect(10, 8, 8, 15, accent);
+        rect(10, 13, 8, 5, CREAM);
+        rect(11, 14, 6, 3, INK);
+        rect(12, 15, 4, 1, accent);
+        rect(11, 5, 6, 2, METAL);
+        rect(13, 3, 2, 2, CREAM);
+        rect(16, 4, 2, 1, accent); rect(19, 3, 2, 2, CREAM); rect(18, 6, 1, 1, accent);
+        break;
       case "engine":
       case "propeller":
         metal(4, 17, 21, 7);

@@ -574,68 +574,19 @@
           if (i%5===0) g.fillRect(x+8,y+4,8,2);
         }
       }
-      const { terrain, organicIslandPoly, organicEllipsePoly, tracePoly } = this.W;
-      // Distinct per-region ground biomes baked ONCE per cached chunk (fixes "samey" city feel at 0ms/frame!)
-      const bi = (bx, by, bw, bh, tint, pat, patAlpha, gridCol, mode) => {
-        if (bx > x0 + CHUNK || bx + bw < x0 || by > y0 + CHUNK || by + bh < y0) return;
-        const rx = Math.max(bx, x0), ry = Math.max(by, y0);
-        const rw = Math.min(bx + bw, x0 + CHUNK) - rx, rh = Math.min(by + bh, y0 + CHUNK) - ry;
-        if (rw <= 0 || rh <= 0) return;
-        g.fillStyle = tint; g.fillRect(rx, ry, rw, rh);
-        if (pat) {
-          g.save(); g.globalAlpha = patAlpha; g.fillStyle = g.createPattern(pat, "repeat");
-          g.fillRect(rx, ry, rw, rh); g.restore();
-        }
-        if (mode === "zen") {
-          // Pale zen flagstones & scattered sakura petals
-          for (let x = Math.max(bx + 24, Math.floor(x0 / 64) * 64); x < Math.min(bx + bw - 20, x0 + CHUNK); x += 64) {
-            for (let y = Math.max(by + 24, Math.floor(y0 / 64) * 64); y < Math.min(by + bh - 20, y0 + CHUNK); y += 64) {
-              if (hash(x * 7 + y * 13) > 0.52) { g.fillStyle = "rgba(220,210,192,0.16)"; g.fillRect(x, y, 22, 14); }
-              if (hash(x * 19 + y * 3) > 0.65) { g.fillStyle = "rgba(247,168,196,0.45)"; g.fillRect(x + 28, y + 20, 4, 4); }
-            }
-          }
-        } else if (mode === "astrolabe") {
-          g.strokeStyle = gridCol; g.lineWidth = 1;
-          for (let x = Math.floor(rx / 72) * 72; x <= rx + rw; x += 72) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
-          for (let y = Math.floor(ry / 72) * 72; y <= ry + rh; y += 72) { g.beginPath(); g.moveTo(rx, y); g.lineTo(rx + rw, y); g.stroke(); }
-        } else if (mode === "foundry") {
-          // Warm dockyard ochre safety stripes & dark plate seams
-          g.fillStyle = "rgba(240,164,109,0.09)";
-          for (let y = Math.floor(ry / 96) * 96; y <= ry + rh; y += 96) g.fillRect(rx, y, rw, 5);
-          g.strokeStyle = "rgba(20,10,12,0.28)"; g.lineWidth = 1.5;
-          for (let x = Math.floor(rx / 128) * 128; x <= rx + rw; x += 128) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
-        } else if (mode === "synth") {
-          // Cool electric-plum synth grid
-          g.strokeStyle = "rgba(179,142,255,0.16)"; g.lineWidth = 1.2;
-          for (let x = Math.floor(rx / 64) * 64; x <= rx + rw; x += 64) { g.beginPath(); g.moveTo(x, ry); g.lineTo(x, ry + rh); g.stroke(); }
-          for (let y = Math.floor(ry / 64) * 64; y <= ry + rh; y += 64) { g.beginPath(); g.moveTo(rx, y); g.lineTo(rx + rw, y); g.stroke(); }
-        }
-      };
-      bi(-1760, NORTH_SHORE_Y + 120, 1760, RIDGE_Y - (NORTH_SHORE_Y + 120), "#24433d", this.patterns.park, 0.36, "", "zen"); // Mirror Lake valley
-      bi(-1760, RIDGE_Y, 1760, CANAL_Y - RIDGE_Y, "#263a33", this.patterns.park, 0.44, "", "");   // Ironcrag Foothills timberland
+      const { terrain, streets, organicIslandPoly, organicEllipsePoly, tracePoly } = this.W;
+      const landscape = window.CityLandscape;
+      landscape.groundTint(g, this.W.WORLD, CANAL_Y, x0, y0, CHUNK);
+      // Keep the paving texture visible under the blended pigment.
+      if (y0 < CANAL_Y) {
+        g.globalAlpha = 0.26;
+        g.fillStyle = g.createPattern(this.patterns.sidewalk, "repeat");
+        g.fillRect(x0, y0, CHUNK, Math.min(CHUNK, CANAL_Y - y0));
+        g.globalAlpha = 1;
+      }
+
       // Rich mountain-adjacent terrain across West Foothills & Mirror Lake west bank (stepped granite ledges, scree, boulders, alpine trails!)
       if (x0 < 20 && y0 < CANAL_Y + 40 && y0 + CHUNK > NORTH_SHORE_Y + 80) {
-        // Stepped alpine elevation strata tapering eastward off Ironcrag Peaks
-        for (const [bx, bw, col] of [
-          [-1760, 290, "rgba(74,80,98,0.42)"],
-          [-1470, 280, "rgba(58,76,72,0.34)"],
-          [-1190, 320, "rgba(46,72,62,0.22)"],
-        ]) {
-          const rx = Math.max(bx, x0), rw = Math.min(bx + bw, x0 + CHUNK) - rx;
-          if (rw <= 0) continue;
-          const ry = Math.max(NORTH_SHORE_Y + 110, y0), rh = Math.min(CANAL_Y, y0 + CHUNK) - ry;
-          if (rh > 0) { g.fillStyle = col; g.fillRect(rx, ry, rw, rh); }
-          // Jagged stone ridge ledge lip on east edge of each terrace
-          const edgeX = bx + bw;
-          if (edgeX >= x0 - 16 && edgeX <= x0 + CHUNK + 16) {
-            for (let ly = Math.floor(Math.max(NORTH_SHORE_Y + 120, y0) / 36) * 36; ly < Math.min(CANAL_Y, y0 + CHUNK + 36); ly += 36) {
-              if (LAKE && ly > LAKE.y - 30 && ly < LAKE.y + LAKE.h + 30 && edgeX > LAKE.x - 30) continue;
-              const off = Math.floor(hash(ly * 19 + edgeX) * 12);
-              g.fillStyle = "rgba(110,118,136,0.46)"; g.fillRect(edgeX - 8 + off, ly, 10, 28);
-              g.fillStyle = "rgba(18,22,30,0.42)"; g.fillRect(edgeX + 2 + off, ly + 4, 6, 26);
-            }
-          }
-        }
         // Winding tan mountain hiking trail linking Lookout <-> Timberline <-> Pine Cabin <-> Ranger Post
         if (y0 + CHUNK > 2100 && y0 < 3800 && x0 < -300) {
           g.save();
@@ -673,62 +624,39 @@
           }
         }
       }
-      bi(0, 0, 3200, RIDGE_Y, "#213831", this.patterns.park, 0.34, "", "zen");                  // Bamboo Overlook / Zen Highlands
-      bi(3200, 0, 2600, RIDGE_Y, "#1e1d3b", this.patterns.brick, 0.25, "", "");                 // Clocktower Royal Indigo
-      bi(5800, 0, 3540, RIDGE_Y, "#16253b", this.patterns.sidewalk, 0.24, "rgba(159,214,255,0.13)", "astrolabe"); // Starlight Observatory
-      bi(0, RIDGE_Y, 2240, CANAL_Y - RIDGE_Y, "#3a2528", this.patterns.brick, 0.28, "", "foundry"); // West Saltglass Foundry
-      bi(7360, RIDGE_Y, 1980, CANAL_Y - RIDGE_Y, "#251c42", this.patterns.sidewalk, 0.25, "", "synth"); // East Midtown Synth Grid
-
-      // Paint the distinct outer & expansion district surfaces BEFORE roads so crossings stay crisp!
+      // Local paving details accent each district without tracing its boundary.
       for (const area of PLAZAS) {
-        if (!["garden", "court", "market", "yard"].includes(area.style)) continue;
-        if (area.x > x0 + CHUNK || area.x + area.w < x0 ||
-            area.y > y0 + CHUNK || area.y + area.h < y0) continue;
-        g.fillStyle = area.color;
-        g.fillRect(area.x, area.y, area.w, area.h);
-        g.fillStyle = g.createPattern(area.style === "garden" ? this.patterns.park : area.style === "market" ? this.patterns.brick : this.patterns.sidewalk, "repeat");
-        g.globalAlpha = 0.36;
-        g.fillRect(area.x, area.y, area.w, area.h);
-        g.globalAlpha = 1;
-        // Distinct surface geometry per district style!
-        if (area.style === "court") {
-          // Prism Ward: iridescent diagonal glass bands!
-          g.save(); g.beginPath(); g.rect(area.x, area.y, area.w, area.h); g.clip();
-          for (let d = -area.h; d < area.w + area.h; d += 180) {
-            g.fillStyle = (Math.floor(d / 180) % 2 === 0) ? "rgba(165,171,255,0.13)" : "rgba(136,255,223,0.08)";
-            g.beginPath(); g.moveTo(area.x + d, area.y); g.lineTo(area.x + d + 64, area.y);
-            g.lineTo(area.x + d - 140, area.y + area.h); g.lineTo(area.x + d - 204, area.y + area.h); g.closePath(); g.fill();
-          }
-          g.restore();
-        } else if (area.style === "market") {
-          // Copper Night Market: warm golden diamond bazaar medallions!
-          g.fillStyle = "rgba(255,194,132,0.16)";
-          for (let y = Math.max(area.y + 80, Math.floor(y0 / 160) * 160); y < Math.min(area.y + area.h - 40, y0 + CHUNK + 40); y += 160) {
-            for (let x = Math.max(area.x + 80, Math.floor(x0 / 160) * 160); x < Math.min(area.x + area.w - 40, x0 + CHUNK + 40); x += 160) {
-              g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x + 24, y); g.lineTo(x, y + 24); g.lineTo(x - 24, y); g.closePath(); g.fill();
+        if (!["garden", "court", "market", "yard", "foundry"].includes(area.style)) continue;
+        if (area.x > x0 + CHUNK || area.x + area.w < x0 || area.y > y0 + CHUNK ||
+            area.y + area.h < y0) continue;
+        const step = area.style === "yard" ? 132 : 91;
+        for (let y = Math.floor(y0 / step) * step; y < y0 + CHUNK + step; y += step) {
+          for (let x = Math.floor(x0 / step) * step; x < x0 + CHUNK + step; x += step) {
+            const dx = (x - area.x - area.w / 2) / (area.w * 0.49);
+            const dy = (y - area.y - area.h / 2) / (area.h * 0.49);
+            const density = Math.max(0, 1 - dx * dx - dy * dy);
+            if (hash(x * 113 + y * 271) > density * 0.8) continue;
+            const a = hash(x * 17 + y * 51);
+            const px = Math.round(x + a * 35), py = Math.round(y + a * 36);
+            if (area.style === "market" || area.style === "court") {
+              g.fillStyle = area.style === "market" ? "#eab28365" : "#b1cce35e";
+              g.beginPath();
+              g.moveTo(px, py - 12); g.lineTo(px + 16, py); g.lineTo(px, py + 12); g.lineTo(px - 16, py);
+              g.closePath(); g.fill();
+            } else if (area.style === "yard" || area.style === "foundry") {
+              g.fillStyle = area.style === "yard" ? "#91bdb874" : "#df9c746b";
+              g.fillRect(px, py, 22, 2); g.fillRect(px, py, 2, 13);
+            } else {
+              g.fillStyle = "#a4c6974b";
+              g.fillRect(px, py, 21, 12); g.fillRect(px + 16, py + 13, 10, 7);
             }
           }
-        } else if (area.style === "yard") {
-          // East Breakwater: crisp maritime shipping bay striping!
-          g.strokeStyle = "rgba(129,222,216,0.22)"; g.lineWidth = 2;
-          for (let x = Math.max(area.x + 40, Math.floor(x0 / 140) * 140); x < Math.min(area.x + area.w - 20, x0 + CHUNK); x += 140) {
-            g.beginPath(); g.moveTo(x, Math.max(area.y + 12, y0)); g.lineTo(x, Math.min(area.y + area.h - 12, y0 + CHUNK)); g.stroke();
-          }
-        } else if (area.style === "garden") {
-          // Rookery Heights: warm cedar boardwalk decks & moss specks!
-          for (let y = area.y + 105; y < area.y + area.h - 60; y += 260) {
-            if (y < y0 - 54 || y > y0 + CHUNK + 54) continue;
-            g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#5c4238";
-            g.fillRect(area.x + 20, y, area.w - 40, 46);
-            g.strokeStyle = "rgba(165,217,149,0.35)"; g.lineWidth = 2; g.strokeRect(area.x + 20, y, area.w - 40, 46);
-          }
         }
-        g.strokeStyle = area.border;
-        g.lineWidth = 3;
-        g.strokeRect(area.x + 7, area.y + 7, area.w - 14, area.h - 14);
       }
 
-      // Organic Northwest `Mirror Lake` alpine water basin + rounded `Echo Pine Islet` + wooden arched bridge!
+      landscape.mountains(g, terrain, { x: x0, y: y0, size: CHUNK, canalY: CANAL_Y });
+
+      // The lake and boardwalk meet the falls at the foot of the cliffs.
       if (LAKE && x0 + CHUNK > LAKE.x - 80 && x0 < LAKE.x + LAKE.w + 80 && y0 + CHUNK > LAKE.y - 80 && y0 < LAKE.y + LAKE.h + 80) {
         const lcx = LAKE.x + LAKE.w / 2, lcy = LAKE.y + LAKE.h / 2;
         const shorePoly = terrain.lakeWater.points;
@@ -769,114 +697,44 @@
         g.strokeRect(walk.x, walk.y, walk.w, walk.h);
       }
 
-      // Dramatic Western `Ironcrag Peaks` Mountain Range Natural Border + Carved Gorge Waterfalls!
-      if (x0 < MOUNTAIN_X + 120 && y0 < CANAL_Y + 80) {
-        const top = Math.floor(y0 / 24) * 24, bottom = Math.min(CANAL_Y, y0 + CHUNK + 24);
-        g.beginPath();
-        g.moveTo(x0 - 32, top);
-        for (let y = top; y < bottom; y += 24) g.lineTo(terrain.mountainFaceX(y), y);
-        g.lineTo(terrain.mountainFaceX(bottom), bottom);
-        g.lineTo(x0 - 32, bottom);
-        g.closePath();
-        g.fillStyle = "#262b3b";
-        g.fill();
-        for (let py = Math.floor(Math.max(-1400, y0 - 240) / 210) * 210; py < Math.min(CANAL_Y + 60, y0 + CHUNK + 260); py += 210) {
-          const px = MOUNTAIN_X - 240 - Math.floor(hash(py * 13 + 7) * 220);
-          const w = 310 + Math.floor(hash(py * 31) * 140), h = 230 + Math.floor(hash(py * 17) * 90);
-          g.fillStyle = "#3c4359"; g.beginPath(); g.moveTo(px - w, py + h); g.lineTo(px, py - h * 0.45); g.lineTo(px + w * 0.86, py + h); g.closePath(); g.fill();
-          g.fillStyle = "#545d78"; g.beginPath(); g.moveTo(px - w, py + h); g.lineTo(px, py - h * 0.45); g.lineTo(px - 24, py + h); g.closePath(); g.fill();
-          g.fillStyle = "#e6eef8"; g.beginPath(); g.moveTo(px - w * 0.34, py + h * 0.08); g.lineTo(px, py - h * 0.45); g.lineTo(px + w * 0.28, py + h * 0.06); g.lineTo(px + 20, py - 10); g.lineTo(px - 32, py + 24); g.closePath(); g.fill();
-          g.fillStyle = "#b9cee6"; g.beginPath(); g.moveTo(px, py - h * 0.45); g.lineTo(px + w * 0.28, py + h * 0.06); g.lineTo(px + 12, py - 16); g.closePath(); g.fill();
-        }
-        // Winding rocky cliff edge along `MOUNTAIN_X`
-        for (let cy = Math.floor(y0 / 44) * 44; cy < Math.min(CANAL_Y, y0 + CHUNK + 44); cy += 44) {
-          const face = terrain.mountainFaceX(cy + 20);
-          g.fillStyle = "#586077"; g.beginPath(); g.ellipse(face - 23, cy + 20, 23, 28, 0.2, 0, Math.PI * 2); g.fill();
-          g.fillStyle = "#7a849c"; g.beginPath(); g.ellipse(face - 27, cy + 12, 12, 14, -0.1, 0, Math.PI * 2); g.fill();
-        }
-        // Authentic alpine waterfalls carved DOWN THROUGH a mountain gorge ravine!
-        for (const wy of [845, 4210]) {
-          if (wy + 130 > y0 && wy - 240 < y0 + CHUNK) {
-            // Deep shaded granite canyon notch descending from high snowfields
-            g.fillStyle = "#191c2a";
-            g.beginPath();
-            g.moveTo(MOUNTAIN_X - 380, wy - 210); g.lineTo(MOUNTAIN_X - 230, wy - 210);
-            g.lineTo(MOUNTAIN_X - 35, wy - 10); g.lineTo(MOUNTAIN_X - 25, wy + 72);
-            g.lineTo(MOUNTAIN_X - 185, wy + 68); g.lineTo(MOUNTAIN_X - 320, wy - 110);
-            g.closePath(); g.fill();
-            // Upper snowmelt stream curving down into the vertical gorge curtain
-            g.strokeStyle = "#3ba9c4"; g.lineWidth = 42; g.lineCap = "round";
-            g.beginPath(); g.moveTo(MOUNTAIN_X - 315, wy - 190);
-            g.quadraticCurveTo(MOUNTAIN_X - 210, wy - 110, MOUNTAIN_X - 110, wy - 95);
-            g.stroke();
-            g.strokeStyle = "#7de1f2"; g.lineWidth = 22; g.stroke();
-            // Steep vertical falling waterfall sheet between jagged canyon boulders!
-            g.fillStyle = "#2b8fac"; g.fillRect(MOUNTAIN_X - 134, wy - 110, 68, 134);
-            g.fillStyle = "#62d0e6"; g.fillRect(MOUNTAIN_X - 126, wy - 110, 52, 134);
-            g.fillStyle = "rgba(232,252,255,0.75)";
-            for (const fx of [-120, -104, -88]) g.fillRect(MOUNTAIN_X + fx, wy - 104, 8, 122);
-            // Twin wet mossy cliffside boulders framing the drop
-            for (const [bx, by, br] of [[-144, -92, 22], [-56, -86, 20], [-148, 28, 20], [-42, 46, 18]]) {
-              g.fillStyle = "#485168"; g.beginPath(); g.ellipse(MOUNTAIN_X + bx, wy + by, br, br * 0.72, 0.2, 0, Math.PI * 2); g.fill();
-              g.fillStyle = "#6d7894"; g.beginPath(); g.ellipse(MOUNTAIN_X + bx - 5, wy + by - 5, br * 0.5, br * 0.35, -0.2, 0, Math.PI * 2); g.fill();
-            }
-            // Curved rocky spillway creek exiting organically into Mirror Lake / West Harbor!
-            g.strokeStyle = "#3ba9c4"; g.lineWidth = 44; g.lineCap = "round";
-            g.beginPath(); g.moveTo(MOUNTAIN_X - 96, wy + 22);
-            g.quadraticCurveTo(MOUNTAIN_X + 60, wy + 12, wy === 845 && LAKE ? LAKE.x + 80 : MOUNTAIN_X + 260, wy + 28);
-            g.stroke();
-            g.strokeStyle = "#8fe8f5"; g.lineWidth = 18; g.stroke();
-            // Billowing plunge-pool mist & white concentric ripples!
-            g.fillStyle = "rgba(236,252,255,0.52)";
-            g.beginPath(); g.ellipse(MOUNTAIN_X - 88, wy + 24, 52, 28, 0, 0, Math.PI * 2); g.fill();
-            if (wy === 845 && LAKE) {
-              g.strokeStyle = "rgba(220,248,255,0.72)"; g.lineWidth = 2.5;
-              g.beginPath(); g.ellipse(LAKE.x + 48, wy + 26, 36, 42, 0, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
-              g.strokeStyle = "rgba(170,235,250,0.42)"; g.lineWidth = 2;
-              g.beginPath(); g.ellipse(LAKE.x + 64, wy + 26, 62, 66, 0, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
-            }
-          }
+      // Strokes keep bends and joined intersections consistent at every tile edge.
+      const arterial = ROADS.filter((r) => r.x + r.w + 80 >= x0 && r.x - 80 <= x0 + CHUNK &&
+        r.y + r.h + 80 >= y0 && r.y - 80 <= y0 + CHUNK)
+        .map((r) => ({
+          width: r.orient === "h" ? r.h : r.w,
+          points: r.orient === "h" ? [[r.x, r.y + r.h / 2], [r.x + r.w, r.y + r.h / 2]]
+            : [[r.x + r.w / 2, r.y], [r.x + r.w / 2, r.y + r.h]],
+        }));
+      const local = streets.paths.filter(({ bounds: [l, t, r, b] }) => r >= x0 && b >= y0 &&
+        l <= x0 + CHUNK && t <= y0 + CHUNK);
+      const roadPaint = [...arterial, ...local];
+      g.save();
+      g.lineCap = "round"; g.lineJoin = "round";
+      const asphalt = g.createPattern(this.patterns.asphalt, "repeat") || "#211c30";
+      for (const [width, fill] of [[20, "#414052"], [12, "#727078"], [0, asphalt]]) {
+        for (const road of roadPaint) {
+          landscape.path(g, road.points);
+          g.strokeStyle = fill; g.lineWidth = road.width + width; g.stroke();
         }
       }
-
-      // Roads with asphalt texture, curbs, district-tinted dashes & rounded street names
-      const asphaltPat = g.createPattern(this.patterns.asphalt, "repeat");
-      for (const r of ROADS) {
-        if (r.x + r.w < x0 - 16 || r.x > x0 + CHUNK + 16 || r.y + r.h < y0 - 16 || r.y > y0 + CHUNK + 16) continue;
-        g.fillStyle = "#292241";
-        g.fillRect(r.x - 10, r.y - 10, r.w + 20, r.h + 20);
-        g.fillStyle = asphaltPat || "#171429";
-        g.fillRect(r.x, r.y, r.w, r.h);
-        g.strokeStyle = "rgba(249,240,219,0.16)"; g.lineWidth = 2;
-        g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
-        const stripeCol = r.x < 2240 && r.orient === "v" ? "rgba(240,164,109,0.36)"
-          : r.x >= 11500 && r.orient === "v" ? "rgba(129,222,216,0.34)"
-          : r.x >= 9300 && r.orient === "v" ? "rgba(255,194,132,0.34)"
-          : r.y < RIDGE_Y && r.orient === "h" ? "rgba(165,171,255,0.28)"
-          : "rgba(249,232,175,0.22)";
-        g.strokeStyle = stripeCol; g.lineWidth = 2;
-        g.setLineDash([20, 22]);
-        g.beginPath();
-        if (r.orient === "h") { g.moveTo(r.x, r.y + r.h / 2); g.lineTo(r.x + r.w, r.y + r.h / 2); }
-        else { g.moveTo(r.x + r.w / 2, r.y); g.lineTo(r.x + r.w / 2, r.y + r.h); }
-        g.stroke();
-        g.setLineDash([]);
-        g.save();
-        g.font = "700 10px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-        g.fillStyle = "rgba(249,240,219,0.22)"; g.textAlign = "center";
-        if (r.orient === "h") {
-          for (let lx = 680; lx < r.w; lx += 960) {
-            if (lx > x0 - 120 && lx < x0 + CHUNK + 120) g.fillText(r.name, lx, r.y + r.h - 14);
-          }
-        } else {
-          for (let ly = 440; ly < r.h; ly += 840) {
-            if (ly > y0 - 120 && ly < y0 + CHUNK + 120) {
-              g.save(); g.translate(r.x + 18, ly); g.rotate(-Math.PI / 2); g.fillText(r.name, 0, 0); g.restore();
-            }
-          }
-        }
-        g.restore();
+      for (const end of streets.stops) {
+        if (end.x + end.r < x0 || end.x - end.r > x0 + CHUNK || end.y + end.r < y0 || end.y - end.r > y0 + CHUNK) continue;
+        g.beginPath(); g.arc(end.x, end.y, end.r, 0, Math.PI * 2);
+        g.fillStyle = asphalt; g.fill(); g.strokeStyle = "#8f8386"; g.lineWidth = 4; g.stroke();
+        g.beginPath(); g.arc(end.x, end.y, end.r * 0.33, 0, Math.PI * 2);
+        g.fillStyle = "#354342"; g.fill(); g.strokeStyle = end.color; g.lineWidth = 2; g.stroke();
       }
+      // Road paint gives intersections room for turning vehicles.
+      for (const road of [...arterial, ...local.filter((road) => road.width >= 70)]) {
+        landscape.path(g, road.points);
+        g.strokeStyle = "#e2cf8b53"; g.lineWidth = 2;
+        g.setLineDash([17, 25]); g.stroke(); g.setLineDash([]);
+      }
+      for (const [x, y, w, h] of streets.junctions) {
+        if (x + w < x0 || x - w > x0 + CHUNK || y + h < y0 || y - h > y0 + CHUNK) continue;
+        g.fillStyle = asphalt; g.fillRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 4);
+      }
+      g.restore();
 
       // Crosswalks
       g.fillStyle = "rgba(249,240,219,0.24)";
@@ -888,13 +746,17 @@
 
       // Plazas, terraces, park & boardwalk
       for (const p of PLAZAS) {
-        if (["garden", "court", "market", "yard", "foundry", "zen", "beach", "lake", "foothills", "shore"].includes(p.style)) continue;
+        if (["garden", "court", "market", "yard", "foundry", "zen", "beach", "lake", "foothills", "shore", "promenade"].includes(p.style)) continue;
         if (p.x + p.w < x0 - 4 || p.x > x0 + CHUNK + 4 || p.y + p.h < y0 - 4 || p.y > y0 + CHUNK + 4) continue;
         if (p.style === "brick") g.fillStyle = g.createPattern(this.patterns.brick, "repeat") || p.color;
         else if (p.style === "park") g.fillStyle = g.createPattern(this.patterns.park, "repeat") || p.color;
         else if (p.style === "promenade") g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || p.color;
         else g.fillStyle = p.color;
-        g.fillRect(p.x, p.y, p.w, p.h);
+        g.save();
+        const round = Math.min(58, p.w * 0.18, p.h * 0.19);
+        g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, round);
+        g.fill();
+        g.clip();
         if (p.style === "plaza" || p.style === "tile") {
           g.fillStyle = g.createPattern(this.patterns.sidewalk, "repeat");
           g.globalAlpha = 0.88; g.fillRect(p.x, p.y, p.w, p.h); g.globalAlpha = 1;
@@ -915,9 +777,9 @@
           }
           g.globalAlpha = 1;
         }
-        g.strokeStyle = "rgba(249,240,219,0.12)"; g.lineWidth = 1;
-        g.strokeRect(p.x + 3.5, p.y + 3.5, p.w - 7, p.h - 7);
-        g.strokeStyle = p.border; g.lineWidth = 2; g.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+        g.restore();
+        g.strokeStyle = "rgba(249,240,219,0.24)"; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, round); g.stroke();
       }
 
       // Elevated Northern Ridge 2.5D Stone Retaining Wall + Grand Staircases!
@@ -1111,9 +973,23 @@
       }
 
       // Canal seawall, wooden pier & Lighthouse Island (bridges draw live over water & boats!)
-      if (y0 + CHUNK > CANAL_Y - 24) {
-        g.fillStyle = "#3f385c"; g.fillRect(x0, CANAL_Y - 12, CHUNK, 12);
-        g.fillStyle = "rgba(121, 216, 240, 0.28)"; g.fillRect(x0, CANAL_Y, CHUNK, 3);
+      if (y0 + CHUNK > CANAL_Y - terrain.deepestCove - 45) {
+        if (y0 < CANAL_Y + 35) {
+          // The old straight seawall becomes a chain of coves with a public walk.
+          g.save();
+          landscape.path(g, streets.waterfront);
+          g.strokeStyle = "#29243aa8"; g.lineWidth = 73; g.lineCap = "round"; g.lineJoin = "round"; g.stroke();
+          g.strokeStyle = g.createPattern(this.patterns.wood, "repeat") || "#694b48";
+          g.lineWidth = 57; g.stroke();
+          g.strokeStyle = "#b58f75"; g.lineWidth = 2; g.stroke();
+          tracePoly(g, terrain.southWater.points); g.clip();
+          g.fillStyle = "#195366";
+          g.fillRect(x0, CANAL_Y - terrain.deepestCove - 12, CHUNK, terrain.deepestCove + 16);
+          landscape.path(g, terrain.southBank);
+          g.strokeStyle = "#286c78"; g.lineWidth = 64; g.stroke();
+          g.strokeStyle = "#92bfb9"; g.lineWidth = 7; g.stroke();
+          g.restore();
+        }
         if (WEST_PIER && WEST_PIER.x + WEST_PIER.w > x0 - 14 && WEST_PIER.x < x0 + CHUNK + 14) {
           g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(WEST_PIER.x + 8, WEST_PIER.y + 12, WEST_PIER.w, WEST_PIER.h);
           g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#3b282b";

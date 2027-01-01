@@ -666,7 +666,7 @@
     if (mode !== "roam" || activeInterior || (challenge && (helpOpen || challenge.countdown > 0))) return;
     if (vehicle === "car") {
       if (playerCar.boost > 0.1) return;
-      playerCar.boost = 0.55 + Math.min(3, state.carTier || 0) * 0.1;
+      playerCar.boost = 0.55 + customVehicleOpts("car").tier * 0.1;
       audio.fx("syncdash");
       burstSparks(playerCar.x - Math.cos(playerCar.angle) * 26, playerCar.y - Math.sin(playerCar.angle) * 26, "#d4ee91", 10);
       return;
@@ -674,7 +674,7 @@
     if (vehicle === "boat") {
       if (challenge) return;
       if (playerBoat.boost > 0.1) return;
-      playerBoat.boost = 0.65 + Math.min(3, state.boatTier || 0) * 0.1;
+      playerBoat.boost = 0.65 + customVehicleOpts("boat").tier * 0.1;
       audio.fx("syncdash");
       wakes.push({ x: playerBoat.x, y: playerBoat.y, r: 12, life: 0.7, max: 0.7 });
       return;
@@ -1073,6 +1073,7 @@
 
   function resolveTrafficContacts(entity, driving) {
     for (const car of CARS) {
+      if (trafficVisibility(car) < 0.45) continue;
       const isVan = car.kind === "van";
       if (!driving && player.z >= (isVan ? 42 : 30)) continue;
       const contact = motion.vehicleContact(entity, driving ? 20 : player.r, car, isVan ? 27 : 23, 13);
@@ -1391,7 +1392,8 @@
       resetPlayerTrail(player.x, player.y);
       audio.fx("door"); showToast(label, 1.8); return true;
     };
-    if (playerBoat.y <= CANAL_Y + 95) return dockAt(playerBoat.x, CANAL_Y - 26, "DOCKED AT BOARDWALK");
+    const shore = W.terrain.southShoreY(playerBoat.x);
+    if (playerBoat.y <= shore + 95) return dockAt(playerBoat.x, shore - 26, "DOCKED AT BOARDWALK");
     for (const [pr, name] of [[PIER, "CENTRAL PIER"], [WEST_PIER, "WEST GANTRY PIER"]]) {
       if (playerBoat.x >= pr.x - 65 && playerBoat.x <= pr.x + pr.w + 75 &&
           playerBoat.y >= pr.y - 25 && playerBoat.y <= pr.y + pr.h + 45) {
@@ -1658,25 +1660,7 @@
         return;
       }
       if (nearby.target.upgrade === "car" || nearby.target.upgrade === "boat") {
-        const kind = nearby.target.upgrade;
-        const tiers = kind === "car"
-          ? ["Stock Cruiser", "Street Tuner", "Turbo Exhaust", "Overdrive V8"]
-          : ["Stock Hull", "Twin Prop", "Hydrofoil Skim", "Jetstream Hull"];
-        const key = kind === "car" ? "carTier" : "boatTier";
-        const cap = capturedCount();
-        const avail = Math.min(3, Math.floor(cap / 2));
-        const cur = state[key] || 0;
-        if (avail > cur) {
-          state[key] = avail; saveState(); audio.fx("unlock");
-          burstSparks(inPlayer.x, inPlayer.y, kind === "car" ? "#ff85bc" : "#79d8f0", 28);
-          showToast(`${kind === "car" ? "CAR" : "BOAT"} UPGRADED · Tier ${avail}: ${tiers[avail]}!`, 3.8);
-          const nextGoal = avail < 3 ? ` Connect ${(avail + 1) * 2} relays for ${tiers[avail + 1]}.` : " Max tier reached!";
-          showDialogue(activeInterior.name, `Installed Tier ${avail}: ${tiers[avail]}! Faster top speed, acceleration, handling, and longer boost.${nextGoal}`, "archive");
-        } else {
-          audio.fx("toggle");
-          const nextGoal = cur < 3 ? `Next upgrade: ${tiers[cur + 1]} at ${(cur + 1) * 2} relays (${cap}/${(cur + 1) * 2}).` : "Already running max tier!";
-          showDialogue(activeInterior.name, `Currently installed: Tier ${cur} (${tiers[cur]}). ${nextGoal}`, "archive");
-        }
+        openVehicleShop(nearby.target.upgrade, nearby.target.tab || "tier");
         return;
       }
       const isNew = !state.exhibits[id];
@@ -1749,6 +1733,10 @@
     return Math.min(1.25, Math.max(1, vw/1050));
   }
 
+  function trafficVisibility(car) {
+    return Math.max(0, Math.min(1, (car.x - car.minX) / 100, (car.maxX - car.x) / 100));
+  }
+
   function update(dt, frameSeconds) {
     audio.tickMeters(dt);
     fpsFrames++; fpsAcc += frameSeconds;
@@ -1767,7 +1755,7 @@
       const ahead = (player.x - c.x) * c.dir;
       const dy = Math.abs(player.y - c.y);
       const hw = c.kind === "van" ? 25 : 20;
-      const playerNear = !activeInterior && mode === "roam" && vehicle !== "boat" &&
+      const playerNear = trafficVisibility(c) >= 0.45 && !activeInterior && mode === "roam" && vehicle !== "boat" &&
         player.z < (c.kind === "van" ? 42 : 30) && dy < 32 && ahead > hw && ahead < 165;
       const carAhead = (playerCar.x - c.x) * c.dir;
       const parkedNear = vehicle !== "car" && Math.abs(playerCar.y - c.y) < 32 && carAhead > hw && carAhead < 165;
@@ -1778,10 +1766,8 @@
         audio.fx("horn");
       }
       c.x += c.dir * effSpeed * dt;
-      const minCarX = c.y < 1640 ? -120 : (WORLD.MOUNTAIN_X || -1760) + 60;
-      const maxCarX = c.y < (WORLD.NE_OCEAN_Y || 720) ? (WORLD.NE_OCEAN_X || 9520) - 24 : WORLD.w + 150;
-      if (c.dir > 0 && c.x > maxCarX) c.x = minCarX;
-      if (c.dir < 0 && c.x < minCarX) c.x = maxCarX;
+      if (c.dir > 0 && c.x > c.maxX) c.x = c.minX;
+      if (c.dir < 0 && c.x < c.minX) c.x = c.maxX;
 
     }
 
@@ -1899,7 +1885,7 @@
       if (playerCar.boost > 0) playerCar.boost = Math.max(0, playerCar.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
       const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
-      const carT = Math.min(3, state.carTier || 0);
+      const carT = customVehicleOpts("car").tier;
       const carMul = 1 + carT * 0.17;
       const maxSpd = (playerCar.boost > 0 ? 640 : 450) * carMul;
       if (Math.abs(accel) > 0.05) playerCar.speed += accel * 680 * (1 + carT * 0.2) * dt;
@@ -1945,7 +1931,7 @@
       if (playerBoat.boost > 0) playerBoat.boost = Math.max(0, playerBoat.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
       const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
-      const boatT = challenge ? 0 : Math.min(3, state.boatTier || 0);
+      const boatT = challenge ? 0 : customVehicleOpts("boat").tier;
       const boatMul = 1 + boatT * 0.18;
       const maxSpd = (playerBoat.boost > 0 ? 440 : 300) * boatMul;
       if (Math.abs(accel) > 0.05) playerBoat.speed += accel * 420 * (1 + boatT * 0.2) * dt;
@@ -2293,11 +2279,16 @@
       ctx.globalAlpha = 1;
       if (playerBoat.x + 80 > minX && playerBoat.x - 80 < maxX && playerBoat.y + 80 > minY && playerBoat.y - 80 < maxY) {
         const bob = Math.sin(now * 2.2) * 2.2;
+        const bOpts = customVehicleOpts("boat");
         ctx.save(); ctx.translate(playerBoat.x, playerBoat.y + bob); ctx.rotate(playerBoat.angle);
-        ctx.drawImage(CityArt.vehicle("boat","#61bcbb"),-34,-20,68,40);
+        if (bOpts.tier >= 3 || bOpts.design === "royal" || playerBoat.boost > 0) {
+          ctx.fillStyle = playerBoat.boost > 0 ? "rgba(212,238,145,0.28)" : "rgba(121,242,230,0.2)";
+          ctx.beginPath(); ctx.ellipse(-18, 0, 26 + Math.sin(now * 8) * 3, 16, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.drawImage(CityArt.customVehicle("boat", bOpts), -42, -26, 84, 52);
         if (vehicle === "boat") {
-          ctx.fillStyle = "#f9f0db"; ctx.beginPath(); ctx.arc(-6, 0, 5.5, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#ff85bc"; ctx.fillRect(-8, -6, 4, 3); ctx.fillRect(-8, 3, 4, 3);
+          ctx.fillStyle = "#f9f0db"; ctx.beginPath(); ctx.arc(-5, 0, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ff85bc"; ctx.fillRect(-7, -5, 3, 2.5); ctx.fillRect(-7, 2.5, 3, 2.5);
         }
         ctx.restore();
         if (vehicle !== "boat" && !isUnderBridge(playerBoat.x, playerBoat.y) && Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < 160) {
@@ -2577,8 +2568,13 @@
       challenges.drawRival(ctx, challenge, challengeBounds, now);
     }
     if (playerCar.x + 80 > minX && playerCar.x - 80 < maxX && playerCar.y + 80 > minY && playerCar.y - 80 < maxY) {
+      const cOpts = customVehicleOpts("car");
       ctx.save(); ctx.translate(playerCar.x, playerCar.y); ctx.rotate(playerCar.angle);
-      ctx.drawImage(CityArt.vehicle("cruiser",vehicle==="car"?"#a1bf68":"#e85678"),-30,-18,60,36);
+      if (cOpts.tier >= 3 || cOpts.design === "royal" || playerCar.boost > 0) {
+        ctx.fillStyle = playerCar.boost > 0 ? "rgba(255,165,89,0.28)" : cOpts.design === "royal" ? "rgba(255,209,102,0.2)" : "rgba(121,242,230,0.2)";
+        ctx.beginPath(); ctx.ellipse(0, 1, 34, 21, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.drawImage(CityArt.customVehicle("car", cOpts), -38, -24, 76, 48);
       ctx.restore();
       if (vehicle !== "car" && Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 160) {
         ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
@@ -2591,7 +2587,8 @@
 
     for (const c of CARS) {
       if (c.x + 120 < minX || c.x - 120 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
-      ctx.save(); ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
+      ctx.save(); ctx.globalAlpha = trafficVisibility(c);
+      ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
       const width = c.kind === "van" ? 56 : 46;
       ctx.drawImage(CityArt.vehicle(c.kind,c.color),-width/2,-14,width,28);
       ctx.restore();
@@ -2956,7 +2953,8 @@
       ctx.globalAlpha = (0.4 + kick * 0.12) * Math.min(1.2, bMul);
       for (const c of CARS) {
         if (c.x + 140 < minX || c.x - 140 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
-        ctx.save(); ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
+        ctx.save(); ctx.globalAlpha *= trafficVisibility(c);
+        ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
         ctx.drawImage(hl, 16, -36, 112, 72); ctx.restore();
       }
       // Player's Neon Cruiser bright headlights & Harbor Launch bow searchlight!
@@ -2991,20 +2989,8 @@
       for (const u of bureauState.units) bureau.drawPatrol(ctx, u, pBounds, now, state.eco);
     }
 
-    // Live animated vertical waterfall streaks & mist rising from Ironcrag cascades (world space!)
-    if (!state.eco && !reduceMotion && minX < (WORLD.MOUNTAIN_X || -1760) + 120) {
-      const mx = WORLD.MOUNTAIN_X || -1760;
-      for (const wy of [845, 4210]) {
-        if (wy + 80 < minY || wy - 190 > maxY) continue;
-        ctx.fillStyle = "rgba(232,252,255,0.58)";
-        for (let i = 0; i < 6; i++) {
-          const t = (now * 1.45 + i * 0.17) % 1;
-          ctx.fillRect(mx - 122 + (i % 3) * 18, wy - 115 + t * 140, 5, 16);
-        }
-        const mistR = 24 + Math.sin(now * 2.8 + wy) * 6;
-        ctx.fillStyle = "rgba(220,248,255,0.2)";
-        ctx.beginPath(); ctx.arc(mx - 76, wy + 22, mistR, 0, Math.PI * 2); ctx.fill();
-      }
+    if (!state.eco && !reduceMotion) {
+      window.CityLandscape.drawCascadeMotion(ctx, now, { minX, maxX, minY, maxY });
     }
 
     ctx.restore();
@@ -3344,14 +3330,26 @@
       // Soft dark water-tunnel shadow on either side of bridge span
       ctx.fillStyle = "rgba(5, 4, 14, 0.42)";
       ctx.fillRect(br.x - 12, CANAL_Y + 4, br.w + 24, br.h - 32);
-      // Solid asphalt bridge deck
-      ctx.fillStyle = "#1b172d"; ctx.fillRect(br.x, br.y, br.w, br.h);
+      // The former bridge stubs are public fishing and lookout decks.
+      ctx.fillStyle = br.walkway ? "#503a41" : "#1b172d";
+      ctx.fillRect(br.x, br.y, br.w, br.h);
+      if (br.walkway) {
+        for (let y = br.y + 8; y < br.y + br.h; y += 14) {
+          ctx.fillStyle = y % 4 ? "#9b6d58" : "#77534d";
+          ctx.fillRect(br.x + 3, y, br.w - 6, 2);
+        }
+        ctx.fillStyle = "#bd8868";
+        ctx.fillRect(br.x - 4, br.y + br.h - 11, br.w + 8, 11);
+      }
       // Side concrete parapets
       ctx.fillStyle = "#4d456b";
       ctx.fillRect(br.x - 9, br.y, 11, br.h); ctx.fillRect(br.x + br.w - 2, br.y, 11, br.h);
       // Dashed center road stripe
-      ctx.strokeStyle = "rgba(249,232,175,0.28)"; ctx.setLineDash([18, 18]); ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(br.x + br.w / 2, br.y); ctx.lineTo(br.x + br.w / 2, br.y + br.h); ctx.stroke(); ctx.setLineDash([]);
+      if (!br.walkway) {
+        ctx.strokeStyle = "rgba(249,232,175,0.28)"; ctx.setLineDash([18, 18]); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(br.x + br.w / 2, br.y);
+        ctx.lineTo(br.x + br.w / 2, br.y + br.h); ctx.stroke(); ctx.setLineDash([]);
+      }
       // Cyan canal clearance lights + subtle shimmering water reflections along bridge edges!
       ctx.fillStyle = "rgba(121, 216, 240, 0.52)";
       ctx.fillRect(br.x - 10, CANAL_Y + 8, 4, 8);
@@ -3366,10 +3364,14 @@
 
   function renderCanalWater(now, kick, minX, maxX, minY, maxY) {
     const wx0 = Math.max(WORLD.minX || 0, minX), wx1 = Math.min(WORLD.w, maxX);
-    ctx.fillStyle = "rgba(121, 216, 240, 0.14)";
-    ctx.fillRect(wx0, CANAL_Y + 4, wx1 - wx0, 3 + Math.sin(now * 2) * 1.5);
-    ctx.fillStyle = "rgba(121, 216, 240, 0.06)";
-    ctx.fillRect(wx0, CANAL_Y + 12, wx1 - wx0, 4 + Math.cos(now * 1.6) * 2);
+    if (minY < CANAL_Y + 42) {
+      ctx.beginPath();
+      const swell = 9 + Math.sin(now * 2) * 3;
+      for (let x = Math.floor(wx0 / 24) * 24; x <= wx1 + 24; x += 24) {
+        ctx.lineTo(x, W.terrain.southShoreY(x) + swell);
+      }
+      ctx.strokeStyle = "#b9e0e03b"; ctx.lineWidth = 2.5; ctx.stroke();
+    }
     const xStart = Math.max(WORLD.minX || 0, Math.floor(minX / 96) * 96), xEnd = Math.min(WORLD.w, maxX + 96);
     const colors = ["#ff85bc", "#79d8f0", "#f5b17c", "#91adff", "#d4ee91"];
     const firstStripe = Math.max(0, Math.ceil((minY - CANAL_Y - 34) / 140));
@@ -3714,9 +3716,133 @@
     else renderAtlas();
   }
 
+  const vehicleDialog = $("vehicle-dialog");
+  const vehiclePreviewCtx = $("vehicle-preview")?.getContext("2d") || null;
+  if (vehiclePreviewCtx) vehiclePreviewCtx.imageSmoothingEnabled = false;
+  let activeShopKind = "car";
+  let activeShopTab = "tier";
+
+  function customVehicleOpts(kind) {
+    const isCar = kind === "car";
+    const cat = CityArt.VEHICLE_CATALOG[kind];
+    const maxTier = Math.min(3, Math.floor(capturedCount() / 2));
+    const savedTier = Math.max(0, Math.min(3, Math.floor(state[isCar ? "carTier" : "boatTier"] || 0)));
+    const tier = Math.min(savedTier, maxTier);
+    const paint = cat.paints.some((p) => p.id === state[isCar ? "carPaint" : "boatPaint"]) ? state[isCar ? "carPaint" : "boatPaint"] : cat.paints[0].id;
+    const design = cat.designs.some((d) => d.id === state[isCar ? "carDesign" : "boatDesign"]) ? state[isCar ? "carDesign" : "boatDesign"] : cat.designs[0].id;
+    return { tier, paint, design };
+  }
+
+  function renderVehicleShop() {
+    const kind = activeShopKind;
+    const isCar = kind === "car";
+    const cat = CityArt.VEHICLE_CATALOG[kind];
+    const cap = capturedCount();
+    const opts = customVehicleOpts(kind);
+    const curTier = cat.tiers[opts.tier];
+    const curPaint = cat.paints.find((p) => p.id === opts.paint) || cat.paints[0];
+    const curDesign = cat.designs.find((d) => d.id === opts.design) || cat.designs[0];
+
+    $("vehicle-title").textContent = cat.title;
+    $("vehicle-eyebrow").textContent = isCar ? "00.00 FM / Neon Cruiser Bay" : "00.00 FM / Harbor Launch Drydock";
+    $("vehicle-relays").textContent = `${cap}/${STEM_DISTRICTS.length} relays`;
+    $("vehicle-loadout").textContent = `Tier ${curTier.id} · ${curTier.name} · ${curPaint.name} · ${curDesign.name}`;
+
+    if (vehiclePreviewCtx) {
+      vehiclePreviewCtx.clearRect(0, 0, 210, 130);
+      vehiclePreviewCtx.imageSmoothingEnabled = false;
+      vehiclePreviewCtx.drawImage(CityArt.customVehicle(kind, opts), 0, 0, 210, 130);
+    }
+
+    const showLook = activeShopTab === "look";
+    $("veh-tab-tier").setAttribute("aria-selected", String(!showLook));
+    $("veh-tab-look").setAttribute("aria-selected", String(showLook));
+    $("veh-panel-tier").hidden = showLook;
+    $("veh-panel-look").hidden = !showLook;
+
+    const sparkCol = isCar ? "#ff85bc" : "#79d8f0";
+    const tierKey = isCar ? "carTier" : "boatTier";
+    const paintKey = isCar ? "carPaint" : "boatPaint";
+    const designKey = isCar ? "carDesign" : "boatDesign";
+
+    const tiersEl = $("veh-tiers");
+    tiersEl.replaceChildren();
+    for (const t of cat.tiers) {
+      const unlocked = cap >= t.req;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "veh-card" + (opts.tier === t.id ? " selected" : "");
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<strong>Tier ${t.id} · ${t.name}</strong><small>${t.stats}</small><small>${t.look}</small>` +
+        (unlocked ? "" : `<small class="veh-req">Unlock at ${t.req} relays (${cap}/${t.req})</small>`);
+      btn.addEventListener("click", () => {
+        if (!unlocked) return;
+        state[tierKey] = t.id;
+        saveState();
+        audio.fx("unlock");
+        burstSparks(inPlayer.x, inPlayer.y, sparkCol, 18);
+        renderVehicleShop();
+        showToast(`${isCar ? "Cruiser" : "Launch"} set to Tier ${t.id}: ${t.name}`, 2.2);
+      });
+      tiersEl.append(btn);
+    }
+
+    const paintsEl = $("veh-paints");
+    paintsEl.replaceChildren();
+    for (const p of cat.paints) {
+      const unlocked = cap >= p.req;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "veh-card" + (opts.paint === p.id ? " selected" : "");
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<span class="veh-swatch-row"><i class="veh-dot" style="background:${p.body};border-color:${p.trim}"></i><strong>${p.name}</strong></span>` +
+        (unlocked ? `<small>Ready</small>` : `<small class="veh-req">${p.req} relays (${cap}/${p.req})</small>`);
+      btn.addEventListener("click", () => {
+        if (!unlocked) return;
+        state[paintKey] = p.id;
+        saveState();
+        audio.fx("toggle");
+        burstSparks(inPlayer.x, inPlayer.y, p.trim, 14);
+        renderVehicleShop();
+      });
+      paintsEl.append(btn);
+    }
+
+    const designsEl = $("veh-designs");
+    designsEl.replaceChildren();
+    for (const d of cat.designs) {
+      const unlocked = cap >= d.req;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "veh-card" + (opts.design === d.id ? " selected" : "");
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<strong>${d.name}</strong><small>${d.desc}</small>` +
+        (unlocked ? "" : `<small class="veh-req">Unlock at ${d.req} relays (${cap}/${d.req})</small>`);
+      btn.addEventListener("click", () => {
+        if (!unlocked) return;
+        state[designKey] = d.id;
+        saveState();
+        audio.fx("toggle");
+        burstSparks(inPlayer.x, inPlayer.y, sparkCol, 14);
+        renderVehicleShop();
+      });
+      designsEl.append(btn);
+    }
+  }
+
+  function openVehicleShop(kind, initialTab = "tier") {
+    activeShopKind = kind === "boat" ? "boat" : "car";
+    activeShopTab = initialTab === "look" ? "look" : "tier";
+    renderVehicleShop();
+    openTravelDialog(vehicleDialog);
+  }
+
+  $("veh-tab-tier").addEventListener("click", () => { activeShopTab = "tier"; renderVehicleShop(); });
+  $("veh-tab-look").addEventListener("click", () => { activeShopTab = "look"; renderVehicleShop(); });
+  $("vehicle-close").addEventListener("click", () => vehicleDialog.close());
   $("atlas-close").addEventListener("click", () => atlas.close());
   $("transit-close").addEventListener("click", () => $("transit-dialog").close());
-  for (const dialog of [atlas, $("transit-dialog")]) {
+  for (const dialog of [atlas, $("transit-dialog"), vehicleDialog]) {
     dialog.addEventListener("close", () => {
       mode = "roam";
       if (dialogOpener?.isConnected && !warpBusy) dialogOpener.focus({ preventScroll: true });
@@ -3936,7 +4062,7 @@
     if (mode === "navigation") {
       if (!e.repeat && (k === "escape" || (k === "m" && atlas.open))) {
         e.preventDefault();
-        (atlas.open ? atlas : $("transit-dialog")).close();
+        (atlas.open ? atlas : vehicleDialog.open ? vehicleDialog : $("transit-dialog")).close();
       }
       return;
     }

@@ -1473,3 +1473,83 @@ h2 {
 .arcade-dialog p { margin: 8px 0; font: 12px var(--mono); }
 .arcade-actions button { min-width: 48px; min-height: 36px; }
 .arcade-dialog a { display: inline-block; margin-top: 12px; color: #b9e9e1; font-size: 12px; }
+
+.city-dialog.vehicle-dialog { width: min(560px, calc(100vw - 24px)); }
+.vehicle-preview-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid #594b6f;
+  background: radial-gradient(circle at 50% 45%, #30264a, #171226 78%);
+}
+#vehicle-preview {
+  display: block;
+  width: min(252px, 100%);
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.vehicle-loadout {
+  margin: 0;
+  font: 700 11px/1.3 var(--mono);
+  color: #f4e6cf;
+  text-align: center;
+}
+.vehicle-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.vehicle-tabs button[aria-selected="true"] {
+  border-color: #d4ee91;
+  background: rgba(212, 238, 145, 0.16);
+  color: #f4ffd6;
+}
+.veh-subhead {
+  margin: 8px 0 6px;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.veh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.veh-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.veh-card {
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #594a6a;
+  background: #221b33;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: 600 12px/1.25 var(--sans);
+  transition: border-color 0.14s, background 0.14s, transform 0.1s;
+}
+.veh-card:hover:not(:disabled) { border-color: #f4bd88; transform: translateY(-1px); }
+.veh-card.selected {
+  border-color: #d4ee91;
+  background: rgba(212, 238, 145, 0.14);
+  box-shadow: 0 0 0 1px rgba(212, 238, 145, 0.35);
+}
+.veh-card:disabled { opacity: 0.48; cursor: default; }
+.veh-grid > .veh-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.veh-card strong { font-size: 12.5px; color: #fff6e6; }
+.veh-card small { font: 600 10.5px/1.25 var(--mono); color: var(--dim); }
+.veh-card .veh-req { color: #ffbd59; }
+.veh-swatch-row { display: flex; align-items: center; gap: 7px; }
+.veh-dot {
+  width: 14px; height: 14px; border-radius: 999px; flex: none;
+  border: 1.5px solid #fff5de;
+}
+@media (max-width: 520px) {
+  .veh-grid, .veh-swatches { grid-template-columns: 1fr; }
+}

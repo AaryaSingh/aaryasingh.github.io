@@ -18,7 +18,11 @@ window.CitySave = (() => {
       hasJumpBoots: false,
       hasJetpack: false,
       carTier: 0,
+      carPaint: "rose",
+      carDesign: "classic",
       boatTier: 0,
+      boatPaint: "lagoon",
+      boatDesign: "classic",
       muteDefeated: false,
       evidenceAired: false,
       tubeAtFinish: false,
@@ -57,8 +61,12 @@ window.CitySave = (() => {
       if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
       if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;
       merged.hasJetpack = merged.hasJetpack === true && merged.broadcasted === true;
-      if (typeof merged.carTier !== "number") merged.carTier = 0;
-      if (typeof merged.boatTier !== "number") merged.boatTier = 0;
+      merged.carTier = Number.isFinite(merged.carTier) ? Math.max(0, Math.min(3, Math.floor(merged.carTier))) : 0;
+      merged.boatTier = Number.isFinite(merged.boatTier) ? Math.max(0, Math.min(3, Math.floor(merged.boatTier))) : 0;
+      if (typeof merged.carPaint !== "string") merged.carPaint = "rose";
+      if (typeof merged.carDesign !== "string") merged.carDesign = "classic";
+      if (typeof merged.boatPaint !== "string") merged.boatPaint = "lagoon";
+      if (typeof merged.boatDesign !== "string") merged.boatDesign = "classic";
       if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;
       if (typeof merged.evidenceAired !== "boolean") merged.evidenceAired = false;
       if (typeof merged.tubeAtFinish !== "boolean") merged.tubeAtFinish = false;

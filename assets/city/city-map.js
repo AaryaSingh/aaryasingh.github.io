@@ -14,10 +14,11 @@ window.CityMap = class CityMap {
 
   drawBase() {
     const { WORLD, CANAL_Y, RIDGE_Y, RIDGE_H, STAIRS, ISLANDS, BRIDGES, ROADS, PLAZAS, BUILDINGS, terrain,
-      PIER, WEST_PIER, FERRY_STOPS } = this.world;
+      PIER, WEST_PIER, FERRY_STOPS, streets } = this.world;
     const minX = WORLD.minX || 0, minY = WORLD.minY || 0;
     const spanW = WORLD.w - minX, spanH = WORLD.h - minY;
-    const { NORTH_SHORE_Y = -360, NE_OCEAN_X = 9520, NE_OCEAN_Y = 720, MOUNTAIN_X = -1760, LAKE } = WORLD;
+    const { MOUNTAIN_X = -1760, LAKE } = WORLD;
+    const landscape = window.CityLandscape;
     const ctx = this.base.getContext("2d");
     const scale = this.base.width / spanW;
     ctx.scale(scale, scale);
@@ -25,62 +26,25 @@ window.CityMap = class CityMap {
     // Deep ocean backdrop across entire north, northeast, and south harbor!
     ctx.fillStyle = "#102e46";
     ctx.fillRect(minX, minY, spanW, spanH);
-    // Slightly brighter coastal shallows along Canal, North Shore & Northeast Ocean
-    ctx.fillStyle = "#19526c";
-    ctx.fillRect(minX, NORTH_SHORE_Y - 120, NE_OCEAN_X - minX, 130);
-    ctx.fillRect(NE_OCEAN_X, NE_OCEAN_Y - 140, WORLD.w - NE_OCEAN_X, 150);
-    ctx.fillRect(minX, CANAL_Y, spanW, 180);
-    ctx.strokeStyle = "#83cbd51e";
-    ctx.lineWidth = 8;
-    for (let y = minY + 180; y < WORLD.h; y += 245) {
-      ctx.beginPath();
-      for (let x = minX; x < WORLD.w + 180; x += 180) {
-        ctx.lineTo(x, y + Math.sin(x * 0.002 + y) * 31);
-      }
-      ctx.stroke();
-    }
-
-    // Mainland base regions colored to match every live biome!
-    ctx.fillStyle = "#2b2442"; // Central midnight-plum city core
-    ctx.fillRect(MOUNTAIN_X, NORTH_SHORE_Y, NE_OCEAN_X - MOUNTAIN_X, CANAL_Y - NORTH_SHORE_Y);
-    ctx.fillRect(NE_OCEAN_X, NE_OCEAN_Y, 13720 - NE_OCEAN_X, CANAL_Y - NE_OCEAN_Y);
-    ctx.fillRect(13720, RIDGE_Y, WORLD.w - 13720, CANAL_Y - RIDGE_Y);
-    // Biome bands matching city-graphics.js
-    ctx.fillStyle = "#27433b"; ctx.fillRect(MOUNTAIN_X, NORTH_SHORE_Y + 96, 1760, RIDGE_Y - (NORTH_SHORE_Y + 96)); // Mirror Lake valley
-    ctx.fillStyle = "#2d453b"; ctx.fillRect(MOUNTAIN_X, RIDGE_Y, 1760, CANAL_Y - RIDGE_Y); // Ironcrag Foothills
-    ctx.fillStyle = "#485266"; ctx.fillRect(MOUNTAIN_X, RIDGE_Y, 290, CANAL_Y - RIDGE_Y); // Foothills rocky terrace
-    ctx.fillStyle = "#294a3f"; ctx.fillRect(0, 0, 3200, RIDGE_Y);            // Bamboo Overlook / Zen Highlands
-    ctx.fillStyle = "#252348"; ctx.fillRect(3200, 0, 2600, RIDGE_Y);         // Clocktower Royal Indigo
-    ctx.fillStyle = "#1a2d47"; ctx.fillRect(5800, 0, NE_OCEAN_X - 5800, RIDGE_Y); // Starlight Observatory
-    ctx.fillStyle = "#4c2d30"; ctx.fillRect(0, RIDGE_Y, 2240, CANAL_Y - RIDGE_Y); // West Saltglass Foundry
-    ctx.fillStyle = "#312454"; ctx.fillRect(7360, RIDGE_Y, 1980, CANAL_Y - RIDGE_Y); // East Midtown Synth Grid
-    // North Shore pebble beach & cedar boardwalk strip + surf foam
-    ctx.fillStyle = "#8f8a78"; ctx.fillRect(MOUNTAIN_X, NORTH_SHORE_Y, NE_OCEAN_X - MOUNTAIN_X, 96);
-    ctx.fillStyle = "#6c5244"; ctx.fillRect(MOUNTAIN_X, NORTH_SHORE_Y + 96, NE_OCEAN_X - MOUNTAIN_X, 82);
-    ctx.fillStyle = "#c8eef7"; ctx.fillRect(MOUNTAIN_X, NORTH_SHORE_Y - 12, NE_OCEAN_X - MOUNTAIN_X, 16);
-    ctx.fillRect(NE_OCEAN_X, NE_OCEAN_Y - 16, 13720 - NE_OCEAN_X, 16);
-    // Western Ironcrag Peaks mountain range border (layered dark granite + snow ridges + cyan waterfalls!)
-    ctx.fillStyle = "#2b3042";
-    ctx.beginPath(); ctx.moveTo(minX, minY);
-    for (let y = minY; y < CANAL_Y; y += 48) ctx.lineTo(terrain.mountainFaceX(y), y);
-    ctx.lineTo(terrain.mountainFaceX(CANAL_Y), CANAL_Y);
-    ctx.lineTo(minX, CANAL_Y); ctx.closePath(); ctx.fill();
-    for (let py = minY + 260; py < CANAL_Y - 120; py += 520) {
-      ctx.fillStyle = "#4a546d";
-      ctx.beginPath(); ctx.moveTo(minX + 60, py + 260); ctx.lineTo(MOUNTAIN_X - 330, py - 40); ctx.lineTo(MOUNTAIN_X - 30, py + 260); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#c8d7e8";
-      ctx.beginPath(); ctx.moveTo(MOUNTAIN_X - 455, py + 80); ctx.lineTo(MOUNTAIN_X - 330, py - 40); ctx.lineTo(MOUNTAIN_X - 205, py + 80); ctx.lineTo(MOUNTAIN_X - 310, py + 45); ctx.closePath(); ctx.fill();
-    }
-    // Curved gorge waterfalls flowing down out of Ironcrag Peaks!
-    ctx.strokeStyle = "#6bd4e8"; ctx.lineWidth = 44; ctx.lineCap = "round";
-    for (const wy of [845, 4210]) {
-      ctx.beginPath(); ctx.moveTo(MOUNTAIN_X - 320, wy - 190);
-      ctx.quadraticCurveTo(MOUNTAIN_X - 150, wy - 95, MOUNTAIN_X - 96, wy + 22);
-      ctx.quadraticCurveTo(MOUNTAIN_X + 60, wy + 12, wy === 845 && LAKE ? LAKE.x + 80 : MOUNTAIN_X + 260, wy + 28);
-      ctx.stroke();
-    }
-    // Organic Northwest Mirror Lake + stone rim + rounded Echo Pine Islet + footbridge
+    const tint = landscape.tintMap(WORLD, CANAL_Y);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(minX, minY, spanW, CANAL_Y - minY); ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(tint.canvas, tint.x, tint.y, tint.w, tint.h);
+    ctx.restore();
+    landscape.mountains(ctx, terrain, { x: minX, y: minY, size: CANAL_Y - minY, canalY: CANAL_Y });
     const { organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
+
+    tracePoly(ctx, terrain.southWater.points);
+    ctx.fillStyle = "#14384c"; ctx.fill();
+    ctx.save(); ctx.clip();
+    landscape.path(ctx, terrain.southBank);
+    ctx.lineWidth = 82; ctx.strokeStyle = "#2e707a"; ctx.stroke();
+    ctx.restore();
+    landscape.path(ctx, streets.waterfront);
+    ctx.strokeStyle = "#997468"; ctx.lineWidth = 48; ctx.stroke();
+
+    // Organic Northwest Mirror Lake + stone rim + rounded Echo Pine Islet + footbridge
     if (LAKE) {
       const lcx = LAKE.x + LAKE.w / 2, lcy = LAKE.y + LAKE.h / 2;
       tracePoly(ctx, organicEllipsePoly(lcx, lcy, LAKE.w * 0.5 + 28, LAKE.h * 0.5 + 28, 2.1, 0.09, 44));
@@ -118,18 +82,9 @@ window.CityMap = class CityMap {
     }
 
     for (const p of PLAZAS) {
-      if (p.style === "lake" || p.style === "beach" || p.style === "shore") continue;
+      if (!["park", "tile", "brick", "plaza"].includes(p.style)) continue;
       const onIsland = p.y >= CANAL_Y;
-      ctx.fillStyle = p.style === "foundry" ? "#4c2f30" :
-        p.style === "zen" ? "#294a3f" :
-        p.style === "foothills" ? "#2f473d" :
-        p.style === "shore" ? "#5f7074" :
-        p.style === "court" ? "#3b4166" :
-        p.style === "yard" ? "#294b5b" :
-        p.style === "market" ? "#6c424c" :
-        p.style === "garden" ? "#2d5345" :
-        onIsland || p.style === "park" ? "#2c5f4c" :
-        p.style === "promenade" ? "#6e5650" : "#443a58";
+      ctx.fillStyle = onIsland || p.style === "park" ? "#4e735b99" : "#5043597b";
       const island = onIsland && ISLANDS.find((land) => p.x + p.w / 2 >= land.x &&
         p.x + p.w / 2 <= land.x + land.w && p.y + p.h / 2 >= land.y && p.y + p.h / 2 <= land.y + land.h);
       if (island) {
@@ -137,18 +92,31 @@ window.CityMap = class CityMap {
         tracePoly(ctx, terrain.islandShapes.get(island.id).points);
         ctx.clip();
       }
-      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, Math.min(58, p.h * 0.19)); ctx.fill();
       if (island) ctx.restore();
     }
-    ctx.fillStyle = "#7d7885";
-    for (const road of ROADS) ctx.fillRect(road.x, road.y, road.w, road.h);
+    ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#96919a";
+    for (const road of ROADS) {
+      const isHorizontal = road.orient === "h";
+      const points = isHorizontal ? [[road.x, road.y + road.h / 2], [road.x + road.w, road.y + road.h / 2]]
+        : [[road.x + road.w / 2, road.y], [road.x + road.w / 2, road.y + road.h]];
+      landscape.path(ctx, points);
+      ctx.lineWidth = isHorizontal ? road.h : road.w; ctx.stroke();
+    }
+    for (const road of streets.paths) {
+      landscape.path(ctx, road.points); ctx.lineWidth = road.width; ctx.stroke();
+    }
+    for (const { x, y, r } of streets.stops) {
+      ctx.fillStyle = "#a7a2a4";
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
     ctx.fillStyle = "#8b8391";
     for (const bridge of BRIDGES) ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
     ctx.fillStyle = "#9a765f";
     for (const pier of [PIER, WEST_PIER]) ctx.fillRect(pier.x, pier.y, pier.w, pier.h);
 
-    ctx.fillStyle = "#95867c";
-    ctx.fillRect(MOUNTAIN_X, CANAL_Y - 17, WORLD.w - MOUNTAIN_X, 17);
     ctx.fillStyle = "#24293f";
     ctx.fillRect(MOUNTAIN_X, RIDGE_Y, WORLD.w - MOUNTAIN_X, RIDGE_H);
     ctx.fillStyle = "#a49996";
@@ -215,15 +183,14 @@ window.CityMap = class CityMap {
       };
       ctx.font = 'bold 19px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("Grand Harbor", 4400, 6900, "#a6c5c7");
-      label("Northeast Ocean", 11850, -320, "#85cee0");
-      label("Northern Ocean", 4600, -900, "#b4e3f2");
+      label(window.CityLandscape.OCEAN_NAME, 8020, -1040, "#b4e3f2");
       label("Ironcrag", -1830, 1140, "#dce6f2", 82);
       label("Peaks", -1830, 1400, "#dce6f2", 82);
       for (const district of this.world.DISTRICTS.filter((district) => district.mapLabel)) {
         const yPos = district.id === "driftwood" && district.area
           ? district.area.y + district.area.h + 230
           : district.id === "north-shore"
-            ? -430
+            ? -354
             : district.id === "mirror-lake"
               ? 880
               : district.y - district.mapLabel;

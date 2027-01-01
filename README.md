@@ -48,7 +48,7 @@ For a local check, preview a track, start a run, try each lane, pause and resume
 
 ## Pirate Radio City
 
-`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 16,600 × 9,700 map includes 14 interiors (including relay-tiered boat/car upgrade shops and a 6/6-relay Spring Boots shop), eight harbor islands, 14 subway stations and six ferry stops, bordered by the `Ironcrag Peaks` mountains to the west, `Mirror Lake` in the northwest, a `North Shore` coastline and the open `Northeast Ocean`.
+`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 16,600 × 9,700 map includes 14 interiors (including relay-tiered boat/car upgrade shops and a 6/6-relay Spring Boots shop), eight harbor islands, 14 subway stations and six ferry stops, bordered by the `Ironcrag Peaks` mountains to the west, `Mirror Lake` in the northwest, a `North Shore` coastline and the `Northern Ocean`.
 
 Game files live in `assets/city/`.
 

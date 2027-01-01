@@ -1351,10 +1351,24 @@
   WORLD.LAKE = LAKE_BOX;
 
   const terrain = window.createCityTerrain({
-    world: WORLD, canalY: OUT_CANAL_Y, ridgeY: OUT_RIDGE_Y,
+    world: WORLD, canalY: OUT_CANAL_Y,
     islands: ISLANDS, bridges: BRIDGES, piers: [PIER, WEST_PIER],
-    coastWaveY, organicIslandPoly, organicEllipsePoly,
+    organicIslandPoly, organicEllipsePoly,
   });
+
+  const streets = window.CityLandscape.streetPlan(ROADS, BRIDGES, LANDMARKS, terrain);
+  for (const item of [...LAMPS, ...TREES, ...BENCHES]) {
+    if (item.y < OUT_CANAL_Y && item.y > OUT_CANAL_Y - 170 && !terrain.onDeck(item.x, item.y)) {
+      item.y = terrain.southShoreY(item.x) - 24;
+    }
+  }
+  const northernOcean = { id: "northern-ocean", name: window.CityLandscape.OCEAN_NAME, color: "#85cee0" };
+  for (const car of CARS) {
+    const lane = ROADS.find((road) => road.orient === "h" && car.y >= road.y && car.y <= road.y + road.h);
+    car.minX = lane ? lane.x + 42 : 0;
+    car.maxX = lane ? lane.x + lane.w - 42 : WORLD.w - 42;
+    if (car.x < car.minX || car.x > car.maxX) car.x = (car.minX + car.maxX) / 2;
+  }
 
   function resolveCircleCollisionsExpanded(entity, radius) {
     const minWorldX = WORLD.minX || 0;
@@ -1397,6 +1411,7 @@
   }
 
   function currentDistrictExpanded(x, y) {
+    if (terrain.oceanAt(x, y)) return northernOcean;
     let best = null, bestRatio = Infinity;
     for (const d of DISTRICTS) {
       if (d.area && (x < d.area.x || x > d.area.x + d.area.w ||
@@ -1416,12 +1431,6 @@
   }
 
   // Shared deterministic organic coastline & island polygon helpers (reused by city-graphics.js & city-map.js!)
-  function coastWaveY(x, baseY, seed = 1, amp = 44) {
-    return baseY
-      + Math.sin(x * 0.0021 + seed * 1.7) * amp * 0.56
-      + Math.sin(x * 0.0053 + seed * 3.1) * amp * 0.3
-      + Math.cos(x * 0.0117 + seed * 0.9) * amp * 0.14;
-  }
   function organicIslandPoly(x, y, w, h, seed = 1, pad = 18, amp = 26) {
     const pts = [];
     const rx = x - pad, ry = y - pad, rw = w + pad * 2, rh = h + pad * 2;
@@ -1527,9 +1536,9 @@
     INTERIORS,
     PLAYER_CAR_START,
     PLAYER_BOAT_START,
-    pointOnDeck: terrain.onDeck, terrain,
+    pointOnDeck: terrain.onDeck, terrain, streets,
     resolveCircleCollisions: resolveCircleCollisionsExpanded,
     currentDistrict: currentDistrictExpanded,
-    coastWaveY, organicIslandPoly, organicEllipsePoly, tracePoly,
+    organicIslandPoly, organicEllipsePoly, tracePoly,
   };
 })();

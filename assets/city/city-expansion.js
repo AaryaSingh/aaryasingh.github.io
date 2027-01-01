@@ -296,9 +296,9 @@ window.expandPirateCity = function expandPirateCity(world) {
   }
   STRING_LIGHTS.push({ x1: 3800, y1: -230, x2: 5400, y2: -230, c: shoreCol });
   site("north-pier", "North Shore Bluff", 4600, -210, shoreCol,
-    "The northern ocean stretches cold and wide past the bluff. Eastward lies pure open sea past Rookery Heights.", "beacon");
+    "The Northern Ocean curves around the bluff and continues past Rookery Heights.", "beacon");
   person("Surfer Bea", 4380, -210, shoreCol,
-    "Hear that wind? Northeast past Prism Ward is nothing but ocean waves and seagulls!");
+    "The same wind carries salt from the Northern Ocean all the way to Prism Ward.");
   station("sub-north", "North Shore", 4920, -195, shoreCol);
 
   // Repurpose the central-northeast TEA bodega (just 1 block NE of 00.00 FM Plaza!) into `SPRING BOOTS` shop!
@@ -373,17 +373,23 @@ window.expandPirateCity = function expandPirateCity(world) {
       { x: 394, y: 281, art: "jetpack", jetpack: true, label: "Equip Jetpack", note: "Jetpack equipped. Hold J or Fly outdoors. Release to land. Fuel refills on the ground." },
     ]),
     room("car-shop", "Neon Tune-Up Garage", carDoor, "#ff85bc", [
-      { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#ff85bc", label: "CRUISER TUNING · BY RELAYS" },
+      { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#ff85bc", label: "GARAGE · TIERS & CUSTOM SHOP" },
       { kind: "crate", x: 84, y: 120, w: 174, h: 52, c: "#4b2c4c", label: "TURBO KITS" },
-      { kind: "crate", x: 402, y: 120, w: 174, h: 52, c: "#4b2c4c", label: "NEON RIMS" },
-      { kind: "bench", x: 224, y: 238, w: 212, h: 32, c: "#6a4a5e" },
-    ], { x: 330, y: 284, upgrade: "car", art: "engine", label: "Upgrade Neon Cruiser", note: "Free tune-ups paid in live radio wattage! Connect more relays to unlock faster tiers." }),
+      { kind: "crate", x: 402, y: 120, w: 174, h: 52, c: "#4b2c4c", label: "PAINT CANS" },
+      { kind: "bench", x: 204, y: 238, w: 252, h: 32, c: "#6a4a5e" },
+    ], [
+      { x: 256, y: 284, upgrade: "car", tab: "tier", art: "engine", label: "Neon Cruiser Tiers", note: "Select any unlocked engine/aero tier. Higher tiers change your cruiser's look and speed." },
+      { x: 404, y: 284, upgrade: "car", tab: "look", art: "spray", label: "Paint & Decals Bay", note: "Customize paint and racing liveries. Connect more relays for fancier designs!" },
+    ]),
     room("boat-shop", "Lantern Drydock", boatDoor, "#79d8f0", [
-      { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#79d8f0", label: "BOAT UPGRADES · BY RELAYS" },
+      { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#79d8f0", label: "DRYDOCK · HULLS & PAINT BAY" },
       { kind: "crate", x: 84, y: 120, w: 174, h: 52, c: "#284c5c", label: "HYDROFOILS" },
-      { kind: "crate", x: 402, y: 120, w: 174, h: 52, c: "#284c5c", label: "TWIN PROPS" },
-      { kind: "bench", x: 224, y: 238, w: 212, h: 32, c: "#5a4638" },
-    ], { x: 330, y: 284, upgrade: "boat", art: "propeller", label: "Upgrade Harbor Launch", note: "Signal-powered hull tuning! Connect more relays to unlock faster speeds." }),
+      { kind: "crate", x: 402, y: 120, w: 174, h: 52, c: "#284c5c", label: "HULL PAINTS" },
+      { kind: "bench", x: 204, y: 238, w: 252, h: 32, c: "#5a4638" },
+    ], [
+      { x: 256, y: 284, upgrade: "boat", tab: "tier", art: "propeller", label: "Harbor Launch Tiers", note: "Select any unlocked hull tier. Higher tiers add twin props, hydrofoils, and twin jets." },
+      { x: 404, y: 284, upgrade: "boat", tab: "look", art: "spray", label: "Paint & Hull Art", note: "Customize hull colors and deck liveries. Connect more relays for fancier designs!" },
+    ]),
   ];
 
   const ferryStops = [
@@ -399,8 +405,6 @@ window.expandPirateCity = function expandPirateCity(world) {
   const outerHarbor = { id: "outer-harbor", name: "Outer Harbor", color: "#81ded8" };
   function edgeDistrict(x, y) {
     if (y >= 6200) return outerHarbor;
-    if (x >= NE_OCEAN_X && y < NE_OCEAN_Y) return { id: "ne-ocean", name: "Northeast Ocean", color: "#79d8f0" };
-    if (y < NORTH_SHORE_Y) return { id: "north-ocean", name: "North Shore", color: "#9edcf2" };
     if (x < -1700) return { id: "ironcrag", name: "Ironcrag Peaks", color: "#b7c9d9" };
     if (x < 0) return districtById.get(y < RIDGE_Y ? "mirror-lake" : "west-foothills");
     if (x < oldWidth || y >= CANAL_Y) return null;

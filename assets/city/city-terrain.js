@@ -2,25 +2,44 @@
 "use strict";
 
 window.createCityTerrain = function createCityTerrain({
-  world, canalY, ridgeY, islands, bridges, piers, coastWaveY, organicIslandPoly, organicEllipsePoly,
+  world, canalY, islands, bridges, piers, organicIslandPoly, organicEllipsePoly,
 }) {
-  const { NORTH_SHORE_Y, NE_OCEAN_X, NE_OCEAN_Y, MOUNTAIN_X, LAKE } = world;
+  const { MOUNTAIN_X, LAKE } = world;
   const left = world.minX - 1024, right = world.w + 1024;
-  const northBank = [];
-  const cornerStart = NE_OCEAN_X - 96, eastCliff = 13720;
-  const northY = (x) => coastWaveY(x, NORTH_SHORE_Y, 2.3, 46);
-  const eastY = (x) => coastWaveY(x, NE_OCEAN_Y, 4.7, 34);
-
-  for (let x = left; x < cornerStart; x += 64) northBank.push([x, northY(x)]);
-  northBank.push([cornerStart, northY(cornerStart)]);
-  for (let y = NORTH_SHORE_Y + 65; y < NE_OCEAN_Y - 65; y += 64) {
-    northBank.push([NE_OCEAN_X + Math.sin(y * 0.009) * 28, y]);
+  const northBank = window.CityLandscape.curve([
+    [left, -390], [-2140, -378], [-1600, -505], [-840, -494], [-260, -338],
+    [460, -420], [1080, -633], [1730, -614], [2340, -448], [2960, -346],
+    [3560, -364], [4210, -496], [4920, -474], [5500, -368], [6110, -283],
+    [6710, -371], [7370, -554], [7960, -638], [8570, -561], [9040, -398],
+    [9310, -280], [9490, -60], [9525, 277], [9610, 583], [9880, 703],
+    [10220, 642], [10850, 571], [11370, 643], [11850, 706], [12390, 617],
+    [12900, 496], [13300, 552], [13560, 751], [13695, 1055], [13715, 1380],
+    [13810, 1650], [13990, 1890], [14035, 2140], [13960, 2390], [13840, 2680],
+    [13730, 3040], [13835, 3360], [13935, 3630], [13800, 3920], [13670, canalY - 50],
+    [right, canalY + 40],
+  ]);
+  const quayAnchors = [...bridges, ...piers].map(({ x, w }) => [x - 64, x + w + 64]);
+  const coves = [
+    [-1510, 620, 217], [-650, 515, 120], [1890, 460, 107], [3375, 320, 96],
+    [5030, 380, 105], [6930, 400, 111], [8870, 390, 109], [10870, 680, 116],
+    [11970, 350, 73], [13220, 350, 102],
+  ];
+  const deepestCove = Math.max(...coves.map(([, , depth]) => depth));
+  function southShoreY(x) {
+    let inlet = 0;
+    for (const [center, span, depth] of coves) {
+      const t = Math.min(1, Math.abs(x - center) / span);
+      inlet += depth * (0.5 + Math.cos(Math.PI * t) * 0.5);
+    }
+    let protection = 1;
+    for (const [start, end] of quayAnchors) {
+      const gap = Math.max(start - x, x - end, 0);
+      if (gap < 150) protection = Math.min(protection, (gap / 150) ** 2);
+    }
+    return canalY - inlet * protection;
   }
-  for (let x = NE_OCEAN_X + 64; x < eastCliff - 65; x += 64) northBank.push([x, eastY(x)]);
-  for (let y = NE_OCEAN_Y + 65; y < ridgeY - 70; y += 64) {
-    northBank.push([eastCliff + Math.sin(y * 0.008) * 27, y]);
-  }
-  northBank.push([eastCliff + 48, ridgeY], [right, ridgeY]);
+  const southBank = [];
+  for (let x = left; x <= right + 48; x += 28) southBank.push([x, southShoreY(x)]);
 
   function shape(points) {
     const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
@@ -82,6 +101,7 @@ window.createCityTerrain = function createCityTerrain({
   }
 
   const northWater = shape([[left, world.minY - 1024], [right, world.minY - 1024], ...northBank.slice().reverse()]);
+  const southWater = shape([...southBank, [right + 48, world.h + 300], [left, world.h + 300]]);
   const cx = LAKE.x + LAKE.w / 2, cy = LAKE.y + LAKE.h / 2;
   const lakeWater = shape(organicEllipsePoly(cx, cy, LAKE.w * 0.52, LAKE.h * 0.52, 2.1, 0.09, 56));
   const lakeIslet = shape(organicEllipsePoly(LAKE.islet.x + LAKE.islet.w / 2, LAKE.islet.y + LAKE.islet.h / 2,
@@ -98,16 +118,21 @@ window.createCityTerrain = function createCityTerrain({
   const decks = [...bridges, ...piers];
   const rectContains = (box, x, y, margin = 0) => x >= box.x + margin && x <= box.x + box.w - margin &&
     y >= box.y && y <= box.y + box.h;
-  const mountainFaceX = (y) => MOUNTAIN_X + 13 + Math.sin(y * 0.018) * 13 + Math.sin(y * 0.006) * 10;
+  const mountainFaceX = (y) => MOUNTAIN_X + 13 + Math.sin(y * 0.018) * 12 + Math.sin(y * 0.006) * 22 + Math.sin(y * 0.0026) * 29;
 
-  function nearNorthWater(x, y, radius = 0) {
-    return y <= ridgeY + radius && (x > cornerStart - radius || y < NORTH_SHORE_Y + 65 + radius);
+  function nearNorthWater(x, y, padding = 0) {
+    return y < -230 + padding || (x > 9080 - padding && y < 880 + padding) ||
+      (x > 13360 - padding && y < canalY + 54 + padding);
+  }
+
+  function oceanAt(x, y) {
+    return nearNorthWater(x, y) && contains(northWater, x, y);
   }
 
   function onDeck(x, y) {
     if (x < world.minX || x > world.w || y < world.minY || y > world.h) return false;
-    if (y < canalY) {
-      if (x < mountainFaceX(y) || (nearNorthWater(x, y) && contains(northWater, x, y))) return false;
+    if (y < canalY && (y < canalY - deepestCove || y < southShoreY(x))) {
+      if (x < mountainFaceX(y) || oceanAt(x, y)) return false;
       return !contains(lakeWater, x, y) || rectContains(lakeBridge, x, y) || contains(lakeIslet, x, y);
     }
     return decks.some((deck) => rectContains(deck, x, y)) || landShapes.some((land) => contains(land, x, y));
@@ -125,7 +150,9 @@ window.createCityTerrain = function createCityTerrain({
         nudge(entity, lakeWater, radius, false);
       }
     }
-    if (entity.y + radius < canalY) return;
+    if (entity.y + radius < canalY - deepestCove) return;
+    const shore = southShoreY(entity.x);
+    if (entity.y + radius < shore) return;
     const deck = decks.find((pad) => rectContains(pad, entity.x, entity.y, radius * 0.55));
     if (deck) {
       entity.x = Math.max(deck.x + radius, Math.min(entity.x, deck.x + deck.w - radius));
@@ -144,12 +171,12 @@ window.createCityTerrain = function createCityTerrain({
       }
       return;
     }
-    entity.y = canalY - radius;
+    entity.y = shore - radius;
   }
 
   function resolveBoat(boat, radius = 24) {
     boat.x = Math.max(world.minX + 36, Math.min(world.w - 36, boat.x));
-    boat.y = Math.max(canalY + radius, Math.min(world.h - 36, boat.y));
+    boat.y = Math.max(southShoreY(boat.x) + radius, Math.min(world.h - 36, boat.y));
     let hit = false;
     for (const land of boatObstacles) {
       if (inBounds(boat.x, boat.y, land, radius) && nudge(boat, land, radius, false)) hit = true;
@@ -165,6 +192,6 @@ window.createCityTerrain = function createCityTerrain({
     return { x: edge.x + edge.dx * 22, y: edge.y + edge.dy * 22 };
   }
 
-  return { northBank, northWater, nearNorthWater, lakeWater, lakeIslet, lakeBridge, islandShapes,
+  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, lakeWater, lakeIslet, lakeBridge, islandShapes,
     mountainFaceX, onDeck, constrainLand, resolveBoat, islandLanding };
 };
