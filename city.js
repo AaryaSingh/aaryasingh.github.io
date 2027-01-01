@@ -1,0 +1,2893 @@
+/* Pirate Radio City — 5600×4000 HD-2D / Octopath-inspired renderer, 3/4 standing sprites,
+ * layered sakura/gold/pine trees, towering broadcast spire, rotating coastal lighthouse beam,
+ * 3-stage pre/ready/post-finale NPC dialogue, 5-stop Subway loop, and 16 Field Tapes.
+ */
+"use strict";
+
+(() => {
+  const W = window.PIRATE_WORLD;
+  const { WORLD, SPAWN, RIDGE_Y, CANAL_Y, BRIDGES, PIER, WEST_PIER, ISLAND, ISLANDS, LIGHTHOUSE, DISTRICTS, STEM_DISTRICTS,
+    FOUNTAIN, SHRINE_ARCHES, OBSERVATORY_SCOPE, SUBWAY_PORTALS, TRAIN_TRACKS, BUILDINGS,
+    TOWER, SECRET_CASSETTE, FIELD_TAPES, CAT, LAMPS, TREES, BENCHES, PROPS, VENDING,
+    CABLES, CANOPY_ZONES, LIGHT_SHAFTS, PUDDLES, STRING_LIGHTS, BOATS, NPCS, PEDESTRIANS,
+    CARS, QUESTS, INTERIORS, KOI_POND, DANCEFLOOR, LANDMARKS, PLAYER_CAR_START, PLAYER_BOAT_START, resolveCircleCollisions, currentDistrict } = W;
+  const { BPM, BEAT } = window.PIRATE_CONSTS;
+  const CHUNK = window.PIRATE_CHUNK;
+
+  const SAVE_KEY = "pirate_radio_city_v3";
+  const SYMS = ["◆", "●", "✦", "■"];
+  const LANE_COLORS = ["#d4ee91", "#ff85bc", "#91adff", "#f5b17c"];
+  const LANE_KEYS = { d: 0, f: 1, j: 2, k: 3 };
+  const $ = (id) => document.getElementById(id);
+
+  const canvas = $("world");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const miniCanvas = $("minimap");
+  const mctx = miniCanvas.getContext("2d");
+  const tunerCanvas = $("tuner-canvas");
+  const tctx = tunerCanvas.getContext("2d");
+
+  const audio = new window.PirateAudio();
+  const gfx = new window.PirateGraphics(W);
+  const grainPattern = ctx.createPattern(gfx.getGrain(), "repeat");
+  const canopyPattern = ctx.createPattern(gfx.getCanopyMask(), "repeat");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+
+  function defaultState() {
+    return {
+      captured: {},
+      mutedStems: {},
+      ranks: {},
+      tapes: {},
+      landmarks: {},
+      quests: {}, // { drums: "idle" | "active" | "hasItem" | "powered" }
+      questProgress: {}, // { drums: 0..3 } multi-stage simultaneous quest step index
+      secretFound: false,
+      shimmer: false,
+      victory: false,
+      broadcasted: false,
+      eco: false,
+      showFps: false,
+      look: "peach",
+    };
+  }
+  function loadState() {
+    try {
+      const raw = JSON.parse(
+        localStorage.getItem(SAVE_KEY) ||
+        localStorage.getItem("pirate_radio_city_v2") ||
+        localStorage.getItem("pirate_radio_city_v1") ||
+        "null"
+      );
+      if (!raw || typeof raw !== "object") return defaultState();
+      const merged = { ...defaultState(), ...raw };
+      if (!merged.quests || typeof merged.quests !== "object") merged.quests = {};
+      if (!merged.questProgress || typeof merged.questProgress !== "object") merged.questProgress = {};
+      // Backwards-compat: any relay already captured in older saves is already powered ON!
+      for (const d of STEM_DISTRICTS) {
+        const q = QUESTS.find((qq) => qq.stem === d.stem);
+        const lastIdx = q ? q.steps.length - 1 : 0;
+        if (merged.captured[d.stem] && merged.quests[d.stem] !== "powered") {
+          merged.quests[d.stem] = "powered";
+          merged.questProgress[d.stem] = lastIdx;
+        } else if (!merged.quests[d.stem]) {
+          merged.quests[d.stem] = "idle";
+          merged.questProgress[d.stem] = 0;
+        } else if (merged.quests[d.stem] === "hasItem") {
+          merged.questProgress[d.stem] = lastIdx;
+        } else if (typeof merged.questProgress[d.stem] !== "number") {
+          merged.questProgress[d.stem] = 0;
+        } else {
+          merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, merged.questProgress[d.stem]));
+        }
+      }
+      return merged;
+    } catch {
+      return defaultState();
+    }
+  }
+  let state = loadState();
+  function saveState() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+  }
+  const questForStem = (stem) => QUESTS.find((q) => q.stem === stem);
+  const questForNpc = (name) => QUESTS.find((q) => q.npc === name);
+  const isRelayPowered = (stem) => !!state.captured[stem] || state.quests[stem] === "powered";
+  function activeStep(q) {
+    const st = state.quests[q.stem] || "idle";
+    if (st !== "active" && st !== "hasItem") return null;
+    const idx = Math.max(0, Math.min(q.steps.length - 1, state.questProgress[q.stem] || 0));
+    return { idx, total: q.steps.length, step: q.steps[idx] };
+  }
+  function questTargetsDoor(doorInteriorId) {
+    return QUESTS.some((q) => {
+      const a = activeStep(q);
+      return a && (a.step.type === "item" || a.step.type === "switch") && a.step.interiorId === doorInteriorId;
+    });
+  }
+  function activeInteriorSteps(roomId) {
+    const out = [];
+    for (const q of QUESTS) {
+      const a = activeStep(q);
+      if (a && (a.step.type === "item" || a.step.type === "switch") && a.step.interiorId === roomId) {
+        out.push({ quest: q, ...a });
+      }
+    }
+    return out;
+  }
+  function activeNpcSteps(name) {
+    const out = [];
+    for (const q of QUESTS) {
+      const a = activeStep(q);
+      if (!a) continue;
+      if ((a.step.type === "turnIn" || a.step.type === "npc") && a.step.npc === name) {
+        out.push({ quest: q, ...a });
+      }
+    }
+    out.sort((x, y) => (x.step.type === "turnIn" ? -1 : 1) - (y.step.type === "turnIn" ? -1 : 1));
+    return out;
+  }
+  function advanceQuest(q, fxX, fxY) {
+    const curIdx = state.questProgress[q.stem] || 0;
+    const doneStep = q.steps[curIdx];
+    const nextIdx = Math.min(q.steps.length - 1, curIdx + 1);
+    state.questProgress[q.stem] = nextIdx;
+    const nextStep = q.steps[nextIdx];
+    if (nextStep && nextStep.type === "turnIn") state.quests[q.stem] = "hasItem";
+    saveState(); syncDeckUI();
+    audio.fx(doneStep.type === "switch" ? "poweron" : "item");
+    if (typeof fxX === "number") burstSparks(fxX, fxY, q.itemColor, 26);
+    if (doneStep.doneLine) {
+      const colon = doneStep.doneLine.indexOf(": ");
+      if (doneStep.type === "npc" && colon > 0) {
+        showDialogue(doneStep.doneLine.slice(0, colon), doneStep.doneLine.slice(colon + 2));
+      } else {
+        showToast(doneStep.doneLine, 4.4);
+      }
+    }
+  }
+  function isUnderBridge(x, y) {
+    return BRIDGES.some((br) => x >= br.x - 6 && x <= br.x + br.w + 6 && y >= br.y && y <= br.y + br.h);
+  }
+  gfx.setEco(state.eco);
+  gfx.setPostProfile(state.look);
+
+  const capturedCount = () => STEM_DISTRICTS.filter((d) => state.captured[d.stem]).length;
+  const tapeCount = () => FIELD_TAPES.filter((t) => state.tapes[t.id]).length;
+
+  function pickDialogue(actor) {
+    if (state.broadcasted && actor.finaleLine) return actor.finaleLine;
+    if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted && actor.readyLine) return actor.readyLine;
+    const q = questForNpc(actor.name);
+    if (q) {
+      const st = state.quests[q.stem] || "idle";
+      if (st === "idle") return q.startLine;
+      if (st === "active") {
+        const a = activeStep(q);
+        return a ? `Next step (${a.idx + 1}/${a.total}): ${a.step.hint}.` : q.activeLine;
+      }
+      if (st === "hasItem") return q.turnInLine;
+    }
+    return actor.line;
+  }
+
+  let started = false;
+  let mode = "title";
+  let vw = window.innerWidth, vh = window.innerHeight, dpr = 1;
+  let tw = 420, th = 270;
+
+  const player = {
+    x: SPAWN.x, y: SPAWN.y, vx: 0, vy: 0, facing: -Math.PI / 2, r: 14,
+    stepTimer: 0, walkPhase: 0, dashTime: 0, dashCooldown: 0, syncDash: false,
+    bumpVx: 0, bumpVy: 0, bumpCooldown: 0, bumpHits: 0,
+  };
+  let activeInterior = null; // null outdoors, or INTERIORS[id] object
+  let returnDoor = null;
+  let lastQuestText = "";
+  let camShake = 0;
+  const inPlayer = { x: 330, y: 340, vx: 0, vy: 0, facing: -Math.PI / 2, r: 14, walkPhase: 0, stepTimer: 0 };
+
+  // Drivable vehicles: Neon Cruiser car + Harbor Launch boat!
+  let vehicle = null; // null | "car" | "boat"
+  const playerCar = { x: PLAYER_CAR_START.x, y: PLAYER_CAR_START.y, angle: PLAYER_CAR_START.angle, speed: 0, boost: 0, hornCd: 0 };
+  const playerBoat = { x: PLAYER_BOAT_START.x, y: PLAYER_BOAT_START.y, angle: PLAYER_BOAT_START.angle, speed: 0, boost: 0, hornCd: 0 };
+  const wakes = [];       // boat foam rings
+  const tireGlows = [];   // car taillight boost streaks
+  const scarf = Array.from({ length: 10 }, () => ({ x: SPAWN.x, y: SPAWN.y - 12 }));
+  const afterimages = [];
+  const stepDust = [];
+  const cam = { x: SPAWN.x, y: SPAWN.y };
+  const keys = new Set();
+  const touchVec = { x: 0, y: 0, active: false };
+  const ripples = [];
+  const particles = [];
+  const steam = [];
+  const renderables = [];
+  const rain = Array.from({ length: 78 }, () => ({
+    x: Math.random() * 1800, y: Math.random() * 1100,
+    len: 10 + Math.random() * 16, speed: 250 + Math.random() * 180,
+    alpha: 0.08 + Math.random() * 0.14,
+  }));
+  // Shifted 9200×6200 firefly groves (Echo Park, Bamboo Overlook, Plaza & Harbor Islands!)
+  const fireflies = Array.from({ length: 42 }, (_, i) => {
+    if (i < 16) return { x: 5190 + Math.random() * 360, y: 2840 + Math.random() * 410, phase: Math.random() * Math.PI * 2, c: i % 3 === 0 ? "#8ee6a8" : "#ffe6b0" };
+    if (i < 24) return { x: 2340 + Math.random() * 560, y: 1310 + Math.random() * 290, phase: Math.random() * Math.PI * 2, c: "#f7a8c4" };
+    if (i < 32) return { x: 4300 + Math.random() * 600, y: 2840 + Math.random() * 420, phase: Math.random() * Math.PI * 2, c: "#ffd8b0" };
+    if (i < 37) return { x: 1000 + Math.random() * 440, y: 5470 + Math.random() * 280, phase: Math.random() * Math.PI * 2, c: "#ffcf87" };
+    return { x: 7760 + Math.random() * 440, y: 5470 + Math.random() * 280, phase: Math.random() * Math.PI * 2, c: "#80f0d8" };
+  });
+  // Cheap pooled screen-space rain splash rings & fluttering ambient sakura/gold petals!
+  const rainSplashes = Array.from({ length: 20 }, () => ({ x: Math.random() * 1400, y: Math.random() * 900, t: Math.random() * 0.4, max: 0.28 + Math.random() * 0.16 }));
+  const petals = Array.from({ length: 22 }, (_, i) => ({
+    x: Math.random() * 1400, y: Math.random() * 900,
+    vx: 16 + Math.random() * 18, vy: 22 + Math.random() * 20,
+    phase: Math.random() * Math.PI * 2,
+    c: i % 3 === 0 ? "#f7a8c4" : i % 3 === 1 ? "#ffe5a3" : "#b8f4ff",
+  }));
+
+  let train = { x: 600, active: false, timer: 4 };
+  let catPurr = 0;
+
+  let stemSlotRefs = [];
+  let lastSignalText = "";
+  let lastDistrictId = "";
+  let lastTunerAccText = "";
+  let lastTunerComboText = "";
+  let lastTunerBarPct = -1;
+  let lastClockChipText = "";
+  let fpsFrames = 0, fpsAcc = 0, fpsValue = 60;
+  let nearby = null;
+  let dialogueTimer = 0;
+  let toastTimer = 0;
+  let minimapOpen = true;
+  let minimapExpanded = false;
+  let helpOpen = false;
+  let lastFrame = performance.now();
+  let tune = null;
+  let finalePulse = 0;
+  let finaleShow = null; // { startTime, dropTime, endTime, dropped }
+  let warpBusy = false;
+
+  audio.onStep((step, absStep) => {
+    if (step % 4 === 0) {
+      const c = capturedCount();
+      if (ripples.length < 28 && (c > 0 || step % 8 === 0)) {
+        ripples.push({
+          x: TOWER.x, y: TOWER.y, r: TOWER.r,
+          maxR: state.broadcasted ? 760 : 140 + c * 78,
+          speed: state.broadcasted ? 270 : 175,
+          color: state.shimmer ? "#91e9ed" : "#ff85bc",
+          alpha: state.broadcasted ? 0.52 : 0.34,
+        });
+      }
+      for (const d of STEM_DISTRICTS) {
+        const isCap = !!state.captured[d.stem];
+        if (ripples.length < 38 && (isCap || step % 8 === 0)) {
+          ripples.push({
+            x: d.booth.x, y: d.booth.y, r: 22,
+            maxR: isCap ? 280 : 175, speed: isCap ? 158 : 118,
+            color: d.color, alpha: isCap ? 0.4 : 0.28,
+          });
+        }
+      }
+      if (steam.length < 26) {
+        steam.push({
+          x: 790 + Math.random() * 540, y: 1260,
+          vx: 14 + Math.random() * 14, vy: -24 - Math.random() * 18,
+          r: 8 + Math.random() * 8, life: 1.5, maxLife: 1.5,
+        });
+      }
+    }
+    if (state.broadcasted && step % 2 === 0 && particles.length < 130) {
+      const a = Math.random() * Math.PI * 2;
+      particles.push({
+        x: TOWER.x + Math.cos(a) * 20, y: TOWER.y - 110 + Math.sin(a) * 20,
+        vx: Math.cos(a) * (80 + Math.random() * 150),
+        vy: Math.sin(a) * (80 + Math.random() * 150) - 35,
+        life: 1.1 + Math.random() * 0.6, maxLife: 1.7,
+        color: ["#ff85bc", "#d4ee91", "#91adff", "#f5b17c", "#91e9ed"][absStep % 5],
+        size: 3 + Math.random() * 2.5,
+      });
+    }
+  });
+
+  function resize() {
+    const capDpr = state.eco ? 1 : 1.75;
+    dpr = Math.min(window.devicePixelRatio || 1, capDpr);
+    vw = window.innerWidth; vh = window.innerHeight;
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    canvas.style.width = vw + "px"; canvas.style.height = vh + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    mctx.imageSmoothingEnabled = false;
+
+    const tr = tunerCanvas.getBoundingClientRect();
+    tw = Math.max(300, Math.round(tr.width || 420));
+    th = Math.max(200, Math.round(tr.height || 270));
+    tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  (function prewarm() {
+    const cx0 = Math.max(0, Math.floor((SPAWN.x - vw * 0.6) / CHUNK));
+    const cx1 = Math.min(Math.floor((WORLD.w - 1) / CHUNK), Math.floor((SPAWN.x + vw * 0.6) / CHUNK));
+    const cy0 = Math.max(0, Math.floor((SPAWN.y - vh * 0.6) / CHUNK));
+    const cy1 = Math.min(Math.floor((WORLD.h - 1) / CHUNK), Math.floor((SPAWN.y + vh * 0.6) / CHUNK));
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) gfx.getGroundChunk(cx, cy);
+    }
+  })();
+
+  function showToast(msg, duration = 2.8) {
+    const el = $("toast"); el.textContent = msg; el.hidden = false; toastTimer = duration;
+  }
+  function showDialogue(speaker, text) {
+    dialogueTimer = 6.2;
+    $("dialogue-speaker").textContent = speaker;
+    $("dialogue-text").textContent = text;
+    $("dialogue").hidden = false;
+  }
+
+  function buildDeck() {
+    const rack = $("stem-rack");
+    rack.replaceChildren();
+    stemSlotRefs = [];
+    for (const d of STEM_DISTRICTS) {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "stem-slot"; btn.dataset.stem = d.stem;
+      btn.style.setProperty("--stem-c", d.color);
+      btn.innerHTML = `<span class="slot-top"><i>${d.index + 1}</i><span class="slot-rank"></span></span><span class="slot-name">${d.label}</span><span class="slot-vu"></span>`;
+      btn.addEventListener("click", () => toggleStem(d.stem));
+      rack.appendChild(btn);
+      stemSlotRefs.push({ btn, stem: d.stem, rankEl: btn.querySelector(".slot-rank"), vuEl: btn.querySelector(".slot-vu"), lastScale: -1 });
+    }
+    syncDeckUI();
+  }
+
+  function syncDeckUI() {
+    const c = capturedCount(), totalS = STEM_DISTRICTS.length, tc = tapeCount();
+    $("clock-chip").textContent = `${BPM} BPM · ${c}/${totalS}`;
+    lastClockChipText = "";
+    $("tape-chip").textContent = `${tc}/${FIELD_TAPES.length} TAPES`;
+    $("minimap-count").textContent = `${c}/${totalS}`;
+    $("minimap-tapes").textContent = `${tc}/${FIELD_TAPES.length}`;
+    $("victory-btn").hidden = !(state.broadcasted || c === totalS);
+    $("victory-btn").setAttribute("aria-pressed", String(!!state.victory));
+    $("victory-btn").textContent = state.victory ? "VICTORY · ON" : "VICTORY · OFF";
+    $("chord-btn").hidden = !state.secretFound;
+    $("chord-btn").setAttribute("aria-pressed", String(state.shimmer));
+    $("chord-btn").textContent = state.shimmer ? "SIDE C · ON" : "SIDE C · OFF";
+    $("quality-btn").textContent = `Quality: ${state.eco ? "Eco" : "High"}`;
+    $("look-btn").textContent = `Look: ${gfx.post.label}`;
+    $("fps-chip").hidden = !state.showFps;
+    $("fps-toggle-btn").textContent = state.showFps ? "Hide FPS" : "Show FPS";
+    // Simultaneous multi-quest tracker (shows ALL active quests sorted ready-to-turn-in first!)
+    const activeList = QUESTS
+      .map((q) => ({ q, a: activeStep(q) }))
+      .filter((x) => !!x.a)
+      .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
+    const qKey = activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
+    if (qKey !== lastQuestText) {
+      lastQuestText = qKey;
+      const chip = $("quest-chip");
+      if (activeList.length) {
+        chip.innerHTML = activeList.map(({ q, a }) =>
+          `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${a.step.hint}</span></span>`
+        ).join("");
+        chip.hidden = false;
+      } else {
+        chip.innerHTML = "";
+        chip.hidden = true;
+      }
+    }
+    for (const ref of stemSlotRefs) {
+      const unlocked = !!state.captured[ref.stem], muted = !!state.mutedStems[ref.stem];
+      ref.btn.disabled = !unlocked;
+      ref.btn.classList.toggle("unlocked", unlocked);
+      ref.btn.classList.toggle("active", unlocked && !muted);
+      ref.btn.classList.toggle("muted", unlocked && muted);
+      ref.rankEl.textContent = unlocked ? (muted ? "OFF" : (state.ranks[ref.stem] || "ON")) : "—";
+    }
+  }
+
+  function toggleStem(stem) {
+    if (!state.captured[stem]) return;
+    state.mutedStems[stem] = !state.mutedStems[stem];
+    saveState(); syncDeckUI(); audio.fx("toggle");
+    showToast(`${stem.toUpperCase()} ${state.mutedStems[stem] ? "MUTED" : "LIVE"}`, 1.4);
+  }
+  function toggleShimmer() {
+    if (!state.secretFound) return;
+    state.shimmer = !state.shimmer;
+    audio.setShimmer(state.shimmer); saveState(); syncDeckUI(); audio.fx("unlock");
+    showToast(state.shimmer ? "SIDE C · SHIMMER CHORDS" : "SIDE B · NIGHT MINOR", 2.2);
+  }
+  function toggleVictory() {
+    if (!(state.broadcasted || capturedCount() === STEM_DISTRICTS.length)) return;
+    state.victory = !state.victory;
+    audio.setVictory(state.victory); saveState(); syncDeckUI(); audio.fx(state.victory ? "poweron" : "toggle");
+    showToast(state.victory ? "VICTORY GATE · BRASS ANTHEM MODE ON!" : "MIDNIGHT LO-FI MODE ON", 2.4);
+  }
+  function toggleMinimapZoom() {
+    minimapExpanded = !minimapExpanded;
+    $("minimap-wrap").classList.toggle("expanded", minimapExpanded);
+    miniCanvas.width = minimapExpanded ? 420 : 248;
+    miniCanvas.height = minimapExpanded ? 283 : 167;
+    renderMinimap();
+  }
+  function toggleMinimap(force) {
+    minimapOpen = typeof force === "boolean" ? force : !minimapOpen;
+    $("minimap-wrap").hidden = !minimapOpen;
+    $("map-btn").setAttribute("aria-pressed", String(minimapOpen));
+    if (minimapOpen) { helpOpen = false; $("help-pop").hidden = true; $("help-btn").setAttribute("aria-expanded", "false"); }
+  }
+  function toggleHelp(force) {
+    helpOpen = typeof force === "boolean" ? force : !helpOpen;
+    $("help-pop").hidden = !helpOpen;
+    $("help-btn").setAttribute("aria-expanded", String(helpOpen));
+    if (helpOpen) toggleMinimap(false);
+  }
+
+  function updateSpatialAudio() {
+    if (!audio.running) return;
+    let closestLockedDist = Infinity, signalLabel = "NO LOCK";
+
+    for (const d of STEM_DISTRICTS) {
+      const dx = d.booth.x - player.x, dy = d.booth.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      const prox = Math.max(0, 1 - dist / d.fadeRadius);
+      const shaped = prox * prox * (3 - 2 * prox);
+      const isUnlocked = !!state.captured[d.stem], isMuted = !!state.mutedStems[d.stem];
+      const powered = isRelayPowered(d.stem);
+      let targetGain = 0, cutoff = 500, pan = Math.max(-0.65, Math.min(0.65, dx / 620));
+
+      if (mode === "tune" && tune && tune.district.stem === d.stem) {
+        targetGain = 0.45 + 0.58 * tune.clarity; cutoff = 750 + 13000 * tune.clarity; pan = 0;
+      } else if (mode === "tune" && tune) {
+        targetGain = isUnlocked && !isMuted ? 0.34 : (powered ? shaped * 0.14 : 0);
+        cutoff = isUnlocked && !isMuted ? 3800 : 900; pan = 0;
+      } else if (state.broadcasted && !isMuted) {
+        targetGain = 0.85 + shaped * 0.12; cutoff = 14000; pan *= 0.25;
+      } else if (isUnlocked && !isMuted) {
+        targetGain = 0.78 + shaped * 0.15; cutoff = 9500 + shaped * 4500; pan *= 0.15;
+      } else if (isUnlocked && isMuted) {
+        targetGain = shaped * 0.28; cutoff = 650 + shaped * 1600;
+      } else if (powered) {
+        // Relay is powered ON via NPC quest -> its full musical stem plays spatially!
+        targetGain = shaped * 0.92; cutoff = 420 + shaped * shaped * 9800;
+        if (dist < closestLockedDist) {
+          closestLockedDist = dist;
+          const pct = Math.round(prox * 100);
+          if (pct > 8) signalLabel = `TUNE ${d.label} ${pct}%`;
+        }
+      } else {
+        // Offline relay: silent until you complete the NPC's quest to turn it ON!
+        targetGain = 0;
+        if (dist < closestLockedDist) {
+          closestLockedDist = dist;
+          if (prox > 0.2) signalLabel = `${d.label} OFFLINE`;
+        }
+      }
+      audio.updateStemMix(d.stem, targetGain, cutoff, pan);
+    }
+
+    // Gate each of the 5 Field Tape bonus overdub layers strictly by its linked tower!
+    // If you haven't found the tape OR its relay tower isn't lit yet, you won't hear it.
+    for (const ft of FIELD_TAPES) {
+      const hasTape = !!state.tapes[ft.id];
+      const towerLit = isRelayPowered(ft.stem);
+      const active = hasTape && towerLit && !state.mutedStems[ft.stem];
+      audio.setTapeLayer(ft.stem, active);
+    }
+
+    const canalDist = Math.max(0, CANAL_Y - player.y);
+    const canalAmt = Math.max(0, 1 - canalDist / 480);
+    audio.updateCanal(canalAmt * canalAmt * 0.04);
+
+    if (mode === "tune" && tune) audio.updateStatic(Math.max(0.002, (1 - tune.clarity) * 0.03));
+    else if (closestLockedDist < 480) audio.updateStatic((1 - closestLockedDist / 480) * 0.017);
+    else audio.updateStatic(0.0014);
+
+    if (state.broadcasted) signalLabel = "ON AIR · 00.00 FM";
+    else if (capturedCount() === STEM_DISTRICTS.length) signalLabel = "RETURN TO SPIRE";
+    else if (signalLabel === "NO LOCK" && capturedCount() > 0) signalLabel = `DECK · ${capturedCount()}/${STEM_DISTRICTS.length} LIVE`;
+
+    if (signalLabel !== lastSignalText) { lastSignalText = signalLabel; $("signal-readout").textContent = signalLabel; }
+  }
+
+  function triggerDash() {
+    if (mode !== "roam" || activeInterior) return;
+    if (vehicle === "car") {
+      if (playerCar.boost > 0.1) return;
+      playerCar.boost = 0.55;
+      audio.fx("syncdash");
+      burstSparks(playerCar.x - Math.cos(playerCar.angle) * 26, playerCar.y - Math.sin(playerCar.angle) * 26, "#d4ee91", 10);
+      return;
+    }
+    if (vehicle === "boat") {
+      if (playerBoat.boost > 0.1) return;
+      playerBoat.boost = 0.65;
+      audio.fx("syncdash");
+      wakes.push({ x: playerBoat.x, y: playerBoat.y, r: 12, life: 0.7, max: 0.7 });
+      return;
+    }
+    if (player.dashCooldown > 0) return;
+    const bp = audio.clockInfo().beatPhase;
+    const onBeat = audio.running && (bp < 0.22 || bp > 0.78);
+    player.syncDash = onBeat;
+    player.dashTime = onBeat ? 0.28 : 0.2;
+    player.dashCooldown = onBeat ? 0.22 : 0.5;
+    audio.fx(onBeat ? "syncdash" : "dash");
+    if (onBeat) {
+      ripples.push({ x: player.x, y: player.y, r: 14, maxR: 90, speed: 290, color: "#d4ee91", alpha: 0.75 });
+      burstSparks(player.x, player.y, "#d4ee91", 9);
+    }
+  }
+
+  function warpSubway(portal) {
+    if (warpBusy) return;
+    const dest = SUBWAY_PORTALS.find((p) => p.id === portal.to);
+    if (!dest) return;
+    warpBusy = true;
+    const flash = $("warp-flash"); flash.hidden = false;
+    requestAnimationFrame(() => flash.classList.add("active"));
+    audio.fx("portal");
+    setTimeout(() => {
+      player.x = dest.x; player.y = dest.y + 42;
+      cam.x = player.x; cam.y = player.y;
+      for (const s of scarf) { s.x = player.x; s.y = player.y; }
+      ripples.push({ x: dest.x, y: dest.y, r: 16, maxR: 160, speed: 260, color: dest.color, alpha: 0.72 });
+      showToast(`METRO → ${dest.name.toUpperCase()}`, 2.0);
+      flash.classList.remove("active");
+      setTimeout(() => { flash.hidden = true; warpBusy = false; }, 220);
+    }, 200);
+  }
+
+  // --- Signal Tuning Encounter (100% locked to the REAL stem audio & swing!) ---
+  function startTuning(district) {
+    mode = "tune"; keys.clear(); touchVec.active = false; touchVec.x = touchVec.y = 0;
+    // Always guarantee at least 1 full bar (2.0s) lead-in for clean 4-beat count-in!
+    const startTime = audio.nextBarTime(BEAT * 4 + 0.15);
+    const chart = audio.getStemChart(district.stem, startTime, 4);
+    tune = {
+      district, chart,
+      hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
+      clarity: 0.35, feedback: "GET READY", done: false,
+      flash: [0, 0, 0, 0], bursts: [], lastCountBeat: -1,
+    };
+    $("prompt").hidden = true; $("dialogue").hidden = true; $("tuner-overlay").hidden = false;
+    $("tuner-district").textContent = `${district.boothName} · BAR ${chart.startBar + 1}/16`;
+    $("tuner-title").textContent = `${district.label} — ${district.name}`;
+    $("tuner-title").style.color = district.color;
+    $("tuner-status").textContent = `Match the live ${district.label.toLowerCase()} groove — locked to the 120 BPM master clock.`;
+    $("tuner-goal").textContent = state.captured[district.stem]
+      ? `Current best: ${state.ranks[district.stem] || "C"} · replay for higher rank`
+      : "Need ≥ 60% accuracy to capture stem";
+    $("tuner-bar").style.background = district.color;
+    lastTunerAccText = ""; lastTunerComboText = ""; lastTunerBarPct = -1;
+    const tr = tunerCanvas.getBoundingClientRect();
+    tw = Math.max(300, Math.round(tr.width || 420)); th = Math.max(200, Math.round(tr.height || 270));
+    tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function closeTuning() {
+    tune = null; $("tuner-overlay").hidden = true; mode = "roam";
+    for (const p of document.querySelectorAll("#tuner-pads button")) p.classList.remove("held");
+  }
+  function tuneAccuracy() {
+    const j = tune.hit + tune.good + tune.miss;
+    return j === 0 ? 1 : Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.15) / j));
+  }
+  function tuneFinalAccuracy() {
+    return Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.12) / tune.chart.notes.length));
+  }
+  function rankFromAcc(a) { return a >= 0.95 ? "S" : a >= 0.85 ? "A" : a >= 0.72 ? "B" : a >= 0.6 ? "C" : "D"; }
+
+  function pressTuneLane(lane) {
+    if (mode !== "tune" || !tune || tune.done) return;
+    const now = audio.currentTime;
+    const btn = document.querySelector(`#tuner-pads button[data-lane="${lane}"]`);
+    if (btn) btn.classList.add("held");
+    let target = null;
+    for (const n of tune.chart.notes) {
+      if (n.state !== "pending" || n.lane !== lane) continue;
+      const dt = Math.abs(n.time - now);
+      if (dt <= 0.18 && (!target || dt < Math.abs(target.time - now))) target = n;
+    }
+    if (!target) {
+      if (now >= tune.chart.startTime - 0.1) {
+        tune.ghost++; tune.combo = 0; tune.clarity = Math.max(0.18, tune.clarity - 0.08);
+        tune.feedback = "OFF BEAT"; audio.fx("miss");
+      }
+      tune.flash[lane] = Math.max(tune.flash[lane], 0.35);
+      return;
+    }
+    const diff = Math.abs(target.time - now);
+    target.state = "hit";
+    if (diff <= 0.072) { tune.hit++; tune.feedback = "LOCKED IN"; tune.clarity = Math.min(1, tune.clarity + 0.14); }
+    else { tune.good++; tune.feedback = "GOOD"; tune.clarity = Math.min(1, tune.clarity + 0.08); }
+    tune.combo++; tune.bestCombo = Math.max(tune.bestCombo, tune.combo); tune.flash[lane] = 1;
+    tune.bursts.push({ lane, life: 0.28, max: 0.28, perfect: diff <= 0.072 });
+    // Harmonically locked hit feedback matching current bar's exact chord!
+    audio.fx("hit", { stem: tune.district.stem, lane });
+  }
+  function releaseTuneLane(lane) {
+    const btn = document.querySelector(`#tuner-pads button[data-lane="${lane}"]`);
+    if (btn) btn.classList.remove("held");
+  }
+
+  function updateAndRenderTuning(dt) {
+    const now = audio.currentTime, { chart, district } = tune;
+
+    // 4-beat audible & visual count-in synced strictly to `chart.startTime`!
+    let bannerText = tune.feedback;
+    if (now < chart.startTime - 0.06) {
+      const remBeats = (chart.startTime - now) / BEAT;
+      if (remBeats <= 4.05) {
+        const beatNum = Math.ceil(remBeats); // 4, 3, 2, 1
+        const idx = 4 - beatNum;
+        if (idx >= 0 && idx < 4 && idx > tune.lastCountBeat) {
+          tune.lastCountBeat = idx;
+          audio.fx("count", idx);
+        }
+        bannerText = `COUNT IN · ${beatNum}`;
+      } else {
+        bannerText = "LOCKING CLOCK…";
+      }
+    }
+
+    for (const n of chart.notes) {
+      if (n.state === "pending" && now > n.time + 0.18) {
+        n.state = "miss"; tune.miss++; tune.combo = 0;
+        tune.clarity = Math.max(0.15, tune.clarity - 0.11); tune.feedback = "STATIC";
+        tune.flash[n.lane] = Math.max(tune.flash[n.lane], 0.3);
+      }
+    }
+    for (let i = 0; i < 4; i++) tune.flash[i] = Math.max(0, tune.flash[i] - dt * 4.5);
+    for (let i = tune.bursts.length - 1; i >= 0; i--) { if ((tune.bursts[i].life -= dt) <= 0) tune.bursts.splice(i, 1); }
+
+    tctx.fillStyle = "#0e0b1d"; tctx.fillRect(0, 0, tw, th);
+    const laneW = tw / 4, lineY = th * 0.85;
+
+    // Exact beat & bold bar gridlines aligned directly to `chart.startTime`!
+    const pxPerSec = lineY / chart.travel;
+    const minBeat = Math.floor((now - chart.startTime) / BEAT) - 1;
+    const maxBeat = Math.ceil((now + chart.travel - chart.startTime) / BEAT) + 1;
+    for (let b = minBeat; b <= maxBeat; b++) {
+      const bt = chart.startTime + b * BEAT;
+      const y = lineY - (bt - now) * pxPerSec;
+      if (y < -4 || y > th + 4) continue;
+      const isBar = ((b % 4) + 4) % 4 === 0;
+      tctx.strokeStyle = isBar ? gfx.rgba(district.color, 0.38) : "rgba(162,147,171,0.14)";
+      tctx.lineWidth = isBar ? 1.8 : 1;
+      tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(tw, y); tctx.stroke();
+    }
+    tctx.strokeStyle = "rgba(162,147,171,0.16)"; tctx.lineWidth = 1;
+    tctx.beginPath();
+    for (let i = 1; i < 4; i++) { tctx.moveTo(i * laneW, 0); tctx.lineTo(i * laneW, th); }
+    tctx.stroke();
+
+    // Gentle judgement line pulse on every quarter note!
+    const beatPulse = Math.max(0, 1 - (((now - chart.startTime) / BEAT % 1 + 1) % 1) * 4);
+    for (let i = 0; i < 4; i++) {
+      if (tune.flash[i] > 0.01) {
+        tctx.fillStyle = gfx.rgba(LANE_COLORS[i], tune.flash[i] * 0.3);
+        tctx.fillRect(i * laneW, lineY - 12, laneW, 24);
+      }
+    }
+    tctx.fillStyle = gfx.rgba(district.color, 0.65 + beatPulse * 0.35);
+    tctx.fillRect(0, lineY - 1.5, tw, 3);
+
+    for (const b of tune.bursts) {
+      const p = 1 - b.life / b.max, cx = (b.lane + 0.5) * laneW;
+      tctx.strokeStyle = gfx.rgba(LANE_COLORS[b.lane], (1 - p) * 0.9); tctx.lineWidth = b.perfect ? 3 : 2;
+      tctx.strokeRect(cx - 22 - p * 10, lineY - 10 - p * 6, 44 + p * 20, 20 + p * 12);
+    }
+    tctx.font = "12px ui-monospace, SFMono-Regular, monospace"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
+    for (const n of chart.notes) {
+      if (n.state !== "pending") continue;
+      const remain = n.time - now; if (remain > chart.travel || remain < -0.22) continue;
+      const y = lineY - remain * pxPerSec, cx = (n.lane + 0.5) * laneW, col = LANE_COLORS[n.lane];
+      tctx.fillStyle = "#17142a"; tctx.fillRect(cx - 20, y - 9, 40, 18);
+      tctx.strokeStyle = col; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
+      tctx.fillStyle = col; tctx.fillText(SYMS[n.lane], cx, y + 0.5);
+    }
+    tctx.font = "700 12px ui-monospace, SFMono-Regular, monospace"; tctx.fillStyle = district.color;
+    tctx.fillText(bannerText, tw / 2, 22);
+
+    const accStr = `${Math.round(tuneAccuracy() * 100)}%`;
+    if (accStr !== lastTunerAccText) { lastTunerAccText = accStr; $("tuner-acc").textContent = accStr; }
+    const comboStr = `${tune.combo} COMBO`;
+    if (comboStr !== lastTunerComboText) { lastTunerComboText = comboStr; $("tuner-combo").textContent = comboStr; }
+    const totalSpan = chart.endTime - chart.countInStart;
+    const pct = Math.round(Math.max(0, Math.min(1, (now - chart.countInStart) / totalSpan)) * 100);
+    if (pct !== lastTunerBarPct) { lastTunerBarPct = pct; $("tuner-bar").style.width = `${pct}%`; }
+
+    if (now >= chart.endTime && !tune.done) { tune.done = true; finishTuning(); }
+  }
+
+  function finishTuning() {
+    const acc = tuneFinalAccuracy(), r = rankFromAcc(acc), d = tune.district, passed = acc >= 0.6;
+    const rankOrder = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+    closeTuning();
+    if (passed) {
+      const wasNew = !state.captured[d.stem];
+      state.captured[d.stem] = true; state.mutedStems[d.stem] = false;
+      if ((rankOrder[r] || 0) >= (rankOrder[state.ranks[d.stem] || "D"] || 0)) state.ranks[d.stem] = r;
+      saveState(); syncDeckUI(); audio.fx("unlock");
+      burstSparks(d.booth.x, d.booth.y, d.color, 34);
+      ripples.push({ x: d.booth.x, y: d.booth.y, r: 30, maxR: 540, speed: 300, color: d.color, alpha: 0.8 });
+      showToast(
+        wasNew && capturedCount() === STEM_DISTRICTS.length
+          ? `ALL ${STEM_DISTRICTS.length} STEMS CAPTURED — RETURN TO 00.00 FM SPIRE!`
+          : `${wasNew ? "CAPTURED" : "RANKED"} ${d.label} · ${r} (${Math.round(acc * 100)}%)`,
+        wasNew && capturedCount() === STEM_DISTRICTS.length ? 4.5 : 3.2
+      );
+    } else {
+      audio.fx("miss"); showToast(`SIGNAL LOST (${Math.round(acc * 100)}%) — STEP IN TO RETRY`, 3.0);
+    }
+  }
+
+  function burstSparks(x, y, color, count = 20) {
+    for (let i = 0; i < count && particles.length < 180; i++) {
+      const a = Math.random() * Math.PI * 2, spd = 60 + Math.random() * 170;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.65 + Math.random() * 0.55, maxLife: 1.2, color, size: 2.5 + Math.random() * 2.5 });
+    }
+  }
+
+  function launchFinaleDrop(openSleeveAfter = false) {
+    const show = audio.triggerFinaleShow();
+    if (!show) return;
+    finaleShow = { ...show, dropped: false, lastCountdown: -1, openSleeveAfter };
+    showToast("00.00 FM · LOCKING ALL 5 RELAYS…", 3.6);
+  }
+
+  function triggerBroadcast() {
+    state.broadcasted = true;
+    state.victory = true;
+    audio.setVictory(true);
+    for (const d of STEM_DISTRICTS) state.mutedStems[d.stem] = false;
+    saveState(); syncDeckUI();
+    launchFinaleDrop(true);
+  }
+
+  function renderSleeve() {
+    const c = $("sleeve-canvas"), g = c.getContext("2d"), CW = 640, CH = 640;
+    const bg = g.createLinearGradient(0, 0, 0, CH);
+    bg.addColorStop(0, "#100d20"); bg.addColorStop(0.58, "#22193e"); bg.addColorStop(1, "#0b1424");
+    g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
+
+    const mx = 70, my = 112, mw = 500, mh = 360;
+    g.fillStyle = "rgba(10, 8, 22, 0.78)"; g.fillRect(mx, my, mw, mh);
+    g.strokeStyle = "rgba(249,240,219,0.28)"; g.lineWidth = 1.5; g.strokeRect(mx, my, mw, mh);
+
+    const sx = mw / WORLD.w, sy = mh / WORLD.h;
+    g.fillStyle = "rgba(121,216,240,0.2)"; g.fillRect(mx, my + CANAL_Y * sy, mw, (WORLD.h - CANAL_Y) * sy);
+    g.fillStyle = "rgba(110,165,140,0.22)";
+    for (const isl of ISLANDS) g.fillRect(mx + isl.x * sx, my + isl.y * sy, isl.w * sx, isl.h * sy);
+    g.fillStyle = "rgba(255,255,255,0.06)"; for (const r of W.ROADS) g.fillRect(mx + r.x * sx, my + r.y * sy, r.w * sx, r.h * sy);
+    g.fillStyle = "rgba(162,147,171,0.18)"; for (const b of BUILDINGS) g.fillRect(mx + b.x * sx, my + b.y * sy, b.w * sx, b.h * sy);
+
+    const tx = mx + TOWER.x * sx, ty = my + TOWER.y * sy;
+    for (const d of STEM_DISTRICTS) {
+      const bx = mx + d.booth.x * sx, by = my + d.booth.y * sy;
+      if (state.captured[d.stem]) {
+        g.beginPath(); g.moveTo(tx, ty); g.lineTo(bx, by);
+        g.strokeStyle = d.color; g.lineWidth = 2.2; g.stroke();
+      }
+      g.beginPath(); g.arc(bx, by, state.captured[d.stem] ? 7 : 4.5, 0, Math.PI * 2);
+      g.fillStyle = state.captured[d.stem] ? d.color : "rgba(255,255,255,0.2)"; g.fill();
+    }
+    for (const t of FIELD_TAPES) {
+      if (state.tapes[t.id]) { g.fillStyle = t.color; g.fillRect(mx + t.x * sx - 2, my + t.y * sy - 2, 4, 4); }
+    }
+    g.beginPath(); g.arc(tx, ty, 8.5, 0, Math.PI * 2);
+    g.fillStyle = state.broadcasted ? "#ff85bc" : "#f9f0db"; g.fill();
+
+    g.fillStyle = "#bdb2cc"; g.font = "12px ui-monospace, SFMono-Regular, monospace";
+    g.fillText("00.00 FM · PIRATE RADIO CITY", 70, 80);
+    g.fillText(`${BPM} BPM · ${state.shimmer ? "SIDE C SHIMMER" : "SIDE B MINOR"}`, 392, 80);
+    g.fillStyle = "#f9f0db"; g.font = "44px Georgia, serif"; g.fillText("Midnight Broadcast", 70, 524);
+
+    let bx = 70;
+    for (const d of STEM_DISTRICTS) {
+      const cap = !!state.captured[d.stem];
+      g.fillStyle = cap ? d.color : "rgba(255,255,255,0.1)"; g.fillRect(bx, 550, 74, 6);
+      g.fillStyle = cap ? "#f9f0db" : "#786d8a"; g.font = "10.5px ui-monospace, SFMono-Regular, monospace";
+      g.fillText(`${d.label}${cap && state.ranks[d.stem] ? " " + state.ranks[d.stem] : ""}`, bx, 576);
+      bx += 86;
+    }
+    g.fillStyle = "#bdb2cc"; g.font = "11px ui-monospace, SFMono-Regular, monospace";
+    g.fillText(`RELAYS: ${capturedCount()}/${STEM_DISTRICTS.length}  ·  FIELD TAPES: ${tapeCount()}/${FIELD_TAPES.length}  ·  ${state.broadcasted ? "ON AIR" : "TUNING"}`, 70, 610);
+    $("sleeve-drop").hidden = !state.broadcasted;
+    $("sleeve-caption").textContent = state.secretFound
+      ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
+      : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
+  }
+  function openSleeve() { mode = "sleeve"; renderSleeve(); $("sleeve-overlay").hidden = false; $("prompt").hidden = true; }
+  function closeSleeve() { $("sleeve-overlay").hidden = true; mode = "roam"; }
+
+  function enterInterior(quest) {
+    const room = INTERIORS[quest.interiorId];
+    if (!room || warpBusy) return;
+    warpBusy = true;
+    const flash = $("warp-flash"); flash.hidden = false;
+    requestAnimationFrame(() => flash.classList.add("active"));
+    audio.fx("door");
+    setTimeout(() => {
+      activeInterior = room;
+      returnDoor = { x: quest.door.x, y: quest.door.y + 18 };
+      inPlayer.x = room.spawn.x; inPlayer.y = room.spawn.y;
+      inPlayer.vx = 0; inPlayer.vy = 0; inPlayer.facing = -Math.PI / 2;
+      audio.setIndoor(true);
+      $("district-name").textContent = room.name;
+      $("district-dot").style.background = room.color;
+      $("district-dot").style.color = room.color;
+      lastDistrictId = "interior:" + room.id;
+      flash.classList.remove("active");
+      setTimeout(() => { flash.hidden = true; warpBusy = false; }, 200);
+    }, 180);
+  }
+
+  function exitInterior() {
+    if (!activeInterior || warpBusy) return;
+    warpBusy = true;
+    const flash = $("warp-flash"); flash.hidden = false;
+    requestAnimationFrame(() => flash.classList.add("active"));
+    audio.fx("door");
+    setTimeout(() => {
+      activeInterior = null;
+      if (returnDoor) { player.x = returnDoor.x; player.y = returnDoor.y; }
+      audio.setIndoor(false);
+      lastDistrictId = "";
+      flash.classList.remove("active");
+      setTimeout(() => { flash.hidden = true; warpBusy = false; }, 200);
+    }, 180);
+  }
+
+  function resolveInteriorCollisions(room, entity, r) {
+    entity.x = Math.max(28 + r, Math.min(room.w - 28 - r, entity.x));
+    entity.y = Math.max(58 + r, Math.min(room.h - 24 - r, entity.y));
+    for (const p of room.props) {
+      if (p.kind === "board" || p.kind === "gate") continue;
+      const cx = Math.max(p.x, Math.min(entity.x, p.x + p.w));
+      const cy = Math.max(p.y, Math.min(entity.y, p.y + p.h));
+      const dx = entity.x - cx, dy = entity.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 < r * r) {
+        if (d2 > 0.0001) { const d = Math.sqrt(d2); entity.x += (dx / d) * (r - d); entity.y += (dy / d) * (r - d); }
+        else { entity.y = p.y + p.h + r; }
+      }
+    }
+  }
+
+  function honkHorn() {
+    if (vehicle === "car" && playerCar.hornCd <= 0) {
+      playerCar.hornCd = 0.4;
+      audio.fx("horn");
+      ripples.push({ x: playerCar.x, y: playerCar.y, r: 18, maxR: 130, speed: 320, color: "#ffd86b", alpha: 0.6 });
+    } else if (vehicle === "boat" && playerBoat.hornCd <= 0) {
+      playerBoat.hornCd = 0.75;
+      audio.fx("horn", "boat");
+      ripples.push({ x: playerBoat.x, y: playerBoat.y, r: 20, maxR: 210, speed: 240, color: "#79d8f0", alpha: 0.65 });
+    }
+  }
+
+  function resetPlayerTrail(x, y) {
+    player.vx = 0; player.vy = 0; player.bumpVx = 0; player.bumpVy = 0;
+    afterimages.length = 0;
+    for (let i = 0; i < scarf.length; i++) { scarf[i].x = x - Math.cos(player.facing) * i * 2; scarf[i].y = y - 13; }
+  }
+
+  function tryExitCar() {
+    const a = playerCar.angle;
+    const candidates = [
+      { x: playerCar.x + Math.cos(a + Math.PI / 2) * 34, y: playerCar.y + Math.sin(a + Math.PI / 2) * 34 },
+      { x: playerCar.x + Math.cos(a - Math.PI / 2) * 34, y: playerCar.y + Math.sin(a - Math.PI / 2) * 34 },
+      { x: playerCar.x - Math.cos(a) * 38, y: playerCar.y - Math.sin(a) * 38 },
+      { x: playerCar.x + Math.cos(a) * 38, y: playerCar.y + Math.sin(a) * 38 },
+    ];
+    let chosen = null;
+    for (const cand of candidates) {
+      if (!W.pointOnDeck(cand.x, cand.y)) continue;
+      const test = { x: cand.x, y: cand.y };
+      resolveCircleCollisions(test, player.r);
+      if (Math.hypot(test.x - cand.x, test.y - cand.y) < 3 && W.pointOnDeck(test.x, test.y)) {
+        chosen = test; break;
+      }
+    }
+    if (!chosen) { chosen = { x: playerCar.x, y: playerCar.y }; resolveCircleCollisions(chosen, player.r); }
+    vehicle = null;
+    playerCar.speed = 0; playerCar.boost = 0;
+    player.x = chosen.x; player.y = chosen.y;
+    resetPlayerTrail(player.x, player.y);
+    audio.fx("door");
+  }
+
+  function tryExitBoat() {
+    const dockAt = (x, y, label) => {
+      vehicle = null;
+      playerBoat.speed = 0; playerBoat.boost = 0;
+      player.x = x; player.y = y;
+      resolveCircleCollisions(player, player.r);
+      resetPlayerTrail(player.x, player.y);
+      audio.fx("door"); showToast(label, 1.8); return true;
+    };
+    if (playerBoat.y <= CANAL_Y + 95) return dockAt(playerBoat.x, CANAL_Y - 26, "DOCKED AT BOARDWALK");
+    for (const [pr, name] of [[PIER, "CENTRAL PIER"], [WEST_PIER, "WEST GANTRY PIER"]]) {
+      if (playerBoat.x >= pr.x - 65 && playerBoat.x <= pr.x + pr.w + 75 &&
+          playerBoat.y >= pr.y - 25 && playerBoat.y <= pr.y + pr.h + 45) {
+        const edgeX = playerBoat.x < pr.x + pr.w / 2 ? pr.x + 36 : pr.x + pr.w - 36;
+        return dockAt(edgeX, Math.max(pr.y + 42, Math.min(pr.y + pr.h - 42, playerBoat.y)), `DOCKED AT ${name}`);
+      }
+    }
+    for (const isl of ISLANDS) {
+      if (playerBoat.x >= isl.x - 105 && playerBoat.x <= isl.x + isl.w + 105 &&
+          playerBoat.y >= isl.y - 105 && playerBoat.y <= isl.y + isl.h + 105) {
+        return dockAt(
+          Math.max(isl.x + 32, Math.min(isl.x + isl.w - 32, playerBoat.x)),
+          Math.max(isl.y + 32, Math.min(isl.y + isl.h - 32, playerBoat.y)),
+          `LANDED ON ${(isl.name || "ISLAND").toUpperCase()}`
+        );
+      }
+    }
+    showToast("PULL UP TO A PIER, SEAWALL, OR ANY ISLAND TO DOCK!", 2.2);
+    return false;
+  }
+
+  function findNearby() {
+    // Inside drivable vehicle -> prompt shows quick exit!
+    if (vehicle === "car") {
+      return { type: "exitCar", target: playerCar, key: "E", text: "Exit cruiser (H horn · Shift nitro)" };
+    }
+    if (vehicle === "boat") {
+      return { type: "exitBoat", target: playerBoat, key: "E", text: "Dock launch (H foghorn · Shift boost)" };
+    }
+    // Inside a building room (supports MULTIPLE simultaneous quests in the same shop!)
+    if (activeInterior) {
+      const roomSteps = activeInteriorSteps(activeInterior.id);
+      for (const rs of roomSteps) {
+        if (Math.hypot(inPlayer.x - rs.step.x, inPlayer.y - rs.step.y) < 58) {
+          return { type: "roomStep", target: rs, key: "E", text: rs.step.prompt };
+        }
+      }
+      if (Math.hypot(inPlayer.x - activeInterior.exit.x, inPlayer.y - activeInterior.exit.y) < 52) {
+        return { type: "exit", target: activeInterior, key: "E", text: "Exit to street" };
+      }
+      return null;
+    }
+    if (!state.secretFound && Math.hypot(player.x - SECRET_CASSETTE.x, player.y - SECRET_CASSETTE.y) < 58) {
+      return { type: "secret", target: SECRET_CASSETTE, key: "E", text: "Pick up hidden Side C cassette" };
+    }
+    // Active outdoor quest landmarks (Lighthouse Island salvage, Rim Amphitheater mirror node!)
+    for (const q of QUESTS) {
+      const a = activeStep(q);
+      if (a && a.step.type === "outdoor" && Math.hypot(player.x - a.step.x, player.y - a.step.y) < 58) {
+        return { type: "outdoorStep", target: { quest: q, ...a }, key: "E", text: a.step.prompt };
+      }
+    }
+    // Discoverable outer-world landmark beacons
+    if (LANDMARKS) {
+      for (const lm of LANDMARKS) {
+        if (!state.landmarks[lm.id] && Math.hypot(player.x - lm.x, player.y - lm.y) < 76) {
+          return { type: "landmark", target: lm, key: "E", text: `Discover ${lm.label}` };
+        }
+      }
+    }
+    // Drivable Neon Cruiser car
+    if (Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 62) {
+      return { type: "enterCar", target: playerCar, key: "E", text: "Drive Neon Cruiser" };
+    }
+    // Drivable Harbor Launch boat (accessible from pier/seawall/island!)
+    if (Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < 96) {
+      return { type: "enterBoat", target: playerBoat, key: "E", text: "Pilot Harbor Launch" };
+    }
+    // Enterable building doorways
+    for (const q of QUESTS) {
+      if (Math.hypot(player.x - q.door.x, player.y - q.door.y) < 42) {
+        const star = questTargetsDoor(q.interiorId) ? " ★" : "";
+        return { type: "door", target: q, key: "E", text: `Enter ${q.door.label}${star}` };
+      }
+    }
+    for (const d of STEM_DISTRICTS) {
+      if (Math.hypot(player.x - d.booth.x, player.y - d.booth.y) < d.booth.r + 36) {
+        const powered = isRelayPowered(d.stem);
+        const q = questForStem(d.stem);
+        if (!powered && q) {
+          const a = activeStep(q);
+          return {
+            type: state.quests[d.stem] === "hasItem" ? "powerup" : "offline",
+            target: q, key: "E",
+            text: state.quests[d.stem] === "hasItem"
+              ? `Install ${q.itemName} to power ${d.label}`
+              : (a ? `Offline · ${a.step.hint}` : `Offline · Talk to ${q.npc}`),
+          };
+        }
+        return { type: "booth", target: d, key: "E", text: state.captured[d.stem] ? `Replay ${d.label} (${state.ranks[d.stem] || "C"})` : `Tune ${d.label} relay` };
+      }
+    }
+    if (Math.hypot(player.x - TOWER.x, player.y - TOWER.y) < TOWER.interactR) {
+      if (capturedCount() === STEM_DISTRICTS.length && !state.broadcasted) return { type: "tower", target: TOWER, key: "E", text: `Go LIVE · Broadcast all ${STEM_DISTRICTS.length} stems` };
+      if (state.broadcasted) return { type: "sleeve", target: TOWER, key: "E", text: "View city mixtape sleeve" };
+    }
+    for (const p of SUBWAY_PORTALS) {
+      if (Math.hypot(player.x - p.x, player.y - p.y) < p.r + 34) {
+        const dest = SUBWAY_PORTALS.find((o) => o.id === p.to);
+        return { type: "portal", target: p, key: "E", text: `Ride subway → ${dest ? dest.name : "next"}` };
+      }
+    }
+    if (Math.hypot(player.x - CAT.x, player.y - CAT.y) < 56) {
+      return { type: "cat", target: CAT, key: "E", text: `Pet ${CAT.name}` };
+    }
+    for (const n of NPCS) {
+      if (Math.hypot(player.x - n.x, player.y - n.y) < 64) {
+        const hits = activeNpcSteps(n.name);
+        if (hits.length) {
+          return { type: "npc", target: n, key: "E", text: hits[0].step.prompt };
+        }
+        const ownQ = questForNpc(n.name);
+        const promptLabel = (ownQ && (state.quests[ownQ.stem] || "idle") === "idle")
+          ? `Quest: ${n.name} (${ownQ.stem.toUpperCase()})`
+          : `Talk to ${n.name}`;
+        return { type: "npc", target: n, key: "E", text: promptLabel };
+      }
+    }
+    return null;
+  }
+
+  function powerOnRelay(q) {
+    state.quests[q.stem] = "powered";
+    state.questProgress[q.stem] = q.steps.length - 1;
+    const d = STEM_DISTRICTS.find((dd) => dd.stem === q.stem);
+    saveState(); syncDeckUI();
+    audio.fx("poweron");
+    if (d) {
+      burstSparks(d.booth.x, d.booth.y, d.color, 36);
+      ripples.push({ x: d.booth.x, y: d.booth.y, r: 24, maxR: 480, speed: 260, color: d.color, alpha: 0.78 });
+      showToast(`${d.label} RELAY ONLINE! Step onto the booth to tune it!`, 4.0);
+    }
+  }
+
+  function interact() {
+    if (mode !== "roam" || !nearby) return;
+    if (nearby.type === "enterCar") {
+      vehicle = "car"; playerCar.speed = 0; resetPlayerTrail(playerCar.x, playerCar.y); audio.fx("door");
+      showToast("DRIVING CRUISER · WASD steer · Shift nitro · H horn · E exit", 3.0);
+    } else if (nearby.type === "exitCar") {
+      tryExitCar();
+    } else if (nearby.type === "enterBoat") {
+      vehicle = "boat"; playerBoat.speed = 0; resetPlayerTrail(playerBoat.x, playerBoat.y); audio.fx("door");
+      showToast("SAILING LAUNCH · WASD steer · Shift boost · H foghorn · E dock", 3.2);
+    } else if (nearby.type === "exitBoat") {
+      tryExitBoat();
+    } else if (nearby.type === "landmark") {
+      const lm = nearby.target;
+      state.landmarks[lm.id] = true; saveState(); audio.fx("item");
+      burstSparks(lm.x, lm.y, lm.color, 30);
+      ripples.push({ x: lm.x, y: lm.y, r: 20, maxR: 280, speed: 240, color: lm.color, alpha: 0.72 });
+      const n = Object.keys(state.landmarks).length;
+      showToast(`DISCOVERED ${n}/${LANDMARKS.length} · ${lm.label.toUpperCase()} — ${lm.note}`, 4.2);
+    } else if (nearby.type === "door") enterInterior(nearby.target);
+    else if (nearby.type === "exit") exitInterior();
+    else if (nearby.type === "roomStep") {
+      advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
+    } else if (nearby.type === "outdoorStep") {
+      advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
+    } else if (nearby.type === "powerup") {
+      powerOnRelay(nearby.target);
+    } else if (nearby.type === "offline") {
+      const q = nearby.target;
+      if ((state.quests[q.stem] || "idle") === "idle") {
+        state.quests[q.stem] = "active";
+        state.questProgress[q.stem] = 0;
+        saveState(); syncDeckUI();
+      }
+      audio.fx("toggle");
+      const a = activeStep(q);
+      showDialogue(q.npc, a ? `${a.step.hint}.` : q.activeLine);
+    } else if (nearby.type === "booth") startTuning(nearby.target);
+    else if (nearby.type === "tower") triggerBroadcast();
+    else if (nearby.type === "sleeve") openSleeve();
+    else if (nearby.type === "portal") warpSubway(nearby.target);
+    else if (nearby.type === "npc") {
+      const n = nearby.target;
+      const hits = activeNpcSteps(n.name);
+      const ownQ = questForNpc(n.name);
+      if (hits.length) {
+        const hit = hits[0];
+        if (hit.step.type === "turnIn") {
+          showDialogue(n.name, hit.quest.turnInLine);
+          powerOnRelay(hit.quest);
+        } else {
+          advanceQuest(hit.quest, n.x, n.y);
+          if (ownQ && (state.quests[ownQ.stem] || "idle") === "idle") {
+            showToast(`Talk to ${n.name} again to start the ${ownQ.stem.toUpperCase()} relay quest!`, 3.2);
+          }
+        }
+      } else if (ownQ && (state.quests[ownQ.stem] || "idle") === "idle") {
+        audio.fx("toggle");
+        showDialogue(n.name, ownQ.startLine);
+        state.quests[ownQ.stem] = "active";
+        state.questProgress[ownQ.stem] = 0;
+        saveState(); syncDeckUI();
+      } else {
+        audio.fx("toggle");
+        showDialogue(n.name, pickDialogue(n));
+      }
+    } else if (nearby.type === "cat") {
+      catPurr = 1.8; audio.fx("cat");
+      burstSparks(CAT.x, CAT.y - 10, "#ffbd80", 12);
+      showDialogue(CAT.name, pickDialogue(CAT));
+    } else if (nearby.type === "secret") {
+      state.secretFound = true; state.shimmer = true;
+      audio.setShimmer(true); saveState(); syncDeckUI(); audio.fx("broadcast");
+      burstSparks(SECRET_CASSETTE.x, SECRET_CASSETTE.y, "#91e9ed", 40);
+      showToast("FOUND SECRET SIDE C CASSETTE · SHIMMER CHORDS UNLOCKED!", 4.2);
+    }
+  }
+
+  function update(dt) {
+    audio.tickMeters(dt);
+    fpsFrames++; fpsAcc += dt;
+    if (fpsAcc >= 0.5) {
+      fpsValue = Math.round(fpsFrames / fpsAcc); fpsFrames = 0; fpsAcc = 0;
+      if (state.showFps) $("fps-chip").textContent = `${fpsValue} FPS`;
+    }
+
+    // Interactive cars: brake + harmonic horn when player enters lane, gentle bumper knockback on contact!
+    if (player.bumpCooldown > 0) player.bumpCooldown = Math.max(0, player.bumpCooldown - dt);
+    if (camShake > 0) camShake = Math.max(0, camShake - dt * 3.8);
+    for (const c of CARS) {
+      if (c.hornTimer > 0) c.hornTimer = Math.max(0, c.hornTimer - dt);
+      const ahead = (player.x - c.x) * c.dir;
+      const dy = Math.abs(player.y - c.y);
+      const hw = c.kind === "van" ? 25 : 20;
+      const playerNear = !activeInterior && mode === "roam" && vehicle !== "boat" && dy < 32 && ahead > hw && ahead < 165;
+      const carAhead = (playerCar.x - c.x) * c.dir;
+      const parkedNear = vehicle !== "car" && Math.abs(playerCar.y - c.y) < 32 && carAhead > hw && carAhead < 165;
+      c.braking = playerNear || parkedNear;
+      const effSpeed = c.braking ? c.speed * 0.34 : c.speed;
+      if (playerNear && (!c.hornTimer || c.hornTimer <= 0)) {
+        c.hornTimer = 1.8;
+        audio.fx("horn");
+      }
+      c.x += c.dir * effSpeed * dt;
+      if (c.dir > 0 && c.x > WORLD.w + 150) c.x = -150;
+      if (c.dir < 0 && c.x < -150) c.x = WORLD.w + 150;
+
+      // Bumper collision knockback (pushes safely perpendicular out of lane!)
+      if (!activeInterior && mode === "roam" && vehicle !== "boat" && player.bumpCooldown <= 0 &&
+          Math.abs(player.x - c.x) < hw + (vehicle === "car" ? 22 : player.r - 2) &&
+          Math.abs(player.y - c.y) < (vehicle === "car" ? 22 : 19 + player.r * 0.45)) {
+        const pushDirY = player.y >= c.y ? 1 : -1;
+        player.bumpCooldown = 0.65;
+        player.bumpHits++;
+        camShake = 0.85;
+        audio.fx("bump");
+        burstSparks(player.x, player.y, "#ffd86b", 12);
+        if (vehicle === "car") {
+          playerCar.speed = -playerCar.speed * 0.35;
+          playerCar.x += c.dir * 10;
+          playerCar.y += pushDirY * 18;
+          resolveCircleCollisions(playerCar, 20);
+          player.x = playerCar.x; player.y = playerCar.y;
+          showToast("BUMP! WATCH TRAFFIC!", 1.8);
+        } else {
+          player.bumpVx = c.dir * 260;
+          player.bumpVy = pushDirY * 360;
+          showToast(player.bumpHits % 2 === 1 ? "WHOA! WATCH THE LANE!" : "TIP: USE CROSSWALKS OR SHIFT-DASH!", 2.2);
+        }
+      }
+    }
+
+    for (const p of PEDESTRIANS) {
+      const len = Math.hypot(p.x1 - p.x0, p.y1 - p.y0) || 1;
+      const prevT = p.t;
+      p.t += (p.speed / len) * dt;
+      if (p.t > 2) p.t -= 2;
+      const u = p.t <= 1 ? p.t : 2 - p.t;
+      p.dir = p.t <= 1 ? 1 : -1;
+      p.x = p.x0 + (p.x1 - p.x0) * u;
+      p.y = p.y0 + (p.y1 - p.y0) * u;
+      p.walk = (p.walk || 0) + dt * 7;
+      void prevT;
+    }
+
+    if (train.active) {
+      train.x += 460 * dt;
+      if (train.x > TRAIN_TRACKS[0].x1 + 380) { train.active = false; train.timer = 13 + Math.random() * 5; }
+    } else if ((train.timer -= dt) <= 0) {
+      train.active = true; train.x = TRAIN_TRACKS[0].x0 - 340;
+    }
+
+    if (!reduceMotion && !state.eco) {
+      for (const r of rain) {
+        r.x -= r.speed * 0.18 * dt; r.y += r.speed * dt;
+        if (r.y > vh + 24) { r.y = -24; r.x = Math.random() * (vw + 160); }
+        if (r.x < -24) r.x = vw + 24;
+      }
+      for (const sp of rainSplashes) {
+        sp.t += dt;
+        if (sp.t >= sp.max) { sp.t = 0; sp.x = Math.random() * vw; sp.y = Math.random() * vh; }
+      }
+      for (const pt of petals) {
+        pt.x += (pt.vx + Math.sin(pt.phase + performance.now() * 0.002) * 14) * dt;
+        pt.y += pt.vy * dt;
+        if (pt.x > vw + 16) pt.x = -16;
+        if (pt.y > vh + 16) { pt.y = -16; pt.x = Math.random() * vw; }
+      }
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      if ((ripples[i].r += ripples[i].speed * dt) >= ripples[i].maxR) ripples.splice(i, 1);
+    }
+    for (let i = steam.length - 1; i >= 0; i--) {
+      const st = steam[i]; st.x += st.vx * dt; st.y += st.vy * dt; st.r += 11 * dt;
+      if ((st.life -= dt) <= 0) steam.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= Math.exp(-dt * 2.2); p.vy *= Math.exp(-dt * 2.2);
+      if ((p.life -= dt) <= 0) particles.splice(i, 1);
+    }
+    for (let i = afterimages.length - 1; i >= 0; i--) {
+      if ((afterimages[i].life -= dt) <= 0) afterimages.splice(i, 1);
+    }
+    for (let i = stepDust.length - 1; i >= 0; i--) {
+      stepDust[i].x += stepDust[i].vx * dt; stepDust[i].y += stepDust[i].vy * dt;
+      if ((stepDust[i].life -= dt) <= 0) stepDust.splice(i, 1);
+    }
+    for (let i = wakes.length - 1; i >= 0; i--) {
+      wakes[i].r += 34 * dt;
+      if ((wakes[i].life -= dt) <= 0) wakes.splice(i, 1);
+    }
+    for (let i = tireGlows.length - 1; i >= 0; i--) {
+      if ((tireGlows[i].life -= dt) <= 0) tireGlows.splice(i, 1);
+    }
+    if (playerCar.hornCd > 0) playerCar.hornCd = Math.max(0, playerCar.hornCd - dt);
+    if (playerBoat.hornCd > 0) playerBoat.hornCd = Math.max(0, playerBoat.hornCd - dt);
+    // Damped spring recoil for bumped moored boats!
+    for (const bt of BOATS) {
+      bt.vx = (bt.vx || 0) + (-(bt.ox || 0) * 18 - (bt.vx || 0) * 4.5) * dt;
+      bt.vy = (bt.vy || 0) + (-(bt.oy || 0) * 18 - (bt.vy || 0) * 4.5) * dt;
+      bt.ox = (bt.ox || 0) + bt.vx * dt;
+      bt.oy = (bt.oy || 0) + bt.vy * dt;
+    }
+
+    if (toastTimer > 0 && (toastTimer -= dt) <= 0) $("toast").hidden = true;
+    if (dialogueTimer > 0 && (dialogueTimer -= dt) <= 0) $("dialogue").hidden = true;
+    if (finalePulse > 0) finalePulse = Math.max(0, finalePulse - dt * 0.6);
+    if (catPurr > 0) catPurr = Math.max(0, catPurr - dt);
+
+    if (mode === "roam" && activeInterior) {
+      // Interior room walking & collisions
+      let ix = 0, iy = 0;
+      if (keys.has("w") || keys.has("arrowup")) iy -= 1;
+      if (keys.has("s") || keys.has("arrowdown")) iy += 1;
+      if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
+      if (keys.has("d") || keys.has("arrowright")) ix += 1;
+      if (touchVec.active) { ix += touchVec.x; iy += touchVec.y; }
+      const mag = Math.hypot(ix, iy);
+      if (mag > 0.05) {
+        inPlayer.vx = (ix / Math.max(1, mag)) * 225;
+        inPlayer.vy = (iy / Math.max(1, mag)) * 225;
+        inPlayer.facing = Math.atan2(inPlayer.vy, inPlayer.vx);
+        inPlayer.walkPhase += dt * 11;
+        inPlayer.stepTimer -= dt;
+        if (inPlayer.stepTimer <= 0) { inPlayer.stepTimer = 0.28; audio.fx("step"); }
+      } else {
+        inPlayer.vx *= Math.exp(-dt * 14);
+        inPlayer.vy *= Math.exp(-dt * 14);
+      }
+      inPlayer.x += inPlayer.vx * dt;
+      inPlayer.y += inPlayer.vy * dt;
+      resolveInteriorCollisions(activeInterior, inPlayer, inPlayer.r);
+
+      nearby = findNearby();
+      if (nearby) {
+        $("prompt").hidden = false;
+        $("prompt-key").textContent = nearby.key;
+        $("prompt-text").textContent = nearby.text;
+      } else {
+        $("prompt").hidden = true;
+      }
+    } else if (mode === "roam" && vehicle === "car") {
+      // Smooth arcade top-down Neon Cruiser driving physics!
+      if (playerCar.boost > 0) playerCar.boost = Math.max(0, playerCar.boost - dt);
+      const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
+      const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
+      const maxSpd = playerCar.boost > 0 ? 640 : 450;
+      if (Math.abs(accel) > 0.05) playerCar.speed += accel * 680 * dt;
+      else playerCar.speed *= Math.exp(-dt * 4.2);
+      playerCar.speed = Math.max(-180, Math.min(maxSpd, playerCar.speed));
+      if (Math.abs(playerCar.speed) > 12) {
+        const dirSign = playerCar.speed >= 0 ? 1 : -1;
+        playerCar.angle += steer * 3.1 * dirSign * Math.min(1, Math.abs(playerCar.speed) / 140) * dt;
+      }
+      const prevX = playerCar.x, prevY = playerCar.y;
+      playerCar.x += Math.cos(playerCar.angle) * playerCar.speed * dt;
+      playerCar.y += Math.sin(playerCar.angle) * playerCar.speed * dt;
+      resolveCircleCollisions(playerCar, 20);
+      const movedCar = Math.hypot(playerCar.x - prevX, playerCar.y - prevY);
+      if (movedCar < Math.abs(playerCar.speed * dt) * 0.35) {
+        // Gentle rail slide instead of wedging dead on narrow bridges
+        playerCar.speed *= 0.72;
+        if (Math.abs(steer) < 0.05) playerCar.angle += (playerCar.x > WORLD.w / 2 ? -0.4 : 0.4) * dt;
+      }
+      player.x = playerCar.x; player.y = playerCar.y; player.facing = playerCar.angle;
+      player.vx = Math.cos(playerCar.angle) * playerCar.speed;
+      player.vy = Math.sin(playerCar.angle) * playerCar.speed;
+      for (const s of scarf) { s.x = playerCar.x; s.y = playerCar.y - 12; }
+      if (playerCar.boost > 0 && tireGlows.length < 40) {
+        tireGlows.push({ x: playerCar.x - Math.cos(playerCar.angle) * 20, y: playerCar.y - Math.sin(playerCar.angle) * 20, life: 0.4, max: 0.4 });
+      }
+      for (const ft of FIELD_TAPES) {
+        if (state.tapes[ft.id]) continue;
+        if (Math.hypot(player.x - ft.x, player.y - ft.y) < 42) collectFieldTape(ft);
+      }
+      const curD = currentDistrict(player.x, player.y);
+      if (curD.id !== lastDistrictId) {
+        lastDistrictId = curD.id;
+        $("district-name").textContent = curD.name;
+        $("district-dot").style.background = curD.color;
+        $("district-dot").style.color = curD.color;
+      }
+      nearby = findNearby();
+      if (nearby) { $("prompt").hidden = false; $("prompt-key").textContent = nearby.key; $("prompt-text").textContent = nearby.text; }
+      else { $("prompt").hidden = true; }
+    } else if (mode === "roam" && vehicle === "boat") {
+      // Silky gliding Harbor Launch sailing physics across the Grand Neon Canal!
+      if (playerBoat.boost > 0) playerBoat.boost = Math.max(0, playerBoat.boost - dt);
+      const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
+      const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
+      const maxSpd = playerBoat.boost > 0 ? 440 : 300;
+      if (Math.abs(accel) > 0.05) playerBoat.speed += accel * 420 * dt;
+      else playerBoat.speed *= Math.exp(-dt * 2.1);
+      playerBoat.speed = Math.max(-130, Math.min(maxSpd, playerBoat.speed));
+      playerBoat.angle += steer * 2.5 * dt;
+      playerBoat.x += Math.cos(playerBoat.angle) * playerBoat.speed * dt;
+      playerBoat.y += Math.sin(playerBoat.angle) * playerBoat.speed * dt;
+      // Keep boat strictly inside navigable harbor water (glides under all 5 bridges!)
+      playerBoat.x = Math.max(48, Math.min(WORLD.w - 48, playerBoat.x));
+      playerBoat.y = Math.max(CANAL_Y + 26, Math.min(WORLD.h - 32, playerBoat.y));
+      const dockBoxes = [
+        { x: PIER.x - 16, y: PIER.y, w: PIER.w + 32, h: PIER.h + 14 },
+        { x: WEST_PIER.x - 16, y: WEST_PIER.y, w: WEST_PIER.w + 32, h: WEST_PIER.h + 14 },
+        ...ISLANDS.map((isl) => ({ x: isl.x - 16, y: isl.y - 16, w: isl.w + 32, h: isl.h + 32 })),
+      ];
+      for (const box of dockBoxes) {
+        const cx = Math.max(box.x, Math.min(playerBoat.x, box.x + box.w));
+        const cy = Math.max(box.y, Math.min(playerBoat.y, box.y + box.h));
+        const dx = playerBoat.x - cx, dy = playerBoat.y - cy, d2 = dx * dx + dy * dy;
+        if (d2 < 24 * 24) {
+          if (d2 > 0.01) { const d = Math.sqrt(d2); playerBoat.x += (dx / d) * (24 - d); playerBoat.y += (dy / d) * (24 - d); }
+          else { playerBoat.y = box.y + box.h + 24; }
+          playerBoat.speed *= 0.45;
+        }
+      }
+      // Solid boat-vs-boat collision with moored canal boats!
+      for (const bt of BOATS) {
+        const bx = bt.x + (bt.ox || 0), by = bt.y + (bt.oy || 0);
+        const dx = playerBoat.x - bx, dy = playerBoat.y - by;
+        const d = Math.hypot(dx, dy);
+        const minD = 44;
+        if (d < minD) {
+          const nx = d > 0.01 ? dx / d : 1, ny = d > 0.01 ? dy / d : 0;
+          const overlap = minD - d;
+          playerBoat.x += nx * overlap;
+          playerBoat.y += ny * overlap;
+          const impact = Math.max(40, Math.abs(playerBoat.speed));
+          bt.vx = (bt.vx || 0) - nx * impact * 0.55;
+          bt.vy = (bt.vy || 0) - ny * impact * 0.55;
+          playerBoat.speed *= -0.3;
+          if (player.bumpCooldown <= 0) {
+            player.bumpCooldown = 0.5;
+            camShake = 0.45;
+            audio.fx("bump");
+            wakes.push({ x: (playerBoat.x + bx) / 2, y: (playerBoat.y + by) / 2, r: 10, life: 0.65, max: 0.65 });
+            burstSparks((playerBoat.x + bx) / 2, (playerBoat.y + by) / 2, bt.c, 10);
+            showToast("WATCH THE MOORED BOATS!", 1.8);
+          }
+        }
+      }
+      player.x = playerBoat.x; player.y = playerBoat.y; player.facing = playerBoat.angle;
+      player.vx = Math.cos(playerBoat.angle) * playerBoat.speed;
+      player.vy = Math.sin(playerBoat.angle) * playerBoat.speed;
+      for (const s of scarf) { s.x = playerBoat.x; s.y = playerBoat.y - 12; }
+      if (Math.abs(playerBoat.speed) > 45 && wakes.length < 36 && Math.random() < 0.4) {
+        wakes.push({ x: playerBoat.x - Math.cos(playerBoat.angle) * 22, y: playerBoat.y - Math.sin(playerBoat.angle) * 22, r: 8, life: 0.7, max: 0.7 });
+      }
+      const curD = currentDistrict(player.x, player.y);
+      if (curD.id !== lastDistrictId) {
+        lastDistrictId = curD.id;
+        $("district-name").textContent = curD.name;
+        $("district-dot").style.background = curD.color;
+        $("district-dot").style.color = curD.color;
+      }
+      nearby = findNearby();
+      if (nearby) { $("prompt").hidden = false; $("prompt-key").textContent = nearby.key; $("prompt-text").textContent = nearby.text; }
+      else { $("prompt").hidden = true; }
+    } else if (mode === "roam") {
+      if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      if (player.dashTime > 0) {
+        player.dashTime = Math.max(0, player.dashTime - dt);
+        if (afterimages.length < 18) {
+          afterimages.push({ x: player.x, y: player.y, life: 0.24, max: 0.24, c: player.syncDash ? "#d4ee91" : "#ff85bc" });
+        }
+      }
+
+      let ix = 0, iy = 0;
+      if (keys.has("w") || keys.has("arrowup")) iy -= 1;
+      if (keys.has("s") || keys.has("arrowdown")) iy += 1;
+      if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
+      if (keys.has("d") || keys.has("arrowright")) ix += 1;
+      if (touchVec.active) { ix += touchVec.x; iy += touchVec.y; }
+
+      const mag = Math.hypot(ix, iy);
+      const speed = player.dashTime > 0 ? (player.syncDash ? 540 : 470) : 290;
+      if (mag > 0.05) {
+        const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
+        player.vx = nx * speed; player.vy = ny * speed;
+        player.facing = Math.atan2(ny, nx);
+        player.walkPhase += dt * (player.dashTime > 0 ? 18 : 11);
+        player.stepTimer -= dt;
+        if (player.stepTimer <= 0 && player.dashTime <= 0) {
+          player.stepTimer = 0.25; audio.fx("step");
+          if (stepDust.length < 16) stepDust.push({ x: player.x, y: player.y + 2, vx: -nx * 18 + (Math.random() - 0.5) * 18, vy: -ny * 18, life: 0.34, max: 0.34 });
+        }
+      } else {
+        player.vx *= Math.exp(-dt * 14); player.vy *= Math.exp(-dt * 14);
+      }
+
+      // Decay bumper knockback smoothly
+      player.x += (player.vx + player.bumpVx) * dt;
+      player.y += (player.vy + player.bumpVy) * dt;
+      player.bumpVx *= Math.exp(-dt * 9);
+      player.bumpVy *= Math.exp(-dt * 9);
+      resolveCircleCollisions(player, player.r);
+
+      for (const ft of FIELD_TAPES) {
+        if (state.tapes[ft.id]) continue;
+        if (Math.hypot(player.x - ft.x, player.y - ft.y) < 36) collectFieldTape(ft);
+      }
+
+      // Silky 10-node wind-fluttering scarf physics ribbon!
+      const nowSec = performance.now() / 1000;
+      const spdMag = Math.hypot(player.vx, player.vy);
+      const perpX = -Math.sin(player.facing), perpY = Math.cos(player.facing);
+      scarf[0].x = player.x - Math.cos(player.facing) * 5;
+      scarf[0].y = player.y - 14 - Math.sin(player.facing) * 3;
+      for (let i = 1; i < scarf.length; i++) {
+        const wave = Math.sin(nowSec * (spdMag > 20 ? 11 : 4.2) - i * 0.72) * (1.2 + i * 0.38);
+        const targetX = scarf[i - 1].x - Math.cos(player.facing) * 3.2 + perpX * wave * 0.32;
+        const targetY = scarf[i - 1].y - Math.sin(player.facing) * 2.1 + perpY * wave * 0.25 + (spdMag < 20 ? 0.8 : 0);
+        const pull = Math.min(1, dt * (spdMag > 20 ? 22 : 12));
+        scarf[i].x += (targetX - scarf[i].x) * pull;
+        scarf[i].y += (targetY - scarf[i].y) * pull;
+        // Clamp max segment length so the scarf stays crisp (~38px) instead of stretching long
+        const dx = scarf[i].x - scarf[i - 1].x, dy = scarf[i].y - scarf[i - 1].y, d = Math.hypot(dx, dy);
+        if (d > 4.6) { scarf[i].x = scarf[i - 1].x + (dx / d) * 4.6; scarf[i].y = scarf[i - 1].y + (dy / d) * 4.6; }
+      }
+
+      const curD = currentDistrict(player.x, player.y);
+      if (curD.id !== lastDistrictId) {
+        lastDistrictId = curD.id;
+        $("district-name").textContent = curD.name;
+        $("district-dot").style.background = curD.color;
+        $("district-dot").style.color = curD.color;
+      }
+
+      nearby = findNearby();
+      if (nearby) {
+        $("prompt").hidden = false;
+        $("prompt-key").textContent = nearby.key;
+        $("prompt-text").textContent = nearby.text;
+      } else {
+        $("prompt").hidden = true;
+      }
+    } else if (mode === "title") {
+      const t = performance.now() / 1000;
+      cam.x = TOWER.x + Math.sin(t * 0.16) * 200;
+      cam.y = TOWER.y + Math.cos(t * 0.12) * 140;
+    } else if (mode === "tune") {
+      updateAndRenderTuning(dt);
+    }
+
+    if (mode !== "title") {
+      const lookX = mode === "roam" ? player.vx * 0.18 : 0;
+      const lookY = mode === "roam" ? player.vy * 0.18 : 0;
+      const tx = Math.max(vw * 0.5, Math.min(WORLD.w - vw * 0.5, player.x + lookX));
+      const ty = Math.max(vh * 0.5 - 56, Math.min(WORLD.h - vh * 0.5 + 98, player.y + lookY));
+      cam.x += ((WORLD.w < vw ? WORLD.w * 0.5 : tx) - cam.x) * Math.min(1, dt * 7);
+      cam.y += ((WORLD.h < vh ? WORLD.h * 0.5 : ty) - cam.y) * Math.min(1, dt * 7);
+    }
+
+    for (const ref of stemSlotRefs) {
+      const val = Math.round(Math.max(0, Math.min(1, audio.stemMeters[ref.stem] * (audio.stemLevels[ref.stem] || 0))) * 100) / 100;
+      if (val !== ref.lastScale) { ref.lastScale = val; ref.vuEl.style.transform = `scaleX(${val})`; }
+    }
+
+    // Drive Finale Build & Drop choreography strictly on the Web Audio clock!
+    if (finaleShow) {
+      const nowA = audio.currentTime;
+      if (!finaleShow.dropped) {
+        const rem = (finaleShow.dropTime - nowA) / BEAT;
+        if (rem <= 4.05 && rem > 0.05) {
+          const n = Math.ceil(rem);
+          if (n !== finaleShow.lastCountdown) {
+            finaleShow.lastCountdown = n;
+            showToast(`GOING LIVE IN ${n}…`, 0.9);
+          }
+        }
+        if (nowA >= finaleShow.dropTime) {
+          finaleShow.dropped = true;
+          finalePulse = 1.6;
+          showToast("★ ON AIR · 00.00 FM ENCORE LIVE ★", 4.5);
+          // Massive multi-color harmonic wave explosion from spire!
+          for (const d of STEM_DISTRICTS) {
+            ripples.push({ x: TOWER.x, y: TOWER.y, r: 40, maxR: 1100, speed: 340 + d.index * 55, color: d.color, alpha: 0.85 });
+            burstSparks(TOWER.x, TOWER.y - 120, d.color, 26);
+          }
+        }
+      } else if (nowA >= finaleShow.endTime) {
+        const shouldOpen = finaleShow.openSleeveAfter;
+        finaleShow = null;
+        if (shouldOpen && mode === "roam") openSleeve();
+      }
+    }
+
+    // Dirty-checked 16-bar song position & section chip (VERSE / LIFT / CHORUS / BREAK)
+    if (audio.running) {
+      const ci = audio.clockInfo();
+      const secLabel = state.broadcasted ? `ENCORE · ${ci.section.toUpperCase()}` : ci.section.toUpperCase();
+      const chipText = `${BPM} BPM · B${ci.loopBar + 1}/16 ${secLabel} · ${capturedCount()}/${STEM_DISTRICTS.length}`;
+      if (chipText !== lastClockChipText) {
+        lastClockChipText = chipText;
+        $("clock-chip").textContent = chipText;
+      }
+    }
+
+    updateSpatialAudio();
+  }
+
+  function render() {
+    const kick = audio.stemMeters.kick;
+    const now = performance.now() / 1000;
+    const beatPhase = audio.clockInfo().beatPhase;
+
+    ctx.fillStyle = "#0e0b1d";
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Cozy standalone interior room renderer when inside an enterable building!
+    if (activeInterior) {
+      renderInterior(activeInterior, now, kick, beatPhase);
+      return;
+    }
+
+    const shakeX = camShake > 0 ? Math.sin(now * 62) * camShake * 6 : 0;
+    const shakeY = camShake > 0 ? Math.cos(now * 54) * camShake * 5 : 0;
+    const baseZoom = vehicle === "car" ? 0.72 : vehicle === "boat" ? 0.74 : 0.92;
+    const zoom = (reduceMotion || state.eco ? 1 : 1 + kick * (state.broadcasted ? 0.015 : 0.005)) * baseZoom;
+    const halfW = (vw / 2) / zoom + 70, halfH = (vh / 2) / zoom + 90;
+    const minX = cam.x - halfW, maxX = cam.x + halfW;
+    const minY = cam.y - halfH, maxY = cam.y + halfH;
+
+    ctx.save();
+    ctx.translate(vw / 2 + shakeX, vh / 2 + shakeY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cam.x, -cam.y);
+
+    // BAND 1: LRU chunk-cached ground tiles with +1px overlap bleed (zero hairline seams!)
+    const cx0 = Math.max(0, Math.floor(minX / CHUNK));
+    const cx1 = Math.min(Math.floor((WORLD.w - 1) / CHUNK), Math.floor(maxX / CHUNK));
+    const cy0 = Math.max(0, Math.floor(minY / CHUNK));
+    const cy1 = Math.min(Math.floor((WORLD.h - 1) / CHUNK), Math.floor(maxY / CHUNK));
+    let bakesLeft = 2;
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const key = cx + "," + cy;
+        let tile = gfx.peekGroundChunk(key);
+        if (!tile && bakesLeft > 0) { tile = gfx.getGroundChunk(cx, cy); bakesLeft--; }
+        if (tile) ctx.drawImage(tile, cx * CHUNK, cy * CHUNK, CHUNK + 1, CHUNK + 1);
+      }
+    }
+
+    // BAND 0: Animated Grand Canal reflections, moored boats, wakes, and player's Harbor Launch
+    // drawn BEFORE the 3 bridge decks so the boat visibly glides UNDER the bridges!
+    if (maxY > CANAL_Y - 12) {
+      renderCanalWater(now, kick, minX, maxX);
+      for (const wk of wakes) {
+        ctx.globalAlpha = (wk.life / wk.max) * 0.35;
+        ctx.strokeStyle = "#b8f4ff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(wk.x, wk.y, wk.r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      if (playerBoat.x + 80 > minX && playerBoat.x - 80 < maxX && playerBoat.y + 80 > minY && playerBoat.y - 80 < maxY) {
+        const bob = Math.sin(now * 2.2) * 2.2;
+        ctx.save(); ctx.translate(playerBoat.x, playerBoat.y + bob); ctx.rotate(playerBoat.angle);
+        ctx.fillStyle = "rgba(0,0,0,0.42)";
+        ctx.beginPath(); ctx.ellipse(-2, 7, 28, 13, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2b2030";
+        ctx.beginPath(); ctx.moveTo(-26, -11); ctx.quadraticCurveTo(6, -16, 30, 0); ctx.quadraticCurveTo(6, 16, -26, 11); ctx.closePath();
+        ctx.fill(); ctx.strokeStyle = "#79d8f0"; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.fillStyle = "#6e4e44"; ctx.fillRect(-18, -7, 26, 14);
+        ctx.fillStyle = "rgba(145,233,237,0.55)"; ctx.fillRect(4, -7, 8, 14);
+        ctx.fillStyle = "#fff5cf"; ctx.beginPath(); ctx.arc(24, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+        if (vehicle === "boat") {
+          ctx.fillStyle = "#f9f0db"; ctx.beginPath(); ctx.arc(-6, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ff85bc"; ctx.fillRect(-8, -6, 4, 3); ctx.fillRect(-8, 3, 4, 3);
+        }
+        ctx.restore();
+        if (vehicle !== "boat" && !isUnderBridge(playerBoat.x, playerBoat.y) && Math.hypot(player.x - playerBoat.x, player.y - playerBoat.y) < 160) {
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#79d8f0"; ctx.textAlign = "center";
+          ctx.fillText("LAUNCH", playerBoat.x, playerBoat.y - 22);
+        }
+      }
+      // Bridges render OVER water & boats so you genuinely sail underneath!
+      drawBridges(minX, maxX, maxY);
+    }
+
+    // Underground subway train peeking through NW grates
+    const tr0 = TRAIN_TRACKS[0], gW = tr0.x1 - tr0.x0 - 40;
+    if (train.active && maxX > tr0.x0 && minX < tr0.x0 + gW && maxY > tr0.y - 35 && minY < tr0.y + 35) {
+      ctx.save(); ctx.beginPath(); ctx.rect(tr0.x0, tr0.y - 24, gW, 48); ctx.clip();
+      for (let car = 0; car < 5; car++) {
+        const tx = train.x - car * 78;
+        ctx.fillStyle = "#d4ee91"; ctx.globalAlpha = 0.25 + kick * 0.14; ctx.fillRect(tx, tr0.y - 18, 64, 34);
+        ctx.fillStyle = "#fff4cf"; ctx.globalAlpha = 0.54;
+        ctx.fillRect(tx + 8, tr0.y - 12, 16, 22); ctx.fillRect(tx + 36, tr0.y - 12, 16, 22);
+      }
+      ctx.restore();
+    }
+
+    // Center plaza frequency dial rings
+    if (maxX > TOWER.x - 280 && minX < TOWER.x + 280 && maxY > TOWER.y - 280 && minY < TOWER.y + 280) {
+      const capN = capturedCount();
+      for (let i = 1; i <= 5; i++) {
+        ctx.beginPath(); ctx.arc(TOWER.x, TOWER.y, 76 + i * 34, 0, Math.PI * 2);
+        const lit = i <= capN;
+        ctx.strokeStyle = lit ? gfx.rgba(STEM_DISTRICTS[i - 1].color, 0.36 + kick * 0.28) : "rgba(249,240,219,0.09)";
+        ctx.lineWidth = lit ? 2.2 : 1; ctx.stroke();
+      }
+    }
+
+    // Echo Park fountain ripples
+    if (maxX > FOUNTAIN.x - 56 && minX < FOUNTAIN.x + 56 && maxY > FOUNTAIN.y - 56 && minY < FOUNTAIN.y + 56) {
+      const r1 = 10 + ((now * 24) % (FOUNTAIN.r - 12));
+      const r2 = 10 + (((now * 24) + 16) % (FOUNTAIN.r - 12));
+      ctx.strokeStyle = "#79d8f0"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(FOUNTAIN.x, FOUNTAIN.y, r1, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(FOUNTAIN.x, FOUNTAIN.y, r2, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#c9f6ff"; ctx.beginPath(); ctx.arc(FOUNTAIN.x, FOUNTAIN.y, 6 + kick * 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Highland Koi Pond with swimming coral/gold koi & lily pads!
+    if (KOI_POND && maxX > KOI_POND.x - 140 && minX < KOI_POND.x + 140 && maxY > KOI_POND.y - 90 && minY < KOI_POND.y + 90) {
+      ctx.save(); ctx.translate(KOI_POND.x, KOI_POND.y);
+      ctx.fillStyle = "#3a4a4e"; ctx.beginPath(); ctx.ellipse(0, 0, KOI_POND.rx + 8, KOI_POND.ry + 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#103242"; ctx.beginPath(); ctx.ellipse(0, 0, KOI_POND.rx, KOI_POND.ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#80f0d8"; ctx.lineWidth = 1.5; ctx.stroke();
+      // Lily pads
+      for (const [lx, ly, lr] of [[-52, -18, 12], [44, 16, 10], [-20, 26, 9]]) {
+        ctx.fillStyle = "#2b6e56"; ctx.beginPath(); ctx.arc(lx, ly, lr, 0.3, Math.PI * 2 - 0.2); ctx.lineTo(lx, ly); ctx.fill();
+        if (lr >= 12) { ctx.fillStyle = "#f7a8c4"; ctx.beginPath(); ctx.arc(lx + 2, ly - 1, 3, 0, Math.PI * 2); ctx.fill(); }
+      }
+      // Animated swimming koi fish
+      for (let i = 0; i < 3; i++) {
+        const a = now * (0.65 + i * 0.12) + i * 2.1;
+        const kx = Math.cos(a) * (34 + i * 16), ky = Math.sin(a * 1.1) * (18 + i * 8);
+        ctx.fillStyle = i === 1 ? "#ffe5a3" : "#ff8d7a";
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(a + Math.PI / 2);
+        ctx.beginPath(); ctx.ellipse(0, 0, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Live 120 BPM Skyline Equalizer Dancefloor on North Highlands Terrace!
+    if (DANCEFLOOR && maxX > DANCEFLOOR.x && minX < DANCEFLOOR.x + DANCEFLOOR.w && maxY > DANCEFLOOR.y && minY < DANCEFLOOR.y + DANCEFLOOR.h) {
+      const dfCols = 9, dfRows = 5, tw = DANCEFLOOR.w / dfCols, th = DANCEFLOOR.h / dfRows;
+      const palette = ["#ff85bc", "#91e9ed", "#d4ee91", "#ffd166", "#91adff"];
+      const beatIdx = Math.floor(audio.clockInfo().beat * 2);
+      ctx.fillStyle = "#110d20"; ctx.fillRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
+      for (let r = 0; r < dfRows; r++) {
+        for (let c = 0; c < dfCols; c++) {
+          const lit = ((r + c + beatIdx) % 3 === 0) || (kick > 0.45 && (r * dfCols + c) % 4 === 0);
+          ctx.fillStyle = lit ? palette[(c + r + beatIdx) % palette.length] : "#1d1834";
+          ctx.globalAlpha = lit ? (0.45 + kick * 0.4) : 0.72;
+          ctx.fillRect(DANCEFLOOR.x + c * tw + 2, DANCEFLOOR.y + r * th + 2, tw - 4, th - 4);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#ff85bc"; ctx.lineWidth = 2; ctx.strokeRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
+    }
+
+    // Undiscovered Landmark golden diamond beacons
+    if (LANDMARKS) {
+      for (const lm of LANDMARKS) {
+        if (state.landmarks[lm.id] || lm.x + 60 < minX || lm.x - 60 > maxX || lm.y + 60 < minY || lm.y - 60 > maxY) continue;
+        const bob = Math.sin(now * 4) * 3;
+        ctx.strokeStyle = lm.color; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(lm.x, lm.y, 18 + Math.sin(now * 3) * 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = lm.color;
+        ctx.beginPath(); ctx.moveTo(lm.x, lm.y - 10 + bob); ctx.lineTo(lm.x + 7, lm.y + bob); ctx.lineTo(lm.x, lm.y + 10 + bob); ctx.lineTo(lm.x - 7, lm.y + bob); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // Soft organic wet-asphalt reflection pools (no crisp floating oval border!)
+    for (const pd of PUDDLES) {
+      if (pd.x + pd.rx * 1.4 < minX || pd.x - pd.rx * 1.4 > maxX || pd.y + pd.ry * 1.4 < minY || pd.y - pd.ry * 1.4 > maxY) continue;
+      ctx.save(); ctx.translate(pd.x, pd.y);
+      ctx.fillStyle = "rgba(8, 10, 22, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(-pd.rx * 0.28, -2, pd.rx * 0.68, pd.ry * 0.72, -0.14, 0, Math.PI * 2);
+      ctx.ellipse(pd.rx * 0.24, 3, pd.rx * 0.56, pd.ry * 0.62, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = gfx.rgba(pd.c, 0.08 + kick * 0.055);
+      ctx.beginPath();
+      ctx.ellipse(-pd.rx * 0.18, 0, pd.rx * 0.45, pd.ry * 0.46, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(pd.rx * 0.2, 2, pd.rx * 0.32, pd.ry * 0.34, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle expanding rain-drip ring inside wet sheen
+      const rr = ((now * 16 + pd.x * 0.13) % 14) + 2;
+      ctx.strokeStyle = gfx.rgba(pd.c, Math.max(0, 0.18 * (1 - rr / 16))); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(pd.rx * 0.1, 1, rr, rr * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const rp of ripples) {
+      if (rp.x + rp.r < minX || rp.x - rp.r > maxX || rp.y + rp.r < minY || rp.y - rp.r > maxY) continue;
+      ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.strokeStyle = gfx.rgba(rp.color, rp.alpha * (1 - rp.r / rp.maxR)); ctx.lineWidth = 1.8; ctx.stroke();
+    }
+
+    for (const p of SUBWAY_PORTALS) {
+      if (p.x + 50 < minX || p.x - 50 > maxX || p.y + 50 < minY || p.y - 50 > maxY) continue;
+      ctx.fillStyle = "#0b0e18"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = p.color; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.textAlign = "center"; ctx.fillText("METRO", p.x, p.y + 3);
+    }
+
+    for (const d of STEM_DISTRICTS) {
+      const cap = !!state.captured[d.stem];
+      const powered = isRelayPowered(d.stem);
+      if (cap) {
+        ctx.save(); ctx.beginPath(); ctx.moveTo(d.booth.x, d.booth.y); ctx.lineTo(TOWER.x, TOWER.y);
+        ctx.strokeStyle = gfx.rgba(d.color, 0.22 + audio.stemMeters[d.stem] * 0.22); ctx.lineWidth = 2;
+        ctx.setLineDash([8, 14]); ctx.lineDashOffset = -now * 30; ctx.stroke(); ctx.restore();
+      }
+      if (d.booth.x + 120 < minX || d.booth.x - 120 > maxX || d.booth.y + 120 < minY || d.booth.y - 120 > maxY) continue;
+      const lvl = powered ? audio.stemMeters[d.stem] : 0;
+      const pulseR = d.booth.r + (powered ? Math.sin(now * 3 + d.index) * 3.5 + lvl * 9 : 0);
+      ctx.beginPath(); ctx.arc(d.booth.x, d.booth.y, pulseR, 0, Math.PI * 2);
+      ctx.fillStyle = powered ? gfx.rgba(d.color, cap ? 0.16 : 0.1 + lvl * 0.12) : "rgba(40,36,56,0.22)";
+      ctx.fill();
+      ctx.strokeStyle = powered ? d.color : "rgba(180,170,200,0.42)"; ctx.lineWidth = cap ? 2.5 : 1.8;
+      if (!cap) ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#17142a"; ctx.fillRect(d.booth.x - 18, d.booth.y - 18, 36, 36);
+      ctx.strokeStyle = powered ? d.color : "#6e6580"; ctx.lineWidth = 2; ctx.strokeRect(d.booth.x - 18, d.booth.y - 18, 36, 36);
+      ctx.beginPath(); ctx.arc(d.booth.x, d.booth.y, 6 + lvl * 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = powered ? d.color : "#4d455c"; ctx.fill();
+      ctx.font = "700 11px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = powered ? d.color : "#bdb2cc";
+      const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · OFFLINE`;
+      ctx.fillText(label, d.booth.x, d.booth.y - d.booth.r - 12);
+    }
+
+    // Glowing welcome mats on enterable building doorways!
+    for (const q of QUESTS) {
+      if (q.door.x + 60 < minX || q.door.x - 60 > maxX || q.door.y + 60 < minY || q.door.y - 60 > maxY) continue;
+      const needed = questTargetsDoor(q.interiorId);
+      const pulse = 0.55 + Math.sin(now * 4) * 0.25;
+      ctx.fillStyle = gfx.rgba(q.itemColor, needed ? 0.5 + pulse * 0.28 : 0.25);
+      ctx.fillRect(q.door.x - 20, q.door.y - 12, 40, 14);
+      ctx.strokeStyle = q.itemColor; ctx.lineWidth = needed ? 2.2 : 1.2;
+      ctx.strokeRect(q.door.x - 20, q.door.y - 12, 40, 14);
+      if (needed) {
+        const bob = Math.sin(now * 5) * 4;
+        ctx.fillStyle = q.itemColor; ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+        ctx.textAlign = "center"; ctx.fillText("▼", q.door.x, q.door.y - 18 + bob);
+      }
+    }
+    // Active outdoor quest landmark beacons (Lighthouse Island salvage, Rim Amphitheater mirror!)
+    for (const q of QUESTS) {
+      const a = activeStep(q);
+      if (!a || a.step.type !== "outdoor") continue;
+      const sx = a.step.x, sy = a.step.y;
+      if (sx + 70 < minX || sx - 70 > maxX || sy + 70 < minY || sy - 70 > maxY) continue;
+      const bob = Math.sin(now * 4.5) * 4;
+      const ringR = 20 + Math.sin(now * 3.5) * 5;
+      ctx.strokeStyle = q.itemColor; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(sx, sy, ringR, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = q.itemColor;
+      ctx.beginPath(); ctx.arc(sx, sy + bob, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
+      ctx.fillText(a.step.label.toUpperCase(), sx, sy - 20 + bob);
+    }
+
+    for (const b of BENCHES) {
+      if (b.x + 30 < minX || b.x - 30 > maxX || b.y + 30 < minY || b.y - 30 > maxY) continue;
+      ctx.fillStyle = "#593f3b";
+      if (b.orient === "h") { ctx.fillRect(b.x - 20, b.y - 6, 40, 10); ctx.fillStyle = "#2b2025"; ctx.fillRect(b.x - 18, b.y + 3, 36, 3); }
+      else { ctx.fillRect(b.x - 5, b.y - 20, 10, 40); ctx.fillStyle = "#2b2025"; ctx.fillRect(b.x + 3, b.y - 18, 3, 36); }
+    }
+
+    for (const ft of FIELD_TAPES) {
+      if (state.tapes[ft.id]) continue;
+      // Subtle dashed tether line toward its linked relay tower when nearby!
+      const linked = STEM_DISTRICTS.find((dd) => dd.stem === ft.stem);
+      if (linked && ft.x + 120 > minX && ft.x - 120 < maxX && ft.y + 120 > minY && ft.y - 120 < maxY) {
+        const ang = Math.atan2(linked.booth.y - ft.y, linked.booth.x - ft.x);
+        ctx.save(); ctx.strokeStyle = gfx.rgba(ft.color, 0.28); ctx.setLineDash([4, 6]); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(ft.x, ft.y); ctx.lineTo(ft.x + Math.cos(ang) * 46, ft.y + Math.sin(ang) * 46); ctx.stroke();
+        ctx.restore();
+      }
+      if (ft.x + 40 < minX || ft.x - 40 > maxX || ft.y + 40 < minY || ft.y - 40 > maxY) continue;
+      const bob = Math.sin(now * 3.5 + ft.x * 0.02) * 3;
+      const shS = 1 - Math.max(0, bob) * 0.04;
+      ctx.drawImage(gfx.getBlobShadow(), ft.x - 14 * shS, ft.y + 8, 28 * shS, 12 * shS);
+      drawMiniCassette(ft.x, ft.y + bob, ft.color, 0.95);
+      ctx.font = "700 8px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = ft.color; ctx.textAlign = "center";
+      ctx.fillText(ft.stem.toUpperCase(), ft.x, ft.y - 14 + bob);
+    }
+
+    // Drivable Neon Cruiser nitro taillight streaks
+    for (const tg of tireGlows) {
+      ctx.globalAlpha = (tg.life / tg.max) * 0.55;
+      ctx.fillStyle = "#d4ee91"; ctx.beginPath(); ctx.arc(tg.x, tg.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Draw player's drivable Neon Cruiser car
+    if (playerCar.x + 80 > minX && playerCar.x - 80 < maxX && playerCar.y + 80 > minY && playerCar.y - 80 < maxY) {
+      ctx.save(); ctx.translate(playerCar.x, playerCar.y); ctx.rotate(playerCar.angle);
+      ctx.fillStyle = "rgba(0,0,0,0.48)"; ctx.fillRect(-23, -10, 48, 26);
+      ctx.fillStyle = "#1c1530"; ctx.fillRect(-24, -12, 48, 24);
+      ctx.strokeStyle = vehicle === "car" ? "#d4ee91" : "#ff85bc"; ctx.lineWidth = 2.2; ctx.strokeRect(-24, -12, 48, 24);
+      ctx.fillStyle = "#f9f0db"; ctx.fillRect(-10, -8, 16, 16);
+      ctx.fillStyle = "rgba(145,233,237,0.45)"; ctx.fillRect(6, -9, 9, 18);
+      ctx.fillStyle = "#fff5d6"; ctx.fillRect(21, -9, 4, 6); ctx.fillRect(21, 3, 4, 6);
+      ctx.fillStyle = "#ff5d8f"; ctx.fillRect(-25, -9, 4, 6); ctx.fillRect(-25, 3, 4, 6);
+      ctx.restore();
+      if (vehicle !== "car" && Math.hypot(player.x - playerCar.x, player.y - playerCar.y) < 160) {
+        ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#ff85bc"; ctx.textAlign = "center";
+        ctx.fillText("CRUISER", playerCar.x, playerCar.y - 20);
+      }
+    }
+    if (!state.secretFound && SECRET_CASSETTE.x + 40 > minX && SECRET_CASSETTE.x - 40 < maxX && SECRET_CASSETTE.y + 40 > minY && SECRET_CASSETTE.y - 40 < maxY) {
+      drawMiniCassette(SECRET_CASSETTE.x, SECRET_CASSETTE.y + Math.sin(now * 4) * 3.5, "#91e9ed", 1.2);
+    }
+
+    for (const c of CARS) {
+      if (c.x + 120 < minX || c.x - 120 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
+      ctx.save(); ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
+      const len = c.kind === "van" ? 50 : 40, hw = len / 2;
+      ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(-hw + 3, -7, len, 22);
+      ctx.fillStyle = c.kind === "taxi" ? "#332a22" : "#1f1a36"; ctx.fillRect(-hw, -10, len, 20);
+      ctx.strokeStyle = c.color; ctx.lineWidth = 1.6; ctx.strokeRect(-hw, -10, len, 20);
+      ctx.fillStyle = "rgba(180,210,255,0.25)"; ctx.fillRect(hw - 12, -8, 6, 16);
+      if (c.kind === "taxi") { ctx.fillStyle = "#ffd86b"; ctx.fillRect(-4, -3, 8, 6); }
+      ctx.fillStyle = "#fff5d6"; ctx.fillRect(hw - 2, -8, 3, 5); ctx.fillRect(hw - 2, 3, 3, 5);
+      ctx.fillStyle = "#ff5d8f"; ctx.fillRect(-hw - 1, -8, 3, 5); ctx.fillRect(-hw - 1, 3, 3, 5);
+      ctx.restore();
+      if (c.braking) {
+        ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillStyle = "#ffd86b"; ctx.textAlign = "center";
+        ctx.fillText("!", c.x, c.y - 18);
+      }
+    }
+
+    // Footstep dust puffs & dash afterimages
+    for (const df of stepDust) {
+      ctx.globalAlpha = (df.life / df.max) * 0.42; ctx.fillStyle = "#f9f0db";
+      ctx.fillRect(Math.round(df.x) - 2, Math.round(df.y) - 2, 4, 4);
+    }
+    for (const img of afterimages) {
+      ctx.globalAlpha = (img.life / img.max) * 0.34; ctx.fillStyle = img.c;
+      ctx.beginPath(); ctx.ellipse(img.x, img.y - 12, 11, 16, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // BAND 2: Y-SORTED HD-2D DEPTH PASS
+    renderables.length = 0;
+    for (const b of BUILDINGS) {
+      if (b.x + b.w + 54 < minX || b.x - 54 > maxX || b.y + b.h + b.hgt + 54 < minY || b.y - b.hgt - 54 > maxY) continue;
+      renderables.push({ type: "bldg", y: b.y + b.h, obj: b });
+    }
+    if (TOWER.x + 120 > minX && TOWER.x - 120 < maxX && TOWER.y + 100 > minY && TOWER.y - 180 < maxY) {
+      renderables.push({ type: "tower", y: TOWER.y + 18, obj: TOWER });
+    }
+    if (LIGHTHOUSE.x + 90 > minX && LIGHTHOUSE.x - 90 < maxX && LIGHTHOUSE.y + 80 > minY && LIGHTHOUSE.y - 160 < maxY) {
+      renderables.push({ type: "lighthouse", y: LIGHTHOUSE.y + 10, obj: LIGHTHOUSE });
+    }
+    for (const sh of SHRINE_ARCHES) {
+      if (sh.x + 80 < minX || sh.x - 80 > maxX || sh.y + 60 < minY || sh.y - 80 > maxY) continue;
+      renderables.push({ type: "torii", y: sh.y, obj: sh });
+    }
+    if (OBSERVATORY_SCOPE.x + 80 > minX && OBSERVATORY_SCOPE.x - 80 < maxX && OBSERVATORY_SCOPE.y + 80 > minY && OBSERVATORY_SCOPE.y - 100 < maxY) {
+      renderables.push({ type: "dome", y: OBSERVATORY_SCOPE.y + 10, obj: OBSERVATORY_SCOPE });
+    }
+    for (const v of VENDING) {
+      if (v.x + 26 < minX || v.x - 26 > maxX || v.y + 26 < minY || v.y - 26 > maxY) continue;
+      renderables.push({ type: "vending", y: v.y, obj: v });
+    }
+    for (const pr of PROPS) {
+      if (pr.x + 24 < minX || pr.x - 24 > maxX || pr.y + 24 < minY || pr.y - 24 > maxY) continue;
+      renderables.push({ type: "prop", y: pr.y, obj: pr });
+    }
+    for (const l of LAMPS) {
+      if (l.x + 28 < minX || l.x - 28 > maxX || l.y + 28 < minY || l.y - 36 > maxY) continue;
+      renderables.push({ type: "lamp", y: l.y, obj: l });
+    }
+    for (const tr of TREES) {
+      if (tr.x + tr.r + 22 < minX || tr.x - tr.r - 22 > maxX || tr.y + tr.r + 22 < minY || tr.y - tr.r - 40 > maxY) continue;
+      renderables.push({ type: "tree", y: tr.y, obj: tr });
+    }
+    for (const n of NPCS) {
+      if (n.x + 34 < minX || n.x - 34 > maxX || n.y + 34 < minY || n.y - 44 > maxY) continue;
+      renderables.push({ type: "npc", y: n.y, obj: n });
+    }
+    for (const p of PEDESTRIANS) {
+      if (p.x + 28 < minX || p.x - 28 > maxX || p.y + 28 < minY || p.y - 40 > maxY) continue;
+      renderables.push({ type: "ped", y: p.y, obj: p });
+    }
+    if (CAT.x + 32 > minX && CAT.x - 32 < maxX && CAT.y + 32 > minY && CAT.y - 32 < maxY) {
+      renderables.push({ type: "cat", y: CAT.y, obj: CAT });
+    }
+    renderables.push({ type: "player", y: player.y, obj: player });
+    renderables.sort((a, b) => a.y - b.y);
+
+    for (const item of renderables) {
+      const o = item.obj;
+      if (item.type === "bldg") {
+        const sp = gfx.getBuildingSprite(o);
+        ctx.drawImage(sp.canvas, sp.drawX, sp.drawY);
+        if (o.kind === "laundromat") {
+          for (let i = 0; i < 4; i++) {
+            const wx = o.x + 36 + i * 54, wy = o.y + o.h / 2 - o.hgt, a = now * 3.8 + i;
+            ctx.beginPath(); ctx.arc(wx, wy, 9, a, a + 2.2);
+            ctx.strokeStyle = "rgba(255,133,188,0.86)"; ctx.lineWidth = 2; ctx.stroke();
+          }
+        } else if (o.kind === "vinyl") {
+          const vx = o.x + o.w / 2, vy = o.y + o.h / 2 - o.hgt;
+          ctx.beginPath(); ctx.arc(vx, vy, 36, 0, Math.PI * 2); ctx.fillStyle = "#110d20"; ctx.fill();
+          ctx.strokeStyle = "rgba(145,173,255,0.5)"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(vx, vy, 12, 0, Math.PI * 2); ctx.fillStyle = "#91adff"; ctx.fill();
+          ctx.beginPath(); ctx.arc(vx, vy, 24, now * 2.2, now * 2.2 + 1.2); ctx.strokeStyle = "rgba(249,240,219,0.55)"; ctx.stroke();
+        } else if (o.kind === "tower" && Math.sin(now * 4 + o.x) > 0.25) {
+          ctx.fillStyle = "#ff5d8f"; ctx.beginPath(); ctx.arc(o.x + 28, o.y + 24 - o.hgt, 3.4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (item.type === "tower") {
+        drawBroadcastSpire(now, kick);
+      } else if (item.type === "lighthouse") {
+        drawLighthouse(now, kick);
+      } else if (item.type === "torii") {
+        drawToriiGate(o.x, o.y);
+      } else if (item.type === "dome") {
+        drawObservatoryDome(o.x, o.y, kick);
+      } else if (item.type === "vending") {
+        ctx.drawImage(gfx.getBlobShadow(), o.x - 18, o.y - 6, 36, 18);
+        ctx.fillStyle = "#19132b"; ctx.fillRect(o.x - 11, o.y - 26, 22, 30);
+        ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.strokeRect(o.x - 11, o.y - 26, 22, 30);
+        ctx.fillStyle = o.c; ctx.fillRect(o.x - 8, o.y - 22, 16, 15);
+        ctx.fillStyle = "#ffebc7"; ctx.fillRect(o.x - 8, o.y - 4, 16, 3);
+      } else if (item.type === "prop") {
+        drawProp(o);
+      } else if (item.type === "lamp") {
+        ctx.drawImage(gfx.getBlobShadow(), o.x - 11, o.y - 5, 22, 11);
+        ctx.fillStyle = "#2b2540"; ctx.fillRect(o.x - 2, o.y - 38, 4, 40);
+        ctx.fillStyle = "#483f66"; ctx.fillRect(o.x - 7, o.y - 41, 14, 5);
+        ctx.fillStyle = o.c; ctx.beginPath(); ctx.arc(o.x, o.y - 36, 3.8 + kick * 0.9, 0, Math.PI * 2); ctx.fill();
+      } else if (item.type === "tree") {
+        drawLayeredTree(o, now, kick);
+      } else if (item.type === "npc") {
+        const bob = Math.sin(beatPhase * Math.PI * 2) * 1.6;
+        drawStandingCharacter(o.x, o.y, {
+          coat: o.coat, accent: o.color, hair: "#1e162e", headphones: true,
+          bob, walk: 0, dir: o.x > player.x ? -1 : 1,
+        });
+        const npcHits = activeNpcSteps(o.name);
+        const ownQ = questForNpc(o.name);
+        const ownIdle = ownQ && (state.quests[ownQ.stem] || "idle") === "idle";
+        if (npcHits.length || ownIdle) {
+          const qb = Math.sin(now * 5) * 3;
+          const isTurnIn = npcHits.length && npcHits[0].step.type === "turnIn";
+          const isClue = npcHits.length && npcHits[0].step.type === "npc";
+          const mc = isTurnIn ? "#ffe5a3" : isClue ? npcHits[0].quest.itemColor : ownQ.itemColor;
+          ctx.fillStyle = "#17142a";
+          ctx.beginPath(); ctx.arc(o.x, o.y - 48 + qb, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = mc; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = mc;
+          ctx.font = "700 12px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
+          ctx.fillText(isTurnIn ? "★" : isClue ? "▸" : "!", o.x, o.y - 43.5 + qb);
+        } else if (Math.hypot(player.x - o.x, player.y - o.y) < 155) {
+          ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center";
+          ctx.fillStyle = state.broadcasted ? "#ffe2a8" : o.color;
+          ctx.fillText(o.name, o.x, o.y - 44 + bob);
+        }
+      } else if (item.type === "ped") {
+        drawStandingCharacter(o.x, o.y, {
+          coat: o.coat, accent: o.color, hair: "#171124", headphones: false,
+          bob: Math.abs(Math.sin(o.walk)) * -1.8, walk: o.walk, dir: o.dir || 1,
+          umbrella: !!o.umb,
+        });
+      } else if (item.type === "cat") {
+        drawScoobertCat(o.x, o.y, now);
+      } else if (item.type === "player") {
+        if (!vehicle) drawPlayer(beatPhase);
+      }
+    }
+
+    // Silhouette ring when occluded behind tall building roof or tree canopy
+    let occluded = false;
+    for (const b of BUILDINGS) {
+      if (player.x > b.x - 8 && player.x < b.x + b.w + 8 && player.y < b.y && player.y > b.y - b.hgt - 14) { occluded = true; break; }
+    }
+    if (!occluded) {
+      for (const tr of TREES) {
+        if (Math.hypot(player.x - tr.x, player.y - (tr.y - 26)) < tr.r + 8 && player.y < tr.y) { occluded = true; break; }
+      }
+    }
+    if (occluded) {
+      ctx.globalAlpha = 0.52; ctx.strokeStyle = "#f9f0db"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(player.x, player.y - 14, 11, 16, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    for (const sl of STRING_LIGHTS) {
+      if (Math.max(sl.x1, sl.x2) < minX || Math.min(sl.x1, sl.x2) > maxX || Math.max(sl.y1, sl.y2) < minY || Math.min(sl.y1, sl.y2) > maxY) continue;
+      ctx.strokeStyle = "rgba(249,240,219,0.22)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sl.x1, sl.y1); ctx.lineTo(sl.x2, sl.y2); ctx.stroke();
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10, bx = sl.x1 + (sl.x2 - sl.x1) * t, by = sl.y1 + (sl.y2 - sl.y1) * t + Math.sin(t * Math.PI) * 6;
+        ctx.fillStyle = i % 2 === 0 ? sl.c : "#ffe9b8";
+        ctx.beginPath(); ctx.arc(bx, by, 3 + kick * 1.1, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    for (const st of steam) {
+      if (st.x + st.r < minX || st.x - st.r > maxX) continue;
+      ctx.globalAlpha = (st.life / st.maxLife) * 0.22; ctx.fillStyle = "#dce8d5";
+      ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (!state.eco) {
+      for (const ff of fireflies) {
+        const fx = ff.x + Math.sin(now * 0.8 + ff.phase) * 16, fy = ff.y + Math.cos(now * 1.1 + ff.phase) * 11;
+        if (fx < minX || fx > maxX || fy < minY || fy > maxY) continue;
+        ctx.globalAlpha = 0.28 + 0.45 * (0.5 + 0.5 * Math.sin(now * 2.5 + ff.phase));
+        ctx.fillStyle = ff.c; ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    for (const p of particles) {
+      if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // BAND 3: Cutout canopy shadow plane
+    if (!state.eco && canopyPattern) {
+      const driftX = reduceMotion ? 0 : Math.sin(now * 0.32) * 8;
+      const driftY = reduceMotion ? 0 : Math.cos(now * 0.24) * 5;
+      for (const cz of CANOPY_ZONES) {
+        if (cz.x + cz.w < minX || cz.x > maxX || cz.y + cz.h < minY || cz.y > maxY) continue;
+        ctx.save(); ctx.translate(driftX, driftY); ctx.globalAlpha = cz.alpha;
+        ctx.fillStyle = canopyPattern; ctx.fillRect(cz.x - driftX, cz.y - driftY, cz.w, cz.h);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // BAND 3: Lighting, lighthouse beam, god-ray shafts & additive blooms
+    const post = gfx.post;
+    if (!state.eco) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const bScale = post.bloomScale, bMul = post.bloomAlpha;
+
+      for (const l of LAMPS) {
+        if (l.x + 125 < minX || l.x - 125 > maxX || l.y + 125 < minY || l.y - 125 > maxY) continue;
+        const rad = (84 + kick * 22) * bScale;
+        ctx.globalAlpha = (0.22 + kick * 0.08) * bMul;
+        ctx.drawImage(gfx.getGlow(l.c), l.x - rad, l.y - 26 - rad, rad * 2, rad * 2);
+      }
+      for (const d of STEM_DISTRICTS) {
+        const rad = (state.captured[d.stem] ? 170 : 125) * bScale;
+        if (d.booth.x + rad < minX || d.booth.x - rad > maxX || d.booth.y + rad < minY || d.booth.y - rad > maxY) continue;
+        ctx.globalAlpha = ((state.captured[d.stem] ? 0.25 : 0.16) + audio.stemMeters[d.stem] * 0.12) * bMul;
+        ctx.drawImage(gfx.getGlow(d.color), d.booth.x - rad, d.booth.y - rad, rad * 2, rad * 2);
+      }
+      const tr = (state.broadcasted ? 225 : 130 + capturedCount() * 14) * bScale;
+      ctx.globalAlpha = (0.22 + kick * 0.14) * bMul;
+      ctx.drawImage(gfx.getGlow(state.shimmer ? "#91e9ed" : "#ff85bc"), TOWER.x - tr, TOWER.y - 115 - tr, tr * 2, tr * 2);
+
+      // Rotating coastal lighthouse additive beam!
+      if (maxX > LIGHTHOUSE.x - 450 && minX < LIGHTHOUSE.x + 450 && maxY > LIGHTHOUSE.y - 450 && minY < LIGHTHOUSE.y + 450) {
+        const beamAngle = state.broadcasted ? (audio.clockInfo().bar * Math.PI * 2) % (Math.PI * 2) : now * 0.65;
+        ctx.save(); ctx.translate(LIGHTHOUSE.x, LIGHTHOUSE.y - 98); ctx.rotate(beamAngle);
+        ctx.globalAlpha = 0.52 + kick * 0.15;
+        ctx.drawImage(gfx.getLighthouseBeam(), 0, -70, 420, 140);
+        ctx.restore();
+      }
+
+      const hl = gfx.getHeadlight();
+      ctx.globalAlpha = (0.4 + kick * 0.12) * Math.min(1.2, bMul);
+      for (const c of CARS) {
+        if (c.x + 140 < minX || c.x - 140 > maxX || c.y + 40 < minY || c.y - 40 > maxY) continue;
+        ctx.save(); ctx.translate(c.x, c.y); if (c.dir < 0) ctx.scale(-1, 1);
+        ctx.drawImage(hl, 16, -36, 112, 72); ctx.restore();
+      }
+      // Player's Neon Cruiser bright headlights & Harbor Launch bow searchlight!
+      if (playerCar.x + 220 > minX && playerCar.x - 220 < maxX && playerCar.y + 220 > minY && playerCar.y - 220 < maxY) {
+        const boostK = playerCar.boost > 0 ? 1.28 : 1;
+        ctx.save(); ctx.translate(playerCar.x, playerCar.y); ctx.rotate(playerCar.angle);
+        ctx.globalAlpha = (vehicle === "car" ? 0.62 : 0.28) * Math.min(1.2, bMul);
+        ctx.drawImage(hl, 18, -44, 175 * boostK, 88);
+        ctx.restore();
+      }
+      if (playerBoat.x + 240 > minX && playerBoat.x - 240 < maxX && playerBoat.y + 240 > minY && playerBoat.y - 240 < maxY && !isUnderBridge(playerBoat.x, playerBoat.y)) {
+        ctx.save(); ctx.translate(playerBoat.x, playerBoat.y); ctx.rotate(playerBoat.angle);
+        ctx.globalAlpha = (vehicle === "boat" ? 0.56 : 0.22) * Math.min(1.2, bMul);
+        ctx.drawImage(hl, 22, -48, 195, 96);
+        ctx.drawImage(gfx.getGlow("#79d8f0"), -4, -36, 72, 72);
+        ctx.restore();
+      }
+      for (const ls of LIGHT_SHAFTS) {
+        if (ls.x + ls.h < minX || ls.x - ls.h > maxX || ls.y + ls.h < minY || ls.y - ls.h > maxY) continue;
+        const breathe = 0.85 + 0.15 * Math.sin(now * 0.9 + ls.x * 0.01);
+        ctx.save(); ctx.translate(ls.x, ls.y - ls.h * 0.45);
+        ctx.rotate(-0.46 + Math.sin(now * 0.25 + ls.x) * 0.03);
+        ctx.globalAlpha = ls.a * breathe * post.shaftAlpha * (1 + kick * 0.22);
+        ctx.drawImage(gfx.getShaft(ls.c), -ls.w / 2, 0, ls.w, ls.h); ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Foreground overhead parallax cables (1.08× scroll)
+    if (!state.eco) {
+      ctx.save(); ctx.strokeStyle = "rgba(8, 6, 18, 0.5)"; ctx.lineWidth = 2;
+      const pMul = 1.08;
+      for (const cb of CABLES) {
+        const x1 = (cb.x1 - cam.x) * pMul + vw / 2, y1 = (cb.y1 - cam.y) * pMul + vh / 2 - 52;
+        const x2 = (cb.x2 - cam.x) * pMul + vw / 2, y2 = (cb.y2 - cam.y) * pMul + vh / 2 - 52;
+        if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > vw + 20 || Math.max(y1, y2) < -60 || Math.min(y1, y2) > vh + 60) continue;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + 24, x2, y2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (!reduceMotion && !state.eco) {
+      ctx.strokeStyle = "#f9f0db"; ctx.lineWidth = 1;
+      for (const r of rain) {
+        ctx.globalAlpha = r.alpha; ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.len * 0.18, r.y + r.len); ctx.stroke();
+      }
+      // Subtle pixel rain-splash rings on wet pavement/canal!
+      ctx.strokeStyle = "#cfe8ff";
+      for (const sp of rainSplashes) {
+        const u = sp.t / sp.max, rx = Math.round(2 + u * 8), ry = Math.round(1 + u * 3.5);
+        ctx.globalAlpha = (1 - u) * 0.22;
+        ctx.strokeRect(Math.round(sp.x) - rx, Math.round(sp.y) - ry, rx * 2, ry * 2);
+      }
+      // Fluttering ambient sakura/gold/mint bokeh motes!
+      for (const pt of petals) {
+        const drift = Math.sin(now * 2.2 + pt.phase) * 0.5 + 0.5;
+        ctx.globalAlpha = 0.24 + drift * 0.28;
+        ctx.fillStyle = pt.c;
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), drift > 0.65 ? 3 : 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // BAND 4: Lightweight threshold bloom -> vertical tilt-shift DoF -> pre-baked post overlay!
+    gfx.drawThresholdBloom(ctx, canvas, vw, vh);
+    gfx.drawTiltShiftDoF(ctx, canvas, vw, vh);
+    ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
+    if (!state.eco && grainPattern && post.grainAlpha > 0) {
+      ctx.globalAlpha = post.grainAlpha * 0.6; ctx.fillStyle = grainPattern; ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1;
+    }
+    ctx.imageSmoothingEnabled = false;
+
+    if (mode === "roam") renderCompassPips();
+    if (minimapOpen) renderMinimap();
+  }
+
+  // --- HD-2D Standing 3/4 Character Sprite (Pokémon HGSS / Octopath feel!) ---
+  function drawStandingCharacter(x, y, opt) {
+    const bob = opt.bob || 0;
+    const step = Math.sin(opt.walk || 0) * (opt.walk ? 3.5 : 0);
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Cheap pre-baked soft blob + crisp inner drop shadow under sprite!
+    ctx.drawImage(gfx.getBlobShadow(), -15, -5, 30, 15);
+    ctx.fillStyle = "rgba(6, 4, 14, 0.42)";
+    ctx.fillRect(-6, 1, 12, 3);
+
+    // Animated stepping boots & swinging arms
+    ctx.fillStyle = "#161124";
+    ctx.fillRect(-5, -3 + step * 0.6, 4, 6);
+    ctx.fillRect(1, -3 - step * 0.6, 4, 6);
+    const armSwing = step * 0.65;
+    ctx.fillStyle = opt.coat;
+    ctx.fillRect(-9.5, -16 + bob - armSwing * 0.5, 3, 9);
+    ctx.fillRect(6.5, -16 + bob + armSwing * 0.5, 3, 9);
+
+    // Coat/body torso with dark outline
+    ctx.fillStyle = opt.coat;
+    ctx.fillRect(-7, -18 + bob, 14, 16);
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6;
+    ctx.strokeRect(-7, -18 + bob, 14, 16);
+    // Accent collar stripe
+    ctx.fillStyle = opt.accent;
+    ctx.fillRect(-6, -18 + bob, 12, 3);
+
+    // Head
+    ctx.fillStyle = "#f4dfd0";
+    ctx.beginPath(); ctx.arc(0, -25 + bob, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.stroke();
+
+    // Hair tuft cap + crisp moonlight rim-light highlight pixels!
+    ctx.fillStyle = opt.hair;
+    ctx.beginPath(); ctx.arc(0, -27 + bob, 7.8, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-7.5, -27.5 + bob, 15, 3);
+    ctx.fillStyle = "rgba(220, 232, 255, 0.52)";
+    ctx.fillRect(-5, -33 + bob, 8, 1.5);
+    ctx.fillStyle = "rgba(255, 224, 196, 0.36)";
+    ctx.fillRect(-6, -15 + bob, 2, 8);
+
+    // Tiny eyes facing left/right
+    const ex = (opt.dir || 1) * 1.4;
+    ctx.fillStyle = "#17142a";
+    ctx.fillRect(-3 + ex, -24 + bob, 2, 2.5);
+    ctx.fillRect(1.5 + ex, -24 + bob, 2, 2.5);
+
+    if (opt.headphones) {
+      ctx.strokeStyle = opt.accent; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -26 + bob, 8.8, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      ctx.fillStyle = opt.accent;
+      ctx.fillRect(-9.5, -27 + bob, 3.2, 6);
+      ctx.fillRect(6.3, -27 + bob, 3.2, 6);
+    }
+    if (opt.umbrella) {
+      ctx.fillStyle = opt.accent;
+      ctx.beginPath(); ctx.arc(0, -34 + bob, 12, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.3; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer(beatPhase) {
+    // Tapered wind-fluttering ribbon scarf with subtle neon edge glow!
+    const scColor = player.dashTime > 0 && player.syncDash ? "#d4ee91" : state.shimmer ? "#91e9ed" : "#ff85bc";
+    const glowBoost = player.dashTime > 0 ? 1.4 : 1;
+    for (let i = 0; i < scarf.length - 1; i++) {
+      const t = i / (scarf.length - 1);
+      ctx.beginPath();
+      ctx.moveTo(scarf[i].x, scarf[i].y);
+      ctx.lineTo(scarf[i + 1].x, scarf[i + 1].y);
+      ctx.strokeStyle = scColor;
+      ctx.globalAlpha = 0.96 - t * 0.45;
+      ctx.lineWidth = (6.8 * (1 - t) + 1.4) * glowBoost;
+      ctx.lineCap = "round"; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    const moving = Math.hypot(player.vx, player.vy) > 16;
+    const bob = moving ? Math.abs(Math.sin(player.walkPhase)) * -2.8 : Math.sin(beatPhase * Math.PI * 2) * 1.4;
+    const facingX = Math.cos(player.facing) >= 0 ? 1 : -1;
+    const lean = moving ? Math.max(-0.1, Math.min(0.1, player.vx / 2600)) : 0;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(lean);
+    drawStandingCharacter(0, 0, {
+      coat: "#f9f0db",
+      accent: state.shimmer ? "#91e9ed" : "#ff85bc",
+      hair: "#1a142d",
+      headphones: true,
+      bob,
+      walk: moving ? player.walkPhase : 0,
+      dir: facingX,
+    });
+    // Tiny glowing visor glint
+    ctx.fillStyle = state.shimmer ? "#91e9ed" : "#d4ee91";
+    ctx.fillRect(-4 + facingX * 1.4, -24 + bob, 8, 2.2);
+    ctx.restore();
+  }
+
+  function drawScoobertCat(x, y, now) {
+    const wag = Math.sin(now * 4 + (catPurr > 0 ? now * 8 : 0)) * 5;
+    ctx.save(); ctx.translate(x, y);
+    ctx.drawImage(gfx.getBlobShadow(), -13, -4, 26, 13);
+    ctx.strokeStyle = "#f5b17c"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(6, -1); ctx.quadraticCurveTo(14, -5 + wag * 0.5, 16, -14 + wag * 0.3); ctx.stroke();
+    ctx.fillStyle = "#fff1c9"; ctx.beginPath(); ctx.ellipse(0, -5, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -13, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff1c9";
+    ctx.beginPath(); ctx.moveTo(-5.5, -16); ctx.lineTo(-4, -22); ctx.lineTo(-1, -18); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(1, -18); ctx.lineTo(4, -22); ctx.lineTo(5.5, -16); ctx.fill();
+    if (Math.sin(now * 1.2) > -0.92) {
+      ctx.fillStyle = "#2b1d12"; ctx.fillRect(-3, -14, 1.8, 2); ctx.fillRect(1.2, -14, 1.8, 2);
+    }
+    if (catPurr > 0 || state.broadcasted) {
+      ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = "#ffbd80"; ctx.textAlign = "center";
+      ctx.fillText(state.broadcasted ? "♪" : "♥", 0, -26 - Math.sin(now * 5) * 3);
+    }
+    ctx.restore();
+  }
+
+  // Multi-tiered Octopath / Pokémon 3/4 Layered Tree
+  function drawLayeredTree(tr, now, kick) {
+    const sway = reduceMotion || state.eco ? 0 : Math.sin(now * 1.9 + tr.x * 0.01) * 2.2 + kick * 1.6;
+    const x = tr.x, y = tr.y, r = tr.r;
+    const palette = tr.kind === "sakura"
+      ? ["#6e3658", "#c9749b", "#f4b8d2"]
+      : tr.kind === "gold"
+        ? ["#593b25", "#b88248", "#f0c986"]
+        : tr.kind === "pine"
+          ? ["#17313d", "#245463", "#568fa0"]
+          : ["#183834", "#2a634f", "#5e9e7e"];
+
+    // Pre-baked wide canopy blob shadow & sturdy bark trunk
+    ctx.drawImage(gfx.getBlobShadow(), x - r * 1.15, y - r * 0.42, r * 2.3, r * 1.05);
+    ctx.fillStyle = "#3b2928"; ctx.fillRect(x - 4.5, y - 16, 9, 18);
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.4; ctx.strokeRect(x - 4.5, y - 16, 9, 18);
+
+    // Three stacked scalloped foliage puffs (dark base -> mid -> warm moonlight crown)
+    if (tr.kind === "pine") {
+      for (let i = 0; i < 3; i++) {
+        const w = r * (1.2 - i * 0.25), by = y - 12 - i * 13;
+        ctx.fillStyle = palette[i];
+        ctx.beginPath(); ctx.moveTo(x + sway * (i + 1) * 0.35, by - 20);
+        ctx.lineTo(x + w + sway * i * 0.2, by); ctx.lineTo(x - w + sway * i * 0.2, by); ctx.closePath();
+        ctx.fill(); ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.3; ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = palette[0]; ctx.beginPath(); ctx.arc(x + sway * 0.4, y - 18, r * 0.96, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = palette[1]; ctx.beginPath(); ctx.arc(x - r * 0.26 + sway * 0.7, y - 26, r * 0.72, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + r * 0.26 + sway * 0.7, y - 24, r * 0.68, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = palette[2]; ctx.beginPath(); ctx.arc(x + sway, y - 34, r * 0.52, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Towering 150px 00.00 FM Radio Spire rising over the Plaza!
+  function drawBroadcastSpire(now, kick) {
+    const x = TOWER.x, y = TOWER.y, capN = capturedCount();
+    ctx.fillStyle = "rgba(0,0,0,0.52)"; ctx.beginPath(); ctx.ellipse(x + 8, y + 6, TOWER.r + 6, TOWER.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    // Octagonal stone base
+    ctx.fillStyle = "#201b38"; ctx.beginPath(); ctx.ellipse(x, y, TOWER.r, TOWER.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    const totalS = STEM_DISTRICTS.length;
+    ctx.strokeStyle = state.broadcasted ? "#ff85bc" : capN === totalS ? "#d4ee91" : "rgba(249,240,219,0.58)";
+    ctx.lineWidth = 2.6; ctx.stroke();
+
+    // Vertical steel lattice mast (150px tall!)
+    ctx.strokeStyle = "#6c638c"; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x - 24, y); ctx.lineTo(x - 4, y - 142);
+    ctx.moveTo(x + 24, y); ctx.lineTo(x + 4, y - 142);
+    ctx.stroke();
+
+    // 6 stem indicator rungs lighting up as relays are captured!
+    for (let i = 0; i < totalS; i++) {
+      const t = (i + 1) / (totalS + 1);
+      const ry = y - t * 128;
+      const half = 24 * (1 - t) + 4 * t;
+      ctx.strokeStyle = i < capN ? STEM_DISTRICTS[i].color : "#3c3554";
+      ctx.lineWidth = i < capN ? 3.5 : 1.5;
+      ctx.beginPath(); ctx.moveTo(x - half, ry); ctx.lineTo(x + half, ry); ctx.stroke();
+    }
+
+    // Beacon tip orb
+    const topY = y - 148;
+    ctx.fillStyle = state.broadcasted ? "#ff85bc" : capN === totalS ? "#d4ee91" : "#f9f0db";
+    ctx.beginPath(); ctx.arc(x, topY, 9 + kick * 6 + finalePulse * 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.stroke();
+
+    ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#f9f0db";
+    ctx.fillText(state.broadcasted ? "00.00 FM · ON AIR" : `00.00 FM SPIRE (${capN}/${totalS})`, x, topY - 18);
+  }
+
+  // Striped Coastal Lighthouse on Harbor Island!
+  function drawLighthouse(now, kick) {
+    const x = LIGHTHOUSE.x, y = LIGHTHOUSE.y;
+    ctx.fillStyle = "rgba(0,0,0,0.46)"; ctx.beginPath(); ctx.ellipse(x + 6, y + 6, 30, 14, 0, 0, Math.PI * 2); ctx.fill();
+    // Tapered body stripes
+    const stripes = ["#f9f0db", "#d95b7a", "#f9f0db", "#d95b7a", "#f9f0db"];
+    for (let i = 0; i < 5; i++) {
+      const y0 = y - i * 18, y1 = y0 - 18, w0 = 22 - i * 2.2, w1 = 22 - (i + 1) * 2.2;
+      ctx.fillStyle = stripes[i];
+      ctx.beginPath(); ctx.moveTo(x - w0, y0); ctx.lineTo(x + w0, y0); ctx.lineTo(x + w1, y1); ctx.lineTo(x - w1, y1); ctx.closePath();
+      ctx.fill(); ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    // Glass lantern room
+    ctx.fillStyle = "#ffe5a3"; ctx.fillRect(x - 10, y - 104, 20, 14);
+    ctx.fillStyle = "#2b2540"; ctx.beginPath(); ctx.moveTo(x - 13, y - 104); ctx.lineTo(x, y - 118); ctx.lineTo(x + 13, y - 104); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff5cf"; ctx.beginPath(); ctx.arc(x, y - 97, 5 + kick * 2 + (Math.sin(now * 3) > 0 ? 1 : 0), 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawToriiGate(x, y) {
+    ctx.fillStyle = "rgba(0,0,0,0.34)"; ctx.fillRect(x - 42, y - 2, 86, 8);
+    ctx.fillStyle = "#c95b7a";
+    ctx.fillRect(x - 30, y - 48, 8, 50); ctx.fillRect(x + 22, y - 48, 8, 50);
+    ctx.fillRect(x - 38, y - 38, 76, 6);
+    ctx.fillRect(x - 46, y - 54, 92, 9);
+    ctx.fillStyle = "#1c1428"; ctx.fillRect(x - 48, y - 57, 96, 4);
+  }
+
+  function drawObservatoryDome(x, y, kick) {
+    ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(x + 6, y + 6, 46, 22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#283556"; ctx.fillRect(x - 38, y - 28, 76, 30);
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.strokeRect(x - 38, y - 28, 76, 30);
+    ctx.fillStyle = "#5c7ca8"; ctx.beginPath(); ctx.arc(x, y - 28, 38, Math.PI, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#0e1529"; ctx.fillRect(x - 5, y - 62, 10, 34);
+    ctx.fillStyle = "#9fd6ff"; ctx.beginPath(); ctx.arc(x, y - 52, 3.5 + kick * 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawProp(o) {
+    ctx.fillStyle = "rgba(0,0,0,0.34)";
+    if (o.kind === "bollard") {
+      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 4.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#3c3556"; ctx.fillRect(o.x - 3, o.y - 12, 6, 14);
+      ctx.fillStyle = "#f9e3b4"; ctx.fillRect(o.x - 2, o.y - 10, 4, 2.5);
+    } else if (o.kind === "hydrant") {
+      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 5.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#d95b7a"; ctx.fillRect(o.x - 4, o.y - 12, 8, 14); ctx.fillRect(o.x - 6, o.y - 7, 12, 3);
+      ctx.fillStyle = "#ffd8e2"; ctx.fillRect(o.x - 2, o.y - 13, 4, 2);
+    } else if (o.kind === "planter") {
+      ctx.fillRect(o.x - 10, o.y - 4, 22, 10);
+      ctx.fillStyle = "#4d383c"; ctx.fillRect(o.x - 11, o.y - 10, 22, 14);
+      ctx.strokeStyle = "rgba(249,240,219,0.22)"; ctx.lineWidth = 1; ctx.strokeRect(o.x - 11, o.y - 10, 22, 14);
+      ctx.fillStyle = "#2f6e56"; ctx.beginPath(); ctx.arc(o.x - 4, o.y - 10, 5.5, 0, Math.PI * 2); ctx.arc(o.x + 4, o.y - 11, 5, 0, Math.PI * 2); ctx.fill();
+    } else if (o.kind === "box") {
+      ctx.fillRect(o.x - 7, o.y - 2, 16, 7);
+      ctx.fillStyle = o.c || "#91adff"; ctx.fillRect(o.x - 7, o.y - 16, 14, 18);
+      ctx.fillStyle = "#17142a"; ctx.fillRect(o.x - 5, o.y - 13, 10, 5);
+    } else if (o.kind === "bin") {
+      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2b2940"; ctx.fillRect(o.x - 5, o.y - 13, 10, 14);
+      ctx.fillStyle = "#4d4768"; ctx.fillRect(o.x - 6, o.y - 14, 12, 3);
+    }
+  }
+
+  function drawBridges(minX, maxX, maxY) {
+    if (maxY < CANAL_Y - 36) return;
+    for (const br of BRIDGES) {
+      if (br.x + br.w < minX - 18 || br.x > maxX + 18) continue;
+      // Soft dark water-tunnel shadow on either side of bridge span
+      ctx.fillStyle = "rgba(5, 4, 14, 0.42)";
+      ctx.fillRect(br.x - 12, CANAL_Y + 4, br.w + 24, br.h - 32);
+      // Solid asphalt bridge deck
+      ctx.fillStyle = "#1b172d"; ctx.fillRect(br.x, br.y, br.w, br.h);
+      // Side concrete parapets
+      ctx.fillStyle = "#4d456b";
+      ctx.fillRect(br.x - 9, br.y, 11, br.h); ctx.fillRect(br.x + br.w - 2, br.y, 11, br.h);
+      // Dashed center road stripe
+      ctx.strokeStyle = "rgba(249,232,175,0.28)"; ctx.setLineDash([18, 18]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(br.x + br.w / 2, br.y); ctx.lineTo(br.x + br.w / 2, br.y + br.h); ctx.stroke(); ctx.setLineDash([]);
+      // Cyan canal clearance lights + subtle shimmering water reflections along bridge edges!
+      ctx.fillStyle = "rgba(121, 216, 240, 0.52)";
+      ctx.fillRect(br.x - 10, CANAL_Y + 8, 4, 8);
+      ctx.fillRect(br.x + br.w + 6, CANAL_Y + 8, 4, 8);
+      ctx.fillRect(br.x - 10, br.y + br.h - 24, 4, 8);
+      ctx.fillRect(br.x + br.w + 6, br.y + br.h - 24, 4, 8);
+      ctx.fillStyle = "rgba(121, 216, 240, 0.14)";
+      ctx.fillRect(br.x - 16, CANAL_Y + 18, 6, Math.min(80, br.h - 48));
+      ctx.fillRect(br.x + br.w + 10, CANAL_Y + 18, 6, Math.min(80, br.h - 48));
+    }
+  }
+
+  function renderCanalWater(now, kick, minX, maxX) {
+    const wx0 = Math.max(0, minX), wx1 = Math.min(WORLD.w, maxX);
+    ctx.fillStyle = "rgba(121, 216, 240, 0.14)";
+    ctx.fillRect(wx0, CANAL_Y + 4, wx1 - wx0, 3 + Math.sin(now * 2) * 1.5);
+    ctx.fillStyle = "rgba(121, 216, 240, 0.06)";
+    ctx.fillRect(wx0, CANAL_Y + 12, wx1 - wx0, 4 + Math.cos(now * 1.6) * 2);
+    const xStart = Math.max(0, Math.floor(minX / 96) * 96), xEnd = Math.min(WORLD.w, maxX + 96);
+    const colors = ["#ff85bc", "#79d8f0", "#f5b17c", "#91adff", "#d4ee91"];
+    for (let x = xStart; x < xEnd; x += 96) {
+      if (BRIDGES.some((br) => x > br.x - 10 && x < br.x + br.w + 10) ||
+          (x > PIER.x - 10 && x < PIER.x + PIER.w + 10) ||
+          (x > WEST_PIER.x - 10 && x < WEST_PIER.x + WEST_PIER.w + 10)) continue;
+      const col = colors[Math.abs((x / 96) | 0) % colors.length];
+      for (let i = 0; i < 12; i++) {
+        const y = CANAL_Y + 28 + i * 140;
+        if (y > WORLD.h - 20) break;
+        const w = 36 + Math.sin(now * 1.8 + x * 0.02 + i) * 18 + kick * 12;
+        const ox = Math.sin(now * 1.3 + i * 1.1) * 12;
+        ctx.fillStyle = gfx.rgba(col, 0.11 - i * 0.012); ctx.fillRect(x + ox - w * 0.25, y, w, 5);
+        ctx.fillStyle = gfx.rgba(col, 0.2 - i * 0.024); ctx.fillRect(x + ox, y + 1, w * 0.55, 2.5);
+      }
+    }
+    for (const bt of BOATS) {
+      const bx = bt.x + (bt.ox || 0), by = bt.y + (bt.oy || 0);
+      if (bx + 40 < minX || bx - 40 > maxX) continue;
+      const bob = Math.sin(now * 1.7 + bt.x * 0.03) * 3;
+      ctx.save(); ctx.translate(bx, by + bob); ctx.rotate(bt.angle + Math.sin(now * 1.1 + bt.x) * 0.03);
+      ctx.fillStyle = "#191529";
+      ctx.beginPath(); ctx.moveTo(-24, -8); ctx.quadraticCurveTo(0, -13, 28, 0); ctx.quadraticCurveTo(0, 13, -24, 8); ctx.closePath();
+      ctx.fill(); ctx.strokeStyle = bt.c; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = "#ffe9b8"; ctx.beginPath(); ctx.arc(20, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawMiniCassette(x, y, color, scale = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.fillStyle = "#f7eed7"; ctx.fillRect(-13, -8, 26, 16);
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.4; ctx.strokeRect(-13, -8, 26, 16);
+    ctx.fillStyle = color; ctx.fillRect(-11, -6, 22, 5);
+    ctx.fillStyle = "#292238"; ctx.beginPath(); ctx.arc(-5, 3, 2.5, 0, Math.PI * 2); ctx.arc(5, 3, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Cozy handcrafted interior room renderer (Pokémon/Octopath indoor vibe!)
+  function renderInterior(room, now, kick, beatPhase) {
+    const scale = Math.min(1.25, (vw - 44) / room.w, (vh - 160) / room.h);
+    ctx.save();
+    ctx.translate(vw / 2, vh / 2 - 6);
+    ctx.scale(scale, scale);
+    ctx.translate(-room.w / 2, -room.h / 2);
+
+    // Outer room shadow & walls
+    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(-10, -10, room.w + 26, room.h + 28);
+    ctx.fillStyle = room.wall; ctx.fillRect(0, 0, room.w, room.h);
+    // Warm checkered/tiled floor
+    for (let y = 56; y < room.h - 20; y += 36) {
+      for (let x = 24; x < room.w - 24; x += 36) {
+        ctx.fillStyle = (((x / 36) | 0) + ((y / 36) | 0)) % 2 === 0 ? room.floor : room.floorAlt;
+        ctx.fillRect(x, y, 36, 36);
+      }
+    }
+    // Interior wall accent molding
+    ctx.strokeStyle = room.color; ctx.lineWidth = 2; ctx.strokeRect(24, 56, room.w - 48, room.h - 76);
+    ctx.fillStyle = gfx.rgba(room.color, 0.14); ctx.fillRect(24, 18, room.w - 48, 38);
+    // Room header title
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillStyle = room.color; ctx.textAlign = "left";
+    ctx.fillText(room.name.toUpperCase(), 38, 41);
+
+    // Room furniture props
+    for (const p of room.props) {
+      if (p.kind === "board") {
+        ctx.fillStyle = "#110d20"; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = p.c; ctx.lineWidth = 1.4; ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = p.c; ctx.font = "700 10px ui-monospace, SFMono-Regular, monospace";
+        ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + 18);
+      } else if (p.kind === "gate") {
+        ctx.fillStyle = "rgba(212,238,145,0.14)"; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = p.c;
+        for (let gx = p.x; gx < p.x + p.w; gx += 46) ctx.fillRect(gx, p.y, 12, p.h);
+      } else if (p.kind === "washer") {
+        ctx.fillStyle = "#2b213d"; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2 + 2, 16, 0, Math.PI * 2);
+        ctx.fillStyle = "#150e24"; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2 + 2, 10, now * 3.5 + p.x, now * 3.5 + p.x + 2.1);
+        ctx.strokeStyle = p.c; ctx.stroke();
+      } else if (p.kind === "cabinet" || p.kind === "jukebox") {
+        ctx.fillStyle = "#1b142d"; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = gfx.rgba(p.c, 0.55 + kick * 0.35);
+        ctx.fillRect(p.x + 8, p.y + 8, p.w - 16, p.h * 0.45);
+      } else if (p.kind === "turntable") {
+        ctx.fillStyle = "#3f2f38"; ctx.fillRect(p.x, p.y, p.w, p.h);
+        for (const ox of [44, 116]) {
+          ctx.fillStyle = "#110d20"; ctx.beginPath(); ctx.arc(p.x + ox, p.y + 24, 17, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x + ox, p.y + 24, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#f9f0db"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(p.x + ox, p.y + 24, 11, now * 2.5, now * 2.5 + 1.2); ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = p.c || "#4d3838"; ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.5; ctx.strokeRect(p.x, p.y, p.w, p.h);
+        if (p.label) {
+          ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+          ctx.textAlign = "center"; ctx.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 + 3);
+        }
+      }
+    }
+
+    // ALL active simultaneous quest pickups & breaker switches inside this room!
+    for (const rs of activeInteriorSteps(room.id)) {
+      const ix = rs.step.x, iy = rs.step.y + Math.sin(now * 4.5 + rs.idx) * 3.5;
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.45 + kick * 0.2;
+      ctx.drawImage(gfx.getGlow(rs.quest.itemColor), ix - 48, iy - 48, 96, 96);
+      ctx.restore();
+      if (rs.step.type === "switch") {
+        ctx.fillStyle = "#1a142d"; ctx.fillRect(ix - 11, rs.step.y - 11, 22, 22);
+        ctx.strokeStyle = rs.quest.itemColor; ctx.lineWidth = 2.2; ctx.strokeRect(ix - 11, rs.step.y - 11, 22, 22);
+        ctx.fillStyle = rs.quest.itemColor; ctx.fillRect(ix - 4, rs.step.y - 7 + Math.sin(now * 6) * 2, 8, 8);
+      } else {
+        ctx.fillStyle = rs.quest.itemColor; ctx.beginPath(); ctx.arc(ix, iy, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.font = "700 9.5px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
+      ctx.fillText(rs.step.label.toUpperCase(), ix, iy - 18);
+    }
+
+    // Exit door mat
+    ctx.fillStyle = gfx.rgba(room.color, 0.34); ctx.fillRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
+    ctx.strokeStyle = room.color; ctx.lineWidth = 1.8; ctx.strokeRect(room.exit.x - 36, room.exit.y - 12, 72, 22);
+    ctx.fillStyle = "#f9f0db"; ctx.font = "700 9px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "center"; ctx.fillText("EXIT", room.exit.x, room.exit.y + 3);
+
+    // Standing player inside room
+    const moving = Math.hypot(inPlayer.vx, inPlayer.vy) > 12;
+    drawStandingCharacter(inPlayer.x, inPlayer.y, {
+      coat: "#f9f0db", accent: state.shimmer ? "#91e9ed" : "#ff85bc", hair: "#1a142d",
+      headphones: true,
+      bob: moving ? Math.abs(Math.sin(inPlayer.walkPhase)) * -2 : Math.sin(beatPhase * Math.PI * 2) * 1.2,
+      walk: moving ? inPlayer.walkPhase : 0,
+      dir: Math.cos(inPlayer.facing) >= 0 ? 1 : -1,
+    });
+    ctx.restore();
+    gfx.drawThresholdBloom(ctx, canvas, vw, vh);
+    ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function renderCompassPips() {
+    const targets = [];
+    if (capturedCount() < STEM_DISTRICTS.length) {
+      for (const d of STEM_DISTRICTS) if (!state.captured[d.stem]) targets.push({ x: d.booth.x, y: d.booth.y, c: d.color });
+    } else if (!state.broadcasted) {
+      targets.push({ x: TOWER.x, y: TOWER.y, c: "#ff85bc" });
+    }
+    const pad = 42, minY = 66, maxY = vh - 86;
+    for (const t of targets) {
+      const sx = t.x - cam.x + vw / 2, sy = t.y - cam.y + vh / 2;
+      if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) continue;
+      const angle = Math.atan2(sy - vh / 2, sx - vw / 2);
+      const ex = Math.max(pad, Math.min(vw - pad, vw / 2 + Math.cos(angle) * (vw / 2 - pad)));
+      const ey = Math.max(minY, Math.min(maxY, vh / 2 + Math.sin(angle) * (vh / 2 - pad)));
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(angle);
+      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -6); ctx.lineTo(-3, 0); ctx.lineTo(-6, 6); ctx.closePath();
+      ctx.fillStyle = t.c; ctx.fill(); ctx.restore();
+    }
+  }
+
+  function renderMinimap() {
+    const mw = miniCanvas.width, mh = miniCanvas.height;
+    const sx = mw / WORLD.w, sy = mh / WORLD.h;
+    mctx.fillStyle = "#0e0c1d"; mctx.fillRect(0, 0, mw, mh);
+    // Subtle radar grid
+    mctx.strokeStyle = "rgba(162,147,171,0.08)"; mctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      mctx.beginPath(); mctx.moveTo((mw * i) / 4, 0); mctx.lineTo((mw * i) / 4, mh); mctx.stroke();
+      mctx.beginPath(); mctx.moveTo(0, (mh * i) / 4); mctx.lineTo(mw, (mh * i) / 4); mctx.stroke();
+    }
+    mctx.fillStyle = "rgba(121,216,240,0.24)"; mctx.fillRect(0, CANAL_Y * sy, mw, (WORLD.h - CANAL_Y) * sy);
+    mctx.fillStyle = "rgba(90,150,130,0.32)";
+    for (const isl of ISLANDS) mctx.fillRect(isl.x * sx, isl.y * sy, isl.w * sx, isl.h * sy);
+    mctx.fillStyle = "rgba(255,255,255,0.1)"; mctx.fillRect(0, RIDGE_Y * sy, mw, 2);
+    for (const r of W.ROADS) mctx.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy);
+    mctx.fillStyle = "rgba(220,210,235,0.2)";
+    for (const br of BRIDGES) mctx.fillRect(br.x * sx, br.y * sy, br.w * sx, br.h * sy);
+    mctx.fillStyle = "rgba(162,147,171,0.24)"; for (const b of BUILDINGS) mctx.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy);
+    mctx.fillStyle = "#91e9ed"; for (const p of SUBWAY_PORTALS) mctx.fillRect(p.x * sx - 2, p.y * sy - 2, 4, 4);
+    // Player-linked Field Tape collector helper
+    for (const ft of FIELD_TAPES) {
+      if (state.tapes[ft.id]) continue;
+      const linked = STEM_DISTRICTS.find((d) => d.stem === ft.stem);
+      if (linked) {
+        mctx.strokeStyle = gfx.rgba(ft.color, 0.35); mctx.lineWidth = 1;
+        mctx.beginPath(); mctx.moveTo(ft.x * sx, ft.y * sy); mctx.lineTo(linked.booth.x * sx, linked.booth.y * sy); mctx.stroke();
+      }
+      mctx.fillStyle = ft.color; mctx.fillRect(ft.x * sx - 2, ft.y * sy - 2, 4, 4);
+    }
+    // Cruiser & Launch dots + West Pier & 6-tower HEXAGON ring on minimap!
+    mctx.fillStyle = "rgba(232,168,124,0.4)"; mctx.fillRect(WEST_PIER.x * sx, WEST_PIER.y * sy, WEST_PIER.w * sx, WEST_PIER.h * sy);
+    const hexOrder = ["lead", "arp", "bass", "brass", "chords", "drums"];
+    const hexPts = hexOrder.map((st) => STEM_DISTRICTS.find((d) => d.stem === st)).filter(Boolean);
+    if (hexPts.length === 6) {
+      for (let i = 0; i < 6; i++) {
+        const a = hexPts[i], b = hexPts[(i + 1) % 6];
+        const both = !!state.captured[a.stem] && !!state.captured[b.stem];
+        mctx.save();
+        mctx.strokeStyle = both ? "#ffd166" : "rgba(249,240,219,0.22)";
+        mctx.lineWidth = both ? 1.8 : 1;
+        if (!both) mctx.setLineDash([3, 3]);
+        mctx.beginPath(); mctx.moveTo(a.booth.x * sx, a.booth.y * sy); mctx.lineTo(b.booth.x * sx, b.booth.y * sy); mctx.stroke();
+        mctx.restore();
+      }
+    }
+    // Landmark diamond pins
+    if (LANDMARKS) {
+      for (const lm of LANDMARKS) {
+        const lx = lm.x * sx, ly = lm.y * sy;
+        mctx.fillStyle = state.landmarks[lm.id] ? "rgba(249,240,219,0.35)" : lm.color;
+        mctx.beginPath(); mctx.moveTo(lx, ly - 3); mctx.lineTo(lx + 3, ly); mctx.lineTo(lx, ly + 3); mctx.lineTo(lx - 3, ly); mctx.closePath(); mctx.fill();
+      }
+    }
+    mctx.fillStyle = "#ff85bc"; mctx.fillRect(playerCar.x * sx - 2, playerCar.y * sy - 2, 4, 4);
+    mctx.fillStyle = "#79d8f0"; mctx.fillRect(playerBoat.x * sx - 2, playerBoat.y * sy - 2, 4, 4);
+    // Active quest target rings on minimap (ALL simultaneous quests!)
+    for (const q of QUESTS) {
+      const a = activeStep(q);
+      if (!a) continue;
+      let tx = null, ty = null;
+      if (a.step.type === "outdoor") { tx = a.step.x; ty = a.step.y; }
+      else if (a.step.type === "npc" || a.step.type === "turnIn") {
+        const npcObj = NPCS.find((nn) => nn.name === a.step.npc);
+        if (npcObj) { tx = npcObj.x; ty = npcObj.y; }
+      } else {
+        const doorQ = QUESTS.find((qq) => qq.interiorId === a.step.interiorId);
+        if (doorQ) { tx = doorQ.door.x; ty = doorQ.door.y; }
+      }
+      if (tx !== null) {
+        mctx.strokeStyle = q.itemColor; mctx.lineWidth = 1.6;
+        mctx.beginPath(); mctx.arc(tx * sx, ty * sy, 6.2, 0, Math.PI * 2); mctx.stroke();
+      }
+    }
+    mctx.beginPath(); mctx.arc(TOWER.x * sx, TOWER.y * sy, 4, 0, Math.PI * 2); mctx.fillStyle = "#f9f0db"; mctx.fill();
+    for (const d of STEM_DISTRICTS) {
+      const bx = d.booth.x * sx, by = d.booth.y * sy, r = minimapExpanded ? 7.5 : 5.5;
+      mctx.beginPath(); mctx.arc(bx, by, r, 0, Math.PI * 2);
+      mctx.fillStyle = state.captured[d.stem] ? d.color : "#17142a"; mctx.fill();
+      mctx.strokeStyle = d.color; mctx.lineWidth = state.captured[d.stem] ? 1.8 : 1.3; mctx.stroke();
+      mctx.fillStyle = state.captured[d.stem] ? "#100d20" : d.color;
+      mctx.font = `700 ${minimapExpanded ? 9 : 7}px ui-monospace, SFMono-Regular, monospace`;
+      mctx.textAlign = "center"; mctx.textBaseline = "middle";
+      mctx.fillText(String(d.index + 1), bx, by + 0.5);
+    }
+    mctx.textBaseline = "alphabetic";
+    // Player directional heading wedge + dot
+    const px = player.x * sx, py = player.y * sy, coneR = minimapExpanded ? 22 : 14;
+    mctx.fillStyle = "rgba(255, 133, 188, 0.24)";
+    mctx.beginPath(); mctx.moveTo(px, py);
+    mctx.arc(px, py, coneR, player.facing - 0.48, player.facing + 0.48); mctx.closePath(); mctx.fill();
+    mctx.beginPath(); mctx.arc(px, py, 3.6, 0, Math.PI * 2);
+    mctx.fillStyle = "#fff"; mctx.fill(); mctx.strokeStyle = "#ff85bc"; mctx.lineWidth = 1.5; mctx.stroke();
+    // Cardinal North indicator
+    mctx.fillStyle = "rgba(249,240,219,0.72)";
+    mctx.font = "700 8px ui-monospace, SFMono-Regular, monospace";
+    mctx.textAlign = "center"; mctx.fillText("N", mw / 2, 10);
+  }
+
+  function collectFieldTape(ft) {
+    state.tapes[ft.id] = true; saveState(); syncDeckUI();
+    const lit = isRelayPowered(ft.stem);
+    audio.fx("tape");
+    burstSparks(ft.x, ft.y, ft.color, 22);
+    showToast(
+      lit
+        ? `TAPE ${tapeCount()}/${FIELD_TAPES.length} · ${ft.label} LIVE! ${ft.note}`
+        : `TAPE ${tapeCount()}/${FIELD_TAPES.length} · ${ft.label} — light the ${ft.stem.toUpperCase()} tower to hear its layer!`,
+      4.5
+    );
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    lastFrame = now; update(dt); render(); requestAnimationFrame(frame);
+  }
+
+  $("enter-btn").addEventListener("click", () => {
+    audio.init(); audio.setVolume(Number($("vol-slider").value) / 100);
+    audio.setShimmer(state.shimmer); audio.setFinale(state.broadcasted); audio.setVictory(state.victory);
+    started = true; mode = "roam";
+    $("title-overlay").hidden = true; $("topbar").hidden = false; $("deck-bar").hidden = false;
+    $("minimap-wrap").hidden = !minimapOpen;
+    if (isTouch) { $("touch-pad").hidden = false; $("touch-dash").hidden = false; }
+    syncDeckUI();
+    showToast(
+      state.broadcasted
+        ? "00.00 FM is ON AIR — toggle VICTORY anytime for the brass anthem!"
+        : capturedCount() === 0
+          ? "Explore 6 relay towers across the valley, ridge & islands · Shift on beat to Sync-Dash!"
+          : `Welcome back · ${capturedCount()}/${STEM_DISTRICTS.length} relays, ${tapeCount()}/${FIELD_TAPES.length} tapes.`,
+      4.0
+    );
+  });
+
+  $("prompt-btn").addEventListener("click", interact);
+  $("map-btn").addEventListener("click", () => toggleMinimap());
+  miniCanvas.addEventListener("click", () => toggleMinimapZoom());
+  $("help-btn").addEventListener("click", () => toggleHelp());
+  $("help-close").addEventListener("click", () => toggleHelp(false));
+  $("chord-btn").addEventListener("click", toggleShimmer);
+  $("victory-btn").addEventListener("click", toggleVictory);
+  $("quality-btn").addEventListener("click", () => {
+    state.eco = !state.eco; gfx.setEco(state.eco); resize(); saveState(); syncDeckUI();
+    showToast(state.eco ? "QUALITY: ECO (LOW GPU)" : "QUALITY: HIGH (BLOOM + SHAFTS)", 2.0);
+  });
+  $("look-btn").addEventListener("click", () => {
+    state.look = state.look === "peach" ? "neon" : "peach";
+    gfx.setPostProfile(state.look); saveState(); syncDeckUI();
+    showToast(`LOOK PROFILE: ${gfx.post.label.toUpperCase()}`, 2.0);
+  });
+  $("fps-toggle-btn").addEventListener("click", () => { state.showFps = !state.showFps; saveState(); syncDeckUI(); });
+  $("mute-btn").addEventListener("click", () => {
+    const next = !audio.muted; audio.setMuted(next);
+    $("mute-btn").textContent = next ? "Sound off" : "Sound on";
+    $("mute-btn").setAttribute("aria-pressed", String(next));
+  });
+  $("vol-slider").addEventListener("input", (e) => audio.setVolume(Number(e.target.value) / 100));
+  $("sleeve-open-btn").addEventListener("click", () => { toggleHelp(false); openSleeve(); });
+  $("sleeve-close").addEventListener("click", closeSleeve);
+  $("sleeve-drop").addEventListener("click", () => {
+    closeSleeve();
+    launchFinaleDrop(false);
+  });
+  $("sleeve-save").addEventListener("click", () => {
+    const a = document.createElement("a"); a.download = "pirate-radio-city-sleeve.png";
+    a.href = $("sleeve-canvas").toDataURL("image/png"); a.click();
+  });
+  $("reset-btn").addEventListener("click", () => {
+    if (!confirm("Reset captured stems, quests, ranks, field tapes, and secret cassette?")) return;
+    activeInterior = null; vehicle = null; audio.setIndoor(false);
+    playerCar.x = PLAYER_CAR_START.x; playerCar.y = PLAYER_CAR_START.y; playerCar.angle = PLAYER_CAR_START.angle; playerCar.speed = 0;
+    playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
+    for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
+    lastQuestText = "";
+    state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
+    resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y; toggleHelp(false);
+    showToast("Region reset. Talk to the NPCs by each offline relay!", 3.2);
+  });
+  $("tuner-exit").addEventListener("click", closeTuning);
+
+  for (const pad of document.querySelectorAll("#tuner-pads button")) {
+    const lane = Number(pad.dataset.lane);
+    pad.addEventListener("pointerdown", (e) => { e.preventDefault(); pressTuneLane(lane); });
+    pad.addEventListener("pointerup", () => releaseTuneLane(lane));
+    pad.addEventListener("pointercancel", () => releaseTuneLane(lane));
+    pad.addEventListener("pointerleave", () => releaseTuneLane(lane));
+  }
+  $("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDash(); });
+
+  const touchPad = $("touch-pad"), touchKnob = $("touch-knob");
+  let joyId = null;
+  function updateJoy(cx0, cy0) {
+    const rect = touchPad.getBoundingClientRect(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36, dx = cx0 - cx, dy = cy0 - cy, dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR), ang = Math.atan2(dy, dx);
+    touchKnob.style.transform = `translate(${Math.cos(ang) * clamped}px, ${Math.sin(ang) * clamped}px)`;
+    touchVec.x = (Math.cos(ang) * clamped) / maxR; touchVec.y = (Math.sin(ang) * clamped) / maxR;
+    touchVec.active = dist > 6;
+  }
+  touchPad.addEventListener("pointerdown", (e) => { e.preventDefault(); joyId = e.pointerId; touchPad.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+  touchPad.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+  const endJoy = (e) => { if (e.pointerId !== joyId) return; joyId = null; touchVec.active = false; touchVec.x = touchVec.y = 0; touchKnob.style.transform = "translate(0px, 0px)"; };
+  touchPad.addEventListener("pointerup", endJoy); touchPad.addEventListener("pointercancel", endJoy);
+
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+    if (mode === "tune") { if (e.repeat) return; if (k === "escape") closeTuning(); else if (k in LANE_KEYS) pressTuneLane(LANE_KEYS[k]); return; }
+    if (mode === "sleeve") { if (k === "escape") closeSleeve(); return; }
+    if (!started) { if (k === "enter" || k === " ") $("enter-btn").click(); return; }
+    keys.add(k); if (e.repeat) return;
+    if (k === "shift") triggerDash();
+    else if (k === "h") honkHorn();
+    else if (k === " " && vehicle) honkHorn();
+    else if (k === "e" || k === " " || k === "enter") interact();
+    else if (k === "m") toggleMinimap();
+    else if (k === "v") $("mute-btn").click();
+    else if (k === "escape") { toggleHelp(false); if (minimapExpanded) toggleMinimapZoom(); }
+    else if (k >= "1" && k <= "6" && STEM_DISTRICTS[Number(k) - 1]) toggleStem(STEM_DISTRICTS[Number(k) - 1].stem);
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase(); keys.delete(k);
+    if (mode === "tune" && k in LANE_KEYS) releaseTuneLane(LANE_KEYS[k]);
+  });
+  window.addEventListener("blur", () => keys.clear());
+
+  buildDeck();
+  requestAnimationFrame(frame);
+})();

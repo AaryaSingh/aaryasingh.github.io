@@ -1,0 +1,1476 @@
+/* Pirate Radio City — expanded 5600×4000 HD-2D / Octopath-inspired nocturnal region.
+ * Features elevated northern terrace with stone cliffs & stairs, Bamboo Shrine,
+ * Observatory Deck, Railyard, Amphitheater, 5-station Subway Loop, 16 Field Tapes,
+ * Grand Neon Canal with Lighthouse Island, and 3-stage pre/ready/post-finale NPC dialogue.
+ */
+"use strict";
+
+(() => {
+  const WORLD = { w: 5600, h: 4000 };
+  const SPAWN = { x: 2800, y: 1990 };
+
+  // Elevated Northern Terrace cliff wall (with 3 grand stone staircases)
+  const RIDGE_Y = 760;
+  const RIDGE_H = 44; // vertical 2.5D stone retaining wall height
+  const STAIRS = [
+    { x: 1020, y: RIDGE_Y - 12, w: 120, h: RIDGE_H + 24 },
+    { x: 2720, y: RIDGE_Y - 12, w: 160, h: RIDGE_H + 24 },
+    { x: 4460, y: RIDGE_Y - 12, w: 120, h: RIDGE_H + 24 },
+  ];
+
+  // Southern Grand Neon Canal & Lighthouse Island
+  const CANAL_Y = 3180;
+  const BRIDGES = [
+    { x: 1030, y: 3150, w: 128, h: 830, name: "Harbor Bridge" },
+    { x: 2736, y: 3150, w: 128, h: 460, name: "Meridian Arch" },
+    { x: 4442, y: 3150, w: 128, h: 830, name: "East Rim Bridge" },
+  ];
+  const PIER = { x: 2150, y: 3155, w: 230, h: 310 };
+  // Coastal Lighthouse Island connected to Meridian Arch Bridge
+  const ISLAND = { x: 2560, y: 3560, w: 480, h: 320 };
+  const LIGHTHOUSE = { x: 2800, y: 3730, r: 28 };
+
+  const DISTRICTS = [
+    { id: "hub", name: "00.00 FM Plaza", color: "#f9f0db", x: 2800, y: 1860, r: 420 },
+    { id: "park", name: "Echo Park", color: "#8ee6a8", x: 3680, y: 1860, r: 390 },
+    { id: "bodega", name: "Bodega & Lanterns", color: "#ffbd80", x: 1920, y: 1860, r: 360 },
+    { id: "shrine", name: "Bamboo Overlook", color: "#f7a8c4", x: 820, y: 420, r: 460 },
+    { id: "obs", name: "Starlight Observatory", color: "#9fd6ff", x: 4780, y: 420, r: 460 },
+    { id: "yard", name: "Westside Railyard", color: "#e8c47c", x: 540, y: 2000, r: 420 },
+    { id: "amp", name: "Rim Amphitheater", color: "#c2a8ff", x: 5060, y: 2000, r: 420 },
+    { id: "island", name: "Lighthouse Island", color: "#ffe5a3", x: 2800, y: 3720, r: 360 },
+    { id: "canal", name: "Grand Neon Canal", color: "#79d8f0", x: 2800, y: 3340, r: 620 },
+    {
+      id: "drums", stem: "drums", index: 0, label: "DRUMS", name: "Subway Grate",
+      boothName: "RELAY 01 · SUBWAY", color: "#d4ee91",
+      x: 1080, y: 1260, r: 580, booth: { x: 1080, y: 1260, r: 60 },
+      fadeRadius: 860, cue: "Kick, clap & late-train breakbeat.",
+    },
+    {
+      id: "chords", stem: "chords", index: 1, label: "CHORDS", name: "24h Laundromat",
+      boothName: "RELAY 02 · WASH & SPIN", color: "#ff85bc",
+      x: 1120, y: 2560, r: 580, booth: { x: 1120, y: 2560, r: 60 },
+      fadeRadius: 860, cue: "Warm detuned Rhodes drifting past the glass.",
+    },
+    {
+      id: "bass", stem: "bass", index: 2, label: "BASS", name: "Overpass Diner",
+      boothName: "RELAY 03 · OVERPASS", color: "#f5b17c",
+      x: 4460, y: 2560, r: 600, booth: { x: 4460, y: 2560, r: 60 },
+      fadeRadius: 880, cue: "Sub-bass rolling underneath passing headlights.",
+    },
+    {
+      id: "arp", stem: "arp", index: 3, label: "ARP", name: "Sky Arcade",
+      boothName: "RELAY 04 · SKY ARCADE", color: "#91e9ed",
+      x: 4520, y: 1260, r: 580, booth: { x: 4520, y: 1260, r: 60 },
+      fadeRadius: 860, cue: "Shimmering hyperpop arps inside the glasshouse.",
+    },
+    {
+      id: "lead", stem: "lead", index: 4, label: "LEAD", name: "Clocktower Vinyl",
+      boothName: "RELAY 05 · CLOCKTOWER", color: "#91adff",
+      x: 2800, y: 450, r: 560, booth: { x: 2800, y: 455, r: 60 },
+      fadeRadius: 840, cue: "The pirate station's main synth hook.",
+    },
+  ];
+
+  const STEM_DISTRICTS = DISTRICTS.filter((d) => d.stem);
+
+  // Road grid across the expanded city valley & north terrace
+  const ROADS = [
+    // Horizontal
+    { x: 0, y: 540, w: 5600, h: 92, orient: "h", name: "RIDGE PROMENADE" },
+    { x: 0, y: 980, w: 5600, h: 108, orient: "h", name: "NORTH CROSSTOWN" },
+    { x: 0, y: 1580, w: 5600, h: 120, orient: "h", name: "CENTRAL AVE" },
+    { x: 0, y: 2220, w: 5600, h: 102, orient: "h", name: "MARKET ST" },
+    { x: 0, y: 2880, w: 5600, h: 126, orient: "h", name: "OVERPASS HWY" },
+    // Vertical
+    { x: 2736, y: 0, w: 128, h: 3180, orient: "v", name: "MERIDIAN BLVD" },
+    { x: 1030, y: 0, w: 128, h: 3180, orient: "v", name: "HARBOR AVE" },
+    { x: 4442, y: 0, w: 128, h: 3180, orient: "v", name: "RIM DR" },
+    { x: 1710, y: 804, w: 96, h: 2376, orient: "v", name: "BODEGA WAY" },
+    { x: 3794, y: 804, w: 96, h: 2376, orient: "v", name: "PARKVIEW DR" },
+    { x: 240, y: 804, w: 92, h: 2376, orient: "v", name: "WEST LOOP" },
+    { x: 5268, y: 804, w: 92, h: 2376, orient: "v", name: "EAST LOOP" },
+  ];
+
+  const CROSSWALKS = [
+    { x: 2736, y: 1558, w: 128, h: 22, orient: "h" },
+    { x: 2736, y: 1700, w: 128, h: 22, orient: "h" },
+    { x: 2714, y: 1580, w: 22, h: 120, orient: "v" },
+    { x: 2864, y: 1580, w: 22, h: 120, orient: "v" },
+    { x: 2736, y: 2198, w: 128, h: 22, orient: "h" },
+    { x: 2736, y: 2322, w: 128, h: 22, orient: "h" },
+    { x: 2736, y: 958, w: 128, h: 22, orient: "h" },
+    { x: 2736, y: 2858, w: 128, h: 22, orient: "h" },
+    { x: 1030, y: 1558, w: 128, h: 22, orient: "h" },
+    { x: 1030, y: 1700, w: 128, h: 22, orient: "h" },
+    { x: 1030, y: 2858, w: 128, h: 22, orient: "h" },
+    { x: 4442, y: 1558, w: 128, h: 22, orient: "h" },
+    { x: 4442, y: 1700, w: 128, h: 22, orient: "h" },
+    { x: 4442, y: 2858, w: 128, h: 22, orient: "h" },
+    { x: 1710, y: 1700, w: 96, h: 22, orient: "h" },
+    { x: 3794, y: 1700, w: 96, h: 22, orient: "h" },
+  ];
+
+  // Distinct ground terraces, plazas, parks, boardwalks & yards
+  const PLAZAS = [
+    { x: 2480, y: 1720, w: 640, h: 460, color: "#1d1935", border: "#4d4172", style: "plaza" },    // Central Hub
+    { x: 760, y: 1120, w: 660, h: 380, color: "#181d2b", border: "#445c3a", style: "tile" },      // Subway concourse
+    { x: 780, y: 2350, w: 680, h: 440, color: "#21162f", border: "#6b385a", style: "brick" },     // Laundromat & Lanterns
+    { x: 4120, y: 2350, w: 680, h: 440, color: "#231a29", border: "#6e4e3d", style: "tile" },     // Overpass Diner
+    { x: 4180, y: 1120, w: 660, h: 380, color: "#142132", border: "#326475", style: "tile" },     // Sky Arcade
+    { x: 2430, y: 190, w: 740, h: 340, color: "#191b38", border: "#48548a", style: "brick" },     // Clocktower Courtyard
+    { x: 520, y: 190, w: 600, h: 330, color: "#1a2826", border: "#5c4a5f", style: "park" },       // Bamboo Overlook Shrine
+    { x: 4480, y: 190, w: 600, h: 330, color: "#151d36", border: "#3e5e88", style: "plaza" },     // Starlight Observatory
+    { x: 3380, y: 1730, w: 390, h: 440, color: "#172d2a", border: "#336355", style: "park" },     // Echo Park
+    { x: 1830, y: 1730, w: 360, h: 440, color: "#221a2d", border: "#5e4347", style: "brick" },    // Bodega Strip
+    { x: 350, y: 1740, w: 460, h: 440, color: "#1e1b29", border: "#52463a", style: "tile" },      // Westside Railyard
+    { x: 4780, y: 1740, w: 460, h: 440, color: "#1c1833", border: "#584478", style: "plaza" },    // Rim Amphitheater
+    { x: 332, y: 3020, w: 4936, h: 160, color: "#1a1730", border: "#40385c", style: "promenade" },// Grand Boardwalk
+    { x: ISLAND.x, y: ISLAND.y, w: ISLAND.w, h: ISLAND.h, color: "#1c2432", border: "#6b5d54", style: "park" },
+  ];
+
+  const PARK_COURT = { x: 3415, y: 1955, w: 155, h: 175 };
+  const FOUNTAIN = { x: 3660, y: 1850, r: 44 };
+  const SHRINE_ARCHES = [
+    { x: 820, y: 500 }, { x: 820, y: 420 }, { x: 820, y: 340 },
+  ];
+  const AMPHITHEATER = { x: 5010, y: 1960 };
+  const OBSERVATORY_SCOPE = { x: 4780, y: 340 };
+
+  // 5-station interconnected Subway Loop!
+  const SUBWAY_PORTALS = [
+    { id: "sub-nw", name: "Subway Grate", x: 910, y: 1445, r: 30, color: "#d4ee91", to: "sub-n" },
+    { id: "sub-n", name: "Clocktower Terrace", x: 2530, y: 490, r: 30, color: "#91adff", to: "sub-ne" },
+    { id: "sub-ne", name: "Arcade Line", x: 4760, y: 1445, r: 30, color: "#91e9ed", to: "sub-se" },
+    { id: "sub-se", name: "Overpass Station", x: 4240, y: 2710, r: 30, color: "#f5b17c", to: "sub-sw" },
+    { id: "sub-sw", name: "Laundromat Line", x: 1365, y: 2710, r: 30, color: "#ff85bc", to: "sub-nw" },
+  ];
+
+  // Two underground subway grates with streaking trains!
+  const TRAIN_TRACKS = [
+    { y: 1260, x0: 760, x1: 1420 },
+    { y: 2944, x0: 320, x1: 5260 },
+  ];
+
+  // Buildings with tall Pokémon/Octopath 2.5D oblique facades (`hgt: 44–84`!) & rich architectural styles
+  const BUILDINGS = [
+    // --- Northern Ridge Terrace ---
+    { x: 120, y: 180, w: 280, h: 240, roof: "#231d3b", wall: "#1b1430", accent: "#f7a8c4", hgt: 56, kind: "apartment" },
+    { x: 1280, y: 180, w: 290, h: 250, roof: "#251f40", wall: "#1d1633", accent: "#91adff", hgt: 62, kind: "tower", sign: "TERRACE" },
+    { x: 1710, y: 170, w: 280, h: 230, roof: "#211d3a", wall: "#18142e", accent: "#d4ee91", hgt: 58, kind: "apartment" },
+    { x: 2130, y: 200, w: 240, h: 210, roof: "#1e203d", wall: "#161830", accent: "#91adff", hgt: 56, kind: "vinyl", sign: "VINYL" },
+    { x: 3240, y: 200, w: 240, h: 210, roof: "#211f3f", wall: "#181633", accent: "#91e9ed", hgt: 56, kind: "tower" },
+    { x: 3630, y: 170, w: 290, h: 240, roof: "#241e3c", wall: "#1b1530", accent: "#9fd6ff", hgt: 64, kind: "apartment" },
+    { x: 4040, y: 180, w: 300, h: 240, roof: "#201e3a", wall: "#17152e", accent: "#91e9ed", hgt: 60, kind: "tower", sign: "ASTRO" },
+    { x: 5180, y: 180, w: 300, h: 240, roof: "#221d3b", wall: "#191430", accent: "#9fd6ff", hgt: 54, kind: "apartment" },
+    // Flanking secret north alley buildings (gap x=2725..2875 -> Side C cassette at 2800, 96!)
+    { x: 2480, y: 42, w: 245, h: 98, roof: "#272245", wall: "#1d1736", accent: "#91adff", hgt: 48, kind: "apartment" },
+    { x: 2875, y: 42, w: 245, h: 98, roof: "#272245", wall: "#1d1736", accent: "#ff85bc", hgt: 48, kind: "apartment" },
+
+    // --- NW Subway Grate District ---
+    { x: 380, y: 1120, w: 260, h: 210, roof: "#211b38", wall: "#19132d", accent: "#d4ee91", hgt: 54, kind: "apartment" },
+    { x: 775, y: 1120, w: 195, h: 115, roof: "#1b2b27", wall: "#12201d", accent: "#d4ee91", hgt: 40, kind: "subway", sign: "METRO" },
+    { x: 1245, y: 1120, w: 185, h: 118, roof: "#241e3b", wall: "#1b1530", accent: "#d4ee91", hgt: 48, kind: "bodega", sign: "24H" },
+    { x: 1265, y: 1380, w: 165, h: 115, roof: "#221c39", wall: "#18132c", accent: "#f5b17c", hgt: 44, kind: "ramen", sign: "SOBA" },
+    { x: 1875, y: 1135, w: 300, h: 230, roof: "#231e3d", wall: "#1b1531", accent: "#ff85bc", hgt: 68, kind: "tower" },
+    { x: 2245, y: 1135, w: 300, h: 230, roof: "#201c39", wall: "#18142e", accent: "#91adff", hgt: 62, kind: "apartment" },
+    { x: 1875, y: 1410, w: 290, h: 120, roof: "#251c3c", wall: "#1b132f", accent: "#f5b17c", hgt: 46, kind: "bodega", sign: "CAFE" },
+    { x: 2245, y: 1410, w: 290, h: 120, roof: "#211c3a", wall: "#18132e", accent: "#d4ee91", hgt: 46, kind: "ramen", sign: "RAMEN" },
+
+    // --- NE Sky Arcade District ---
+    { x: 3045, y: 1135, w: 300, h: 230, roof: "#1c243a", wall: "#13192b", accent: "#91e9ed", hgt: 68, kind: "tower" },
+    { x: 3415, y: 1135, w: 300, h: 230, roof: "#231d3c", wall: "#1a142f", accent: "#ff85bc", hgt: 62, kind: "apartment" },
+    { x: 3045, y: 1410, w: 290, h: 120, roof: "#241d3a", wall: "#1a142d", accent: "#f5b17c", hgt: 46, kind: "bodega", sign: "TEA" },
+    { x: 3415, y: 1410, w: 290, h: 120, roof: "#1a2638", wall: "#111a29", accent: "#91e9ed", hgt: 48, kind: "arcade", sign: "SYNTH" },
+    { x: 4185, y: 1120, w: 245, h: 118, roof: "#19263a", wall: "#111b2b", accent: "#91e9ed", hgt: 48, kind: "arcade", sign: "ARCADE" },
+    { x: 4630, y: 1120, w: 205, h: 118, roof: "#231d3b", wall: "#1a142f", accent: "#c2a8ff", hgt: 52, kind: "ramen", sign: "BOBA" },
+    { x: 4930, y: 1120, w: 250, h: 230, roof: "#1f1b38", wall: "#16122c", accent: "#91e9ed", hgt: 64, kind: "tower" },
+    { x: 4195, y: 1380, w: 185, h: 115, roof: "#1c243a", wall: "#12182b", accent: "#91e9ed", hgt: 44, kind: "bodega", sign: "GAMES" },
+
+    // --- Mid-West: Railyard Containers & Bodega Strip ---
+    { x: 410, y: 1790, w: 120, h: 52, roof: "#3b2330", wall: "#291620", accent: "#ff85bc", hgt: 32, kind: "container" },
+    { x: 560, y: 1790, w: 130, h: 52, roof: "#1e343a", wall: "#132328", accent: "#91e9ed", hgt: 32, kind: "container" },
+    { x: 410, y: 1990, w: 140, h: 52, roof: "#382f22", wall: "#261f16", accent: "#e8c47c", hgt: 32, kind: "container" },
+    { x: 1210, y: 1745, w: 220, h: 185, roof: "#241d3b", wall: "#1a142d", accent: "#ff85bc", hgt: 60, kind: "apartment" },
+    { x: 1465, y: 1745, w: 205, h: 185, roof: "#271d36", wall: "#1c1329", accent: "#ffbd80", hgt: 56, kind: "ramen", sign: "NOODLES" },
+    { x: 1210, y: 1995, w: 460, h: 170, roof: "#211a36", wall: "#171128", accent: "#d4ee91", hgt: 52, kind: "tower" },
+    { x: 1845, y: 1745, w: 165, h: 105, roof: "#2b1c34", wall: "#1f1227", accent: "#ffbd80", hgt: 46, kind: "bodega", sign: "BODEGA" },
+    { x: 2030, y: 1745, w: 145, h: 105, roof: "#231c38", wall: "#19132b", accent: "#ff85bc", hgt: 50, kind: "ramen", sign: "IZAKAYA" },
+    { x: 1855, y: 2055, w: 145, h: 98, roof: "#251c36", wall: "#1b132a", accent: "#f5b17c", hgt: 42, kind: "apartment" },
+
+    // --- Mid-East: Echo Park Neighbors & Amphitheater ---
+    { x: 3930, y: 1745, w: 220, h: 185, roof: "#231d3a", wall: "#19132d", accent: "#8ee6a8", hgt: 58, kind: "apartment" },
+    { x: 4185, y: 1745, w: 220, h: 185, roof: "#221f3d", wall: "#181530", accent: "#91e9ed", hgt: 66, kind: "tower" },
+    { x: 3930, y: 1995, w: 475, h: 170, roof: "#1f1c36", wall: "#161329", accent: "#c2a8ff", hgt: 52, kind: "apartment" },
+
+    // --- SW: 24h Laundromat & Lantern Alley ---
+    { x: 390, y: 2360, w: 260, h: 200, roof: "#231a37", wall: "#191229", accent: "#ff85bc", hgt: 54, kind: "apartment" },
+    { x: 800, y: 2360, w: 228, h: 120, roof: "#2c1c40", wall: "#201230", accent: "#ff85bc", hgt: 48, kind: "laundromat", sign: "WASH" },
+    { x: 1260, y: 2360, w: 190, h: 120, roof: "#291b36", wall: "#1d1228", accent: "#ffbd80", hgt: 46, kind: "ramen", sign: "LANTERN" },
+    { x: 805, y: 2690, w: 220, h: 95, roof: "#231a37", wall: "#191229", accent: "#91adff", hgt: 42, kind: "apartment" },
+    { x: 1860, y: 2360, w: 340, h: 195, roof: "#211b36", wall: "#17122a", accent: "#d4ee91", hgt: 64, kind: "tower" },
+    { x: 2265, y: 2360, w: 340, h: 195, roof: "#251c39", wall: "#1b132c", accent: "#ff85bc", hgt: 56, kind: "apartment" },
+    { x: 1860, y: 2610, w: 340, h: 165, roof: "#221c38", wall: "#18132c", accent: "#91adff", hgt: 50, kind: "apartment" },
+    { x: 2265, y: 2610, w: 340, h: 165, roof: "#211d3a", wall: "#17142e", accent: "#91e9ed", hgt: 48, kind: "bodega", sign: "TAPES" },
+
+    // --- SE: Overpass Diner & Garage ---
+    { x: 2995, y: 2360, w: 340, h: 195, roof: "#241c38", wall: "#1a132c", accent: "#f5b17c", hgt: 64, kind: "tower" },
+    { x: 3400, y: 2360, w: 340, h: 195, roof: "#201b36", wall: "#161229", accent: "#91e9ed", hgt: 56, kind: "apartment" },
+    { x: 2995, y: 2610, w: 340, h: 165, roof: "#221d38", wall: "#18142b", accent: "#f5b17c", hgt: 50, kind: "bodega", sign: "RECORDS" },
+    { x: 3400, y: 2610, w: 340, h: 165, roof: "#251c38", wall: "#1b132b", accent: "#8ee6a8", hgt: 48, kind: "apartment" },
+    { x: 4135, y: 2360, w: 235, h: 120, roof: "#2f1f34", wall: "#211425", accent: "#f5b17c", hgt: 48, kind: "diner", sign: "DINER" },
+    { x: 4585, y: 2360, w: 210, h: 120, roof: "#251d37", wall: "#1b1429", accent: "#f5b17c", hgt: 50, kind: "apartment" },
+    { x: 4935, y: 2360, w: 255, h: 210, roof: "#221c38", wall: "#18132b", accent: "#c2a8ff", hgt: 62, kind: "tower" },
+    { x: 4585, y: 2675, w: 205, h: 105, roof: "#231c36", wall: "#191329", accent: "#91adff", hgt: 44, kind: "apartment" },
+
+    // --- Outer Skyline Walls ---
+    { x: 40, y: 1120, w: 155, h: 380, roof: "#1b162f", wall: "#130f23", accent: "#d4ee91", hgt: 64, kind: "apartment" },
+    { x: 40, y: 1740, w: 155, h: 420, roof: "#1c1630", wall: "#140f24", accent: "#e8c47c", hgt: 60, kind: "tower" },
+    { x: 40, y: 2360, w: 155, h: 420, roof: "#1b162f", wall: "#130f23", accent: "#ff85bc", hgt: 64, kind: "apartment" },
+    { x: 5405, y: 1120, w: 155, h: 380, roof: "#1b162f", wall: "#130f23", accent: "#91e9ed", hgt: 64, kind: "apartment" },
+    { x: 5405, y: 1740, w: 155, h: 420, roof: "#1c1630", wall: "#140f24", accent: "#c2a8ff", hgt: 60, kind: "tower" },
+    { x: 5405, y: 2360, w: 155, h: 420, roof: "#1b162f", wall: "#130f23", accent: "#f5b17c", hgt: 64, kind: "apartment" },
+  ];
+
+  // Tall center broadcast spire
+  const TOWER = { x: 2800, y: 1860, r: 46, interactR: 110 };
+
+  // Secret Side C cassette behind north Clocktower ridge
+  const SECRET_CASSETTE = { x: 2800, y: 92, r: 24, hint: "Behind the Clocktower courtyard" };
+
+  // 5 Signature Field Tapes — one linked to each key relay tower!
+  // Each tape adds a bonus overdub layer ONLY once its linked tower is powered ON.
+  const FIELD_TAPES = [
+    { id: "t_drums", stem: "drums", x: 640, y: 2085, color: "#d4ee91", label: "Rail Coupler Perc", note: "Adds swung shaker & rimshot layer to DRUMS." },
+    { id: "t_chords", stem: "chords", x: 820, y: 250, color: "#ff85bc", label: "Sakura Rhodes Bell", note: "Adds sparkling upper-octave bell layer to CHORDS." },
+    { id: "t_bass", stem: "bass", x: 2965, y: 3775, color: "#f5b17c", label: "Foghorn Sub Drone", note: "Adds warm low brass swell layer to BASS." },
+    { id: "t_arp", stem: "arp", x: 5010, y: 1860, color: "#91e9ed", label: "Echo Harp Counter", note: "Adds amphitheater octave echoes to ARP." },
+    { id: "t_lead", stem: "lead", x: 3495, y: 2045, color: "#91adff", label: "Park Flute Harm", note: "Adds soft counter-harmony hovering over LEAD." },
+  ];
+
+  // Drivable vehicles waiting for the player!
+  const PLAYER_CAR_START = { x: 2950, y: 1732, angle: 0 };
+  const PLAYER_BOAT_START = { x: 2425, y: 3255, angle: 0 };
+
+  // Cute interactive bodega cat with pre/post-finale reactions!
+  const CAT = {
+    x: 2082, y: 1965, name: "SCOOBERT",
+    line: "Mrrp… *purrs steadily in 120 BPM F minor*",
+    readyLine: "Mrrp! *ears twitch toward the central spire — sounds like all five relays are awake*",
+    finaleLine: "Purrrr!! *bats joyfully at a floating neon spark; the whole alley hums tonight*",
+  };
+
+  // Streetlamps casting physical posts & warm additive glow pools
+  const LAMPS = [
+    { x: 2530, y: 1755, c: "#f9e3b4" }, { x: 3070, y: 1755, c: "#f9e3b4" },
+    { x: 2530, y: 2145, c: "#f9e3b4" }, { x: 3070, y: 2145, c: "#f9e3b4" },
+    { x: 965, y: 1180, c: "#d4ee91" }, { x: 1185, y: 1410, c: "#d4ee91" },
+    { x: 960, y: 2490, c: "#ff85bc" }, { x: 1320, y: 2640, c: "#ff85bc" },
+    { x: 4280, y: 2490, c: "#f5b17c" }, { x: 4620, y: 2640, c: "#f5b17c" },
+    { x: 4320, y: 1180, c: "#91e9ed" }, { x: 4680, y: 1410, c: "#91e9ed" },
+    { x: 2520, y: 270, c: "#91adff" }, { x: 3080, y: 270, c: "#91adff" },
+    { x: 700, y: 310, c: "#f7a8c4" }, { x: 940, y: 310, c: "#f7a8c4" },
+    { x: 4660, y: 310, c: "#9fd6ff" }, { x: 4900, y: 310, c: "#9fd6ff" },
+    { x: 3440, y: 1785, c: "#8ee6a8" }, { x: 3730, y: 2090, c: "#8ee6a8" },
+    { x: 1890, y: 1920, c: "#ffbd80" }, { x: 460, y: 1920, c: "#e8c47c" },
+    { x: 4900, y: 2090, c: "#c2a8ff" }, { x: 5120, y: 2090, c: "#c2a8ff" },
+    { x: 2180, y: 3200, c: "#79d8f0" }, { x: 2350, y: 3200, c: "#79d8f0" },
+    { x: 2180, y: 3430, c: "#f9e3b4" }, { x: 2350, y: 3430, c: "#f9e3b4" },
+    { x: 2630, y: 3630, c: "#ffe5a3" }, { x: 2970, y: 3630, c: "#ffe5a3" },
+    { x: 780, y: 3070, c: "#ff85bc" }, { x: 1620, y: 3070, c: "#91adff" },
+    { x: 3480, y: 3070, c: "#91e9ed" }, { x: 4160, y: 3070, c: "#f5b17c" },
+    { x: 4900, y: 3070, c: "#d4ee91" },
+  ];
+
+  // Layered 3/4 trees with color variants (pine/teal, sakura pink, autumn gold!)
+  const TREES = [
+    { x: 2540, y: 1795, r: 24, c: "#2b5952", kind: "teal" }, { x: 3060, y: 1795, r: 26, c: "#2b5952", kind: "teal" },
+    { x: 2540, y: 2110, r: 25, c: "#345952", kind: "teal" }, { x: 3060, y: 2110, r: 24, c: "#345952", kind: "teal" },
+    // Bamboo Overlook sakura blossom trees!
+    { x: 600, y: 265, r: 28, c: "#c9749b", kind: "sakura" }, { x: 1040, y: 265, r: 28, c: "#c9749b", kind: "sakura" },
+    { x: 590, y: 455, r: 25, c: "#d989ad", kind: "sakura" }, { x: 1050, y: 455, r: 25, c: "#d989ad", kind: "sakura" },
+    // Starlight Observatory pines
+    { x: 4555, y: 265, r: 24, c: "#274e63", kind: "pine" }, { x: 5010, y: 265, r: 24, c: "#274e63", kind: "pine" },
+    { x: 4555, y: 455, r: 23, c: "#2e5d6b", kind: "pine" }, { x: 5010, y: 455, r: 23, c: "#2e5d6b", kind: "pine" },
+    // Clocktower autumn gold trees
+    { x: 2490, y: 420, r: 24, c: "#b88248", kind: "gold" }, { x: 3110, y: 420, r: 24, c: "#b88248", kind: "gold" },
+    // Echo Park mixed grove
+    { x: 3440, y: 1805, r: 28, c: "#2a634f", kind: "teal" }, { x: 3720, y: 1790, r: 25, c: "#306e56", kind: "teal" },
+    { x: 3715, y: 2075, r: 27, c: "#b88248", kind: "gold" }, { x: 3630, y: 2120, r: 22, c: "#2a634f", kind: "teal" },
+    // Lighthouse Island palms/coastal pines
+    { x: 2625, y: 3610, r: 24, c: "#2b5e57", kind: "pine" }, { x: 2975, y: 3610, r: 24, c: "#2b5e57", kind: "pine" },
+    { x: 2610, y: 3825, r: 22, c: "#2b5e57", kind: "pine" }, { x: 2990, y: 3825, r: 22, c: "#2b5e57", kind: "pine" },
+    // Boardwalk & district accents
+    { x: 640, y: 3080, r: 24, c: "#285560", kind: "teal" }, { x: 1480, y: 3080, r: 25, c: "#b88248", kind: "gold" },
+    { x: 1960, y: 3080, r: 24, c: "#c9749b", kind: "sakura" }, { x: 3320, y: 3080, r: 25, c: "#285560", kind: "teal" },
+    { x: 4000, y: 3080, r: 24, c: "#c9749b", kind: "sakura" }, { x: 4820, y: 3080, r: 25, c: "#b88248", kind: "gold" },
+    { x: 820, y: 2610, r: 21, c: "#c9749b", kind: "sakura" }, { x: 4720, y: 1410, r: 21, c: "#285c6b", kind: "pine" },
+  ];
+
+  const BENCHES = [
+    { x: 2660, y: 1815, orient: "h" }, { x: 2940, y: 1815, orient: "h" },
+    { x: 2660, y: 1950, orient: "h" }, { x: 2940, y: 1950, orient: "h" },
+    { x: 3630, y: 1960, orient: "h" }, { x: 2180, y: 3340, orient: "v" },
+    { x: 2350, y: 3340, orient: "v" }, { x: 900, y: 3080, orient: "h" },
+    { x: 3660, y: 3080, orient: "h" }, { x: 4720, y: 3080, orient: "h" },
+    { x: 2700, y: 3640, orient: "h" }, { x: 2900, y: 3640, orient: "h" },
+  ];
+
+  const PROPS = [
+    { kind: "bollard", x: 2742, y: 1732 }, { kind: "bollard", x: 2858, y: 1732 },
+    { kind: "bollard", x: 2742, y: 2168 }, { kind: "bollard", x: 2858, y: 2168 },
+    { kind: "bollard", x: 2162, y: 3168 }, { kind: "bollard", x: 2368, y: 3168 },
+    { kind: "bollard", x: 2162, y: 3448 }, { kind: "bollard", x: 2368, y: 3448 },
+    { kind: "bollard", x: 2742, y: 3572 }, { kind: "bollard", x: 2858, y: 3572 },
+    { kind: "planter", x: 840, y: 2494 }, { kind: "planter", x: 1000, y: 2494 },
+    { kind: "planter", x: 1878, y: 1864 }, { kind: "planter", x: 1982, y: 1864 },
+    { kind: "planter", x: 2165, y: 425 }, { kind: "planter", x: 2335, y: 425 },
+    { kind: "planter", x: 4165, y: 2494 }, { kind: "planter", x: 4335, y: 2494 },
+    { kind: "planter", x: 4215, y: 1252 }, { kind: "planter", x: 4395, y: 1252 },
+    { kind: "hydrant", x: 1018, y: 1712 }, { kind: "hydrant", x: 4584, y: 1712 },
+    { kind: "hydrant", x: 1018, y: 2864 }, { kind: "hydrant", x: 4584, y: 2864 },
+    { kind: "box", x: 1825, y: 1756, c: "#91adff" },
+    { kind: "box", x: 3095, y: 2160, c: "#ff85bc" },
+    { kind: "box", x: 4565, y: 2380, c: "#f5b17c" },
+    { kind: "bin", x: 2595, y: 1742 }, { kind: "bin", x: 3005, y: 1742 },
+    { kind: "bin", x: 3420, y: 1910 }, { kind: "bin", x: 2180, y: 3172 },
+  ];
+
+  const VENDING = [
+    { x: 1055, y: 2492, c: "#ff85bc" }, { x: 1228, y: 1254, c: "#d4ee91" },
+    { x: 2015, y: 1864, c: "#ffbd80" }, { x: 4385, y: 2494, c: "#f5b17c" },
+    { x: 4610, y: 1254, c: "#91e9ed" }, { x: 4910, y: 1995, c: "#c2a8ff" },
+  ];
+
+  const CABLES = [
+    { x1: 300, y1: 1600, x2: 2720, y2: 1585 },
+    { x1: 2880, y1: 1585, x2: 5300, y2: 1605 },
+    { x1: 300, y1: 2905, x2: 5300, y2: 2905 },
+    { x1: 1120, y1: 1005, x2: 2720, y2: 985 },
+    { x1: 2880, y1: 985, x2: 4480, y2: 1005 },
+    { x1: 1020, y1: 560, x2: 2720, y2: 550 },
+    { x1: 2880, y1: 550, x2: 4580, y2: 560 },
+  ];
+
+  const CANOPY_ZONES = [
+    { x: 3380, y: 1730, w: 390, h: 440, alpha: 0.25 },
+    { x: 520, y: 190, w: 600, h: 330, alpha: 0.2 },
+    { x: 2480, y: 1720, w: 120, h: 460, alpha: 0.16 },
+    { x: 3000, y: 1720, w: 120, h: 460, alpha: 0.16 },
+    { x: 520, y: 3020, w: 1060, h: 130, alpha: 0.18 },
+    { x: 3200, y: 3020, w: 1750, h: 130, alpha: 0.18 },
+    { x: ISLAND.x, y: ISLAND.y, w: ISLAND.w, h: ISLAND.h, alpha: 0.16 },
+  ];
+
+  const LIGHT_SHAFTS = [
+    { x: 2800, y: 1850, c: "#ffd8b8", w: 130, h: 420, a: 0.075 },
+    { x: 3560, y: 1880, c: "#c6ffd4", w: 110, h: 360, a: 0.068 },
+    { x: 4420, y: 1270, c: "#91e9ed", w: 120, h: 340, a: 0.065 },
+    { x: 1090, y: 2540, c: "#ffb0cf", w: 115, h: 330, a: 0.065 },
+    { x: 2800, y: 420, c: "#b5c8ff", w: 120, h: 380, a: 0.07 },
+    { x: 820, y: 360, c: "#ffd0e0", w: 110, h: 340, a: 0.07 },
+    { x: 4780, y: 350, c: "#b8e4ff", w: 115, h: 340, a: 0.065 },
+    { x: 2265, y: 3340, c: "#a6ecff", w: 140, h: 340, a: 0.062 },
+    { x: 5010, y: 1960, c: "#d4bfff", w: 120, h: 340, a: 0.065 },
+  ];
+
+  const PUDDLES = [
+    { x: 2260, y: 1625, rx: 46, ry: 17, c: "#ff85bc" },
+    { x: 3320, y: 1660, rx: 48, ry: 16, c: "#91e9ed" },
+    { x: 1120, y: 1025, rx: 42, ry: 15, c: "#d4ee91" },
+    { x: 1280, y: 2945, rx: 52, ry: 18, c: "#ff85bc" },
+    { x: 4220, y: 2952, rx: 58, ry: 18, c: "#f5b17c" },
+    { x: 2795, y: 1030, rx: 44, ry: 15, c: "#91adff" },
+    { x: 4450, y: 1025, rx: 44, ry: 15, c: "#91e9ed" },
+    { x: 2800, y: 2950, rx: 56, ry: 18, c: "#f9f0db" },
+    { x: 2040, y: 2268, rx: 40, ry: 14, c: "#ffbd80" },
+    { x: 3600, y: 2268, rx: 40, ry: 14, c: "#8ee6a8" },
+  ];
+
+  const STRING_LIGHTS = [
+    { x1: 4200, y1: 1255, x2: 4780, y2: 1255, c: "#91e9ed" },
+    { x1: 4200, y1: 1475, x2: 4780, y2: 1475, c: "#ff85bc" },
+    { x1: 2450, y1: 225, x2: 3150, y2: 225, c: "#91adff" },
+    { x1: 810, y1: 2500, x2: 1440, y2: 2500, c: "#ff85bc" },
+    { x1: 1265, y1: 2520, x2: 1440, y2: 2750, c: "#f5b17c" },
+    { x1: 2160, y1: 3175, x2: 2370, y2: 3175, c: "#f9e3b4" },
+    { x1: 2160, y1: 3445, x2: 2370, y2: 3445, c: "#79d8f0" },
+    { x1: 1850, y1: 1870, x2: 2170, y2: 1870, c: "#ffbd80" },
+    { x1: 4820, y1: 1785, x2: 5200, y2: 1785, c: "#c2a8ff" },
+    { x1: 660, y1: 330, x2: 980, y2: 330, c: "#f7a8c4" },
+  ];
+
+  const BOATS = [
+    { x: 1880, y: 3340, angle: 0.08, c: "#ff85bc", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 3180, y: 3420, angle: -0.06, c: "#79d8f0", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 760, y: 3360, angle: 0.04, c: "#d4ee91", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 4020, y: 3370, angle: -0.05, c: "#f5b17c", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 4920, y: 3420, angle: 0.05, c: "#c2a8ff", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 1480, y: 3550, angle: -0.04, c: "#ffe5a3", ox: 0, oy: 0, vx: 0, vy: 0 },
+  ];
+
+  // 11 NPCs with full 3-stage dialogue: line (pre), readyLine (5/5 captured), finaleLine (post-broadcast!)
+  const NPCS = [
+    {
+      name: "DJ STATIC", x: 2685, y: 1945, color: "#f9f0db", coat: "#3b2c52",
+      line: "Five relays went dark. Ride the 5-stop metro or Sync-Dash on the beat — bring every stem back to the spire.",
+      readyLine: "All five relays are humming in my headset! Step up to the spire and press E to take 00.00 FM live!",
+      finaleLine: "We did it! Every rooftop, alley, and buoy is vibrating at 120 BPM. Free-roam all night — or save your postcard sleeve at the spire!",
+    },
+    {
+      name: "CONDUCTOR M.", x: 965, y: 1325, color: "#d4ee91", coat: "#244038",
+      line: "Subway line loops all five districts now. Listen under the grate for the kick drum before the train roars through.",
+      readyLine: "The breakbeat is locked tight across the whole tunnel network. Head back to the central spire when you're ready!",
+      finaleLine: "First time in years every commuter on the midnight line is nodding in perfect sync. Best broadcast we ever aired.",
+    },
+    {
+      name: "TUMBLE", x: 1255, y: 2525, color: "#ff85bc", coat: "#4f2746",
+      line: "Washer #4 hums an Fm9 chord on spin cycle. Lantern Alley wraps right around back if you're hunting field tapes.",
+      readyLine: "Whole laundromat glass is buzzing pink! Tell DJ Static to flip the big switch.",
+      finaleLine: "Even the soap bubbles are pulsing in stereo tonight! Pull up a stool — ramen's on the house for the DJ.",
+    },
+    {
+      name: "LATE SHIFT", x: 4325, y: 2530, color: "#f5b17c", coat: "#4f3229",
+      line: "Trucks cross the overpass on the downbeat. Keep heading south past the boardwalk if you want to hear the lighthouse.",
+      readyLine: "Coffee mugs are literally rippling from the sub-bass. Go light up the spire!",
+      finaleLine: "Truckers three towns over just dialed into 00.00 FM. Never seen the diner sign shine this warm.",
+    },
+    {
+      name: "PIX", x: 4620, y: 1335, color: "#91e9ed", coat: "#1e4152",
+      line: "Glasshouse arps bounce off the rain all night. Up the east stairs sits the Starlight Observatory if you want a view.",
+      readyLine: "Every cabinet in the arcade just switched to attract mode in F minor. Spire's waiting for you!",
+      finaleLine: "Check out the skylights — the whole arcade's dancing under the beam! Found all 5 linked field tapes yet?",
+    },
+    {
+      name: "CLERK 09", x: 2645, y: 365, color: "#91adff", coat: "#2d3560",
+      line: "Welcome up to the ridge! Slip through the narrow alley directly behind me for a secret Side C shimmer cassette.",
+      readyLine: "You can hear the whole valley warming up from up here. Drop down the meridian stairs and go live!",
+      finaleLine: "Best view in the region right now. I'm pressing tonight's live set onto heavyweight translucent wax.",
+    },
+    {
+      name: "MARINER", x: 2265, y: 3295, color: "#79d8f0", coat: "#203b4d",
+      line: "Wooden pier's my quiet corner. Keep east along the bridge for the Lighthouse Island — great foghorn drone.",
+      readyLine: "The canal stopped rippling randomly and started breathing on the quarter note. Time to broadcast!",
+      finaleLine: "Every boat in the basin is lit like a lantern. Listen to how the lead echoes off the dark water.",
+    },
+    {
+      name: "SHRINE KEEPER", x: 820, y: 320, color: "#f7a8c4", coat: "#522b40",
+      line: "The sakura blossoms fall softer up here above the highway hum. Sit a beat and breathe.",
+      readyLine: "Your Walkman carries the whole city's heartbeat up these stone steps. Bring it home to the spire.",
+      finaleLine: "Even the wind through the bamboo found the groove. Thank you for waking the skyline gently.",
+    },
+    {
+      name: "ASTRONOMER", x: 4780, y: 425, color: "#9fd6ff", coat: "#1f3254",
+      line: "From the Observatory terrace you can trace all five dead relays by their quiet static halos.",
+      readyLine: "My dome picked up five clean carrier waves locking together! Light the central tower!",
+      finaleLine: "00.00 FM is bouncing clean off the low clouds tonight. Somewhere up there, satellites are tapping along.",
+    },
+    {
+      name: "RAILBIRD", x: 640, y: 1930, color: "#e8c47c", coat: "#453624",
+      line: "Boxcars make decent shelter from the drizzle. Tucked a rusty coupler tape near the southern stack.",
+      readyLine: "Steel rails are humming with bass all the way from the overpass. Go flip that broadcast switch!",
+      finaleLine: "Whole railyard turned into an outdoor stereo! Best night shift I've worked in a decade.",
+    },
+    {
+      name: "KEEPER SOL", x: 2800, y: 3810, color: "#ffe5a3", coat: "#4d3f26",
+      line: "Welcome to Lighthouse Island! Keep an ear out for the two buoys singing on the eighth notes.",
+      readyLine: "I can see the spire pulsing through the sea mist from here. Go make history on 00.00 FM!",
+      finaleLine: "Synced my lantern rotation straight to your 120 BPM master clock! Every ship knows this harbor now.",
+    },
+    {
+      name: "BUSKER VEE", x: 5010, y: 2050, color: "#c2a8ff", coat: "#3b2c5c",
+      line: "Amphitheater acoustics are wild after midnight — clap once and you get a whole dotted-eighth echo.",
+      readyLine: "Rows are empty now, just waiting on the signal from the plaza. Go trigger the drop!",
+      finaleLine: "Standing room only out here now! Come back whenever — the stage stays yours all night.",
+    },
+  ];
+
+  // 16 Strolling sidewalk pedestrians with coat colors & hats/umbrellas
+  const PEDESTRIANS = [
+    { x0: 2540, y0: 1738, x1: 3060, y1: 1738, speed: 46, t: 0.1, color: "#ff85bc", coat: "#3c2848", umb: true },
+    { x0: 2540, y0: 2158, x1: 3060, y1: 2158, speed: 42, t: 0.6, color: "#91e9ed", coat: "#1e3748" },
+    { x0: 1860, y0: 1930, x1: 2165, y1: 1930, speed: 34, t: 0.2, color: "#ffbd80", coat: "#4a302d" },
+    { x0: 3410, y0: 1765, x1: 3745, y1: 1765, speed: 38, t: 0.4, color: "#8ee6a8", coat: "#204036", umb: true },
+    { x0: 560, y0: 3070, x1: 1480, y1: 3070, speed: 48, t: 0.3, color: "#d4ee91", coat: "#263d34" },
+    { x0: 1860, y0: 3070, x1: 2680, y1: 3070, speed: 46, t: 0.5, color: "#f9f0db", coat: "#2c2445", umb: true },
+    { x0: 2940, y0: 3070, x1: 4220, y1: 3070, speed: 44, t: 0.8, color: "#f5b17c", coat: "#472c2a" },
+    { x0: 2490, y0: 495, x1: 3110, y1: 495, speed: 40, t: 0.7, color: "#91adff", coat: "#232a4f" },
+    { x0: 4230, y0: 1290, x1: 4800, y1: 1290, speed: 45, t: 0.2, color: "#91e9ed", coat: "#1d3847" },
+    { x0: 820, y0: 2535, x1: 1420, y1: 2535, speed: 36, t: 0.9, color: "#ff85bc", coat: "#4a2442", umb: true },
+    { x0: 580, y0: 385, x1: 1060, y1: 385, speed: 32, t: 0.4, color: "#f7a8c4", coat: "#4a263b" },
+    { x0: 4560, y0: 390, x1: 5000, y1: 390, speed: 34, t: 0.6, color: "#9fd6ff", coat: "#22304f" },
+    { x0: 4820, y0: 1900, x1: 5190, y1: 1900, speed: 40, t: 0.1, color: "#c2a8ff", coat: "#322452" },
+    { x0: 2630, y0: 3670, x1: 2970, y1: 3670, speed: 30, t: 0.5, color: "#ffe5a3", coat: "#423622" },
+    { x0: 4160, y0: 2535, x1: 4770, y1: 2535, speed: 39, t: 0.7, color: "#f5b17c", coat: "#452e27" },
+    { x0: 1180, y0: 1520, x1: 1460, y1: 1520, speed: 35, t: 0.3, color: "#d4ee91", coat: "#243b30" },
+  ];
+
+  // 20 Multi-type city vehicles across all 5 horizontal avenues
+  const CARS = [
+    { y: 2914, dir: 1, speed: 320, x: 220, color: "#f5b17c", kind: "van" },
+    { y: 2914, dir: 1, speed: 320, x: 1380, color: "#ff85bc", kind: "sedan" },
+    { y: 2914, dir: 1, speed: 320, x: 2620, color: "#ffd86b", kind: "taxi" },
+    { y: 2914, dir: 1, speed: 320, x: 3940, color: "#f9f0db", kind: "sedan" },
+    { y: 2914, dir: 1, speed: 320, x: 4980, color: "#91e9ed", kind: "van" },
+    { y: 2972, dir: -1, speed: 360, x: 840, color: "#91e9ed", kind: "sedan" },
+    { y: 2972, dir: -1, speed: 360, x: 2180, color: "#91adff", kind: "van" },
+    { y: 2972, dir: -1, speed: 360, x: 3420, color: "#d4ee91", kind: "taxi" },
+    { y: 2972, dir: -1, speed: 360, x: 4720, color: "#ff85bc", kind: "sedan" },
+    { y: 1612, dir: 1, speed: 185, x: 480, color: "#ffd86b", kind: "taxi" },
+    { y: 1612, dir: 1, speed: 185, x: 2150, color: "#f9f0db", kind: "sedan" },
+    { y: 1612, dir: 1, speed: 185, x: 3980, color: "#c2a8ff", kind: "van" },
+    { y: 1668, dir: -1, speed: 195, x: 1450, color: "#ff85bc", kind: "sedan" },
+    { y: 1668, dir: -1, speed: 195, x: 3200, color: "#91e9ed", kind: "van" },
+    { y: 1668, dir: -1, speed: 195, x: 4900, color: "#ffd86b", kind: "taxi" },
+    { y: 1010, dir: 1, speed: 205, x: 900, color: "#d4ee91", kind: "sedan" },
+    { y: 1010, dir: 1, speed: 205, x: 3400, color: "#f5b17c", kind: "van" },
+    { y: 1058, dir: -1, speed: 215, x: 2700, color: "#f5b17c", kind: "taxi" },
+    { y: 566, dir: 1, speed: 165, x: 1600, color: "#91adff", kind: "sedan" },
+    { y: 604, dir: -1, speed: 170, x: 4000, color: "#f7a8c4", kind: "taxi" },
+  ];
+
+  function pointOnDeck(x, y) {
+    // Canal water check (south of CANAL_Y)
+    if (y >= CANAL_Y) {
+      if (x >= ISLAND.x && x <= ISLAND.x + ISLAND.w && y >= ISLAND.y && y <= ISLAND.y + ISLAND.h) return true;
+      for (const br of BRIDGES) {
+        if (x >= br.x && x <= br.x + br.w && y >= br.y && y <= br.y + br.h) return true;
+      }
+      if (x >= PIER.x && x <= PIER.x + PIER.w && y >= PIER.y && y <= PIER.y + PIER.h) return true;
+      return false;
+    }
+    return true;
+  }
+
+  function resolveCircleCollisions(entity, radius) {
+    entity.x = Math.max(radius + 20, Math.min(WORLD.w - radius - 20, entity.x));
+    entity.y = Math.max(radius + 20, Math.min(WORLD.h - radius - 20, entity.y));
+
+    // Elevated Northern Ridge cliff wall (passable ONLY on the 3 stone staircases!)
+    const cliffTop = RIDGE_Y;
+    const cliffBot = RIDGE_Y + RIDGE_H;
+    if (entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
+      const onStairs = STAIRS.some((s) => entity.x >= s.x + radius * 0.6 && entity.x <= s.x + s.w - radius * 0.6);
+      if (!onStairs) {
+        const dTop = Math.abs(entity.y - cliffTop);
+        const dBot = Math.abs(entity.y - cliffBot);
+        if (dTop < dBot) entity.y = cliffTop - radius;
+        else entity.y = cliffBot + radius;
+      }
+    }
+
+    // Southern Canal water (bridges, central wooden pier, and Lighthouse Island are walkable!)
+    if (entity.y + radius > CANAL_Y) {
+      const archBr = BRIDGES[1];
+      const onArchX = entity.x >= archBr.x + radius * 0.6 && entity.x <= archBr.x + archBr.w - radius * 0.6;
+      const inIslandX = entity.x >= ISLAND.x && entity.x <= ISLAND.x + ISLAND.w;
+      const onIsland = entity.y >= ISLAND.y && inIslandX;
+
+      if (onIsland) {
+        entity.x = Math.max(ISLAND.x + radius, Math.min(ISLAND.x + ISLAND.w - radius, entity.x));
+        entity.y = Math.min(ISLAND.y + ISLAND.h - radius, entity.y);
+        if (entity.y - radius < ISLAND.y && !onArchX) {
+          entity.y = ISLAND.y + radius;
+        }
+      } else {
+        let allowed = null;
+        for (const br of BRIDGES) {
+          if (entity.x >= br.x + 6 && entity.x <= br.x + br.w - 6 && entity.y <= br.y + br.h + radius) {
+            allowed = { minX: br.x + radius, maxX: br.x + br.w - radius, maxY: Math.min(WORLD.h - radius - 20, br.y + br.h - 10) };
+            break;
+          }
+        }
+        if (!allowed && entity.x >= PIER.x + 6 && entity.x <= PIER.x + PIER.w - 6 && entity.y <= PIER.y + PIER.h + radius) {
+          allowed = { minX: PIER.x + radius, maxX: PIER.x + PIER.w - radius, maxY: PIER.y + PIER.h - radius - 8 };
+        }
+        if (!allowed) {
+          entity.y = CANAL_Y - radius;
+        } else {
+          entity.x = Math.max(allowed.minX, Math.min(allowed.maxX, entity.x));
+          entity.y = Math.min(allowed.maxY, entity.y);
+        }
+      }
+    }
+
+    // Building rectangles
+    for (const b of BUILDINGS) {
+      const cx = Math.max(b.x, Math.min(entity.x, b.x + b.w));
+      const cy = Math.max(b.y, Math.min(entity.y, b.y + b.h));
+      const dx = entity.x - cx;
+      const dy = entity.y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < radius * radius) {
+        if (d2 > 0.0001) {
+          const d = Math.sqrt(d2);
+          entity.x += (dx / d) * (radius - d);
+          entity.y += (dy / d) * (radius - d);
+        } else {
+          const left = Math.abs(entity.x - b.x);
+          const right = Math.abs(b.x + b.w - entity.x);
+          const top = Math.abs(entity.y - b.y);
+          const bottom = Math.abs(b.y + b.h - entity.y);
+          const m = Math.min(left, right, top, bottom);
+          if (m === left) entity.x = b.x - radius;
+          else if (m === right) entity.x = b.x + b.w + radius;
+          else if (m === top) entity.y = b.y - radius;
+          else entity.y = b.y + b.h + radius;
+        }
+      }
+    }
+
+    // Solid bases: Tower, Fountain, Lighthouse
+    for (const cyl of [TOWER, FOUNTAIN, LIGHTHOUSE]) {
+      const dx = entity.x - cyl.x;
+      const dy = entity.y - cyl.y;
+      const d = Math.hypot(dx, dy);
+      const minD = cyl.r + radius;
+      if (d < minD && d > 0.0001) {
+        entity.x = cyl.x + (dx / d) * minD;
+        entity.y = cyl.y + (dy / d) * minD;
+      }
+    }
+  }
+
+  function currentDistrict(x, y) {
+    let best = null;
+    let bestRatio = Infinity;
+    for (const d of DISTRICTS) {
+      const dist = Math.hypot(x - d.x, y - d.y);
+      if (dist <= d.r) {
+        const ratio = dist / d.r;
+        if (ratio < bestRatio) {
+          bestRatio = ratio;
+          best = d;
+        }
+      }
+    }
+    if (best) return best;
+    if (y >= ISLAND.y - 30 && x >= ISLAND.x && x <= ISLAND.x + ISLAND.w) {
+      return DISTRICTS.find((d) => d.id === "island");
+    }
+    if (y >= CANAL_Y - 180) return DISTRICTS.find((d) => d.id === "canal");
+    if (y < RIDGE_Y) return DISTRICTS.find((d) => d.id === "lead");
+    return DISTRICTS[0];
+  }
+
+  // 5 multi-stage cross-district relay quests (all can be active simultaneously!)
+  // Each step has type: "npc" | "switch" | "item" | "outdoor" | "turnIn".
+  const QUESTS = [
+    {
+      stem: "drums", npc: "CONDUCTOR M.", interiorId: "metro",
+      door: { x: 872, y: 1248, label: "METRO STATION" },
+      itemName: "Brass Fuse", itemColor: "#d4ee91",
+      startLine: "Relay 01 is dark — someone pulled the Brass Fuse and tripped the main locker! Ask RAILBIRD down at the Westside Railyard what he saw.",
+      activeLine: "Start with RAILBIRD in the Railyard, then reset the breaker inside METRO to pop open the Brass Fuse locker.",
+      turnInLine: "You got the Brass Fuse and reset the breaker! *CLUNK — kick drum roars online!* Step onto the booth to lock it into your Walkman!",
+      steps: [
+        {
+          type: "npc", npc: "RAILBIRD",
+          hint: "Ask RAILBIRD (Westside Railyard)",
+          prompt: "Question RAILBIRD about the fuse",
+          doneLine: "RAILBIRD: Saw a tech dash into METRO after blowing the locker! Flip the breaker right in front of the ticket counter first.",
+        },
+        {
+          type: "switch", interiorId: "metro", x: 180, y: 168, label: "Ticket Breaker",
+          hint: "Flip Ticket Breaker (METRO)",
+          prompt: "Flip Ticket Hall breaker",
+          doneLine: "*KA-CHUNK!* Breaker online — the Brass Fuse locker just clicked open across the hall!",
+        },
+        {
+          type: "item", interiorId: "metro", x: 536, y: 160, label: "Brass Fuse",
+          hint: "Grab Brass Fuse (METRO)",
+          prompt: "Pick up Brass Fuse",
+          doneLine: "Got the Brass Fuse! Bring it back to CONDUCTOR M. by Relay 01.",
+        },
+        {
+          type: "turnIn", npc: "CONDUCTOR M.",
+          hint: "Return Brass Fuse → CONDUCTOR M.",
+          prompt: "Install Brass Fuse for CONDUCTOR M.",
+        },
+      ],
+    },
+    {
+      stem: "chords", npc: "TUMBLE", interiorId: "wash",
+      door: { x: 920, y: 2492, label: "WASH & SPIN" },
+      itemName: "Vintage Tube", itemColor: "#ff85bc",
+      startLine: "Chord relay blew out again. Grab the Blown Tube inside Wash & Spin so we can match the pinout — we'll need a real spare!",
+      activeLine: "Check the back corner of WASH & SPIN first for the Blown Tube, then we'll track down a warm replacement.",
+      turnInLine: "A genuine Vintage Tube! *Glass glows soft pink!* Chords are humming warm again — hop on the booth to tune it in!",
+      steps: [
+        {
+          type: "item", interiorId: "wash", x: 548, y: 162, label: "Blown Tube",
+          hint: "Inspect Blown Tube (WASH & SPIN)",
+          prompt: "Take Blown Tube",
+          doneLine: "Filament's totally scorched — stamped 'MATCH AT VINYL RIDGE'. Ask CLERK 09 up north for a spare!",
+        },
+        {
+          type: "npc", npc: "CLERK 09",
+          hint: "Ask CLERK 09 (Clocktower Ridge)",
+          prompt: "Ask CLERK 09 for a tube spare",
+          doneLine: "CLERK 09: Lucky you — I stashed a Vintage Tube by the Ambient/Hyperpop crates inside the Vinyl Shop. Grab it!",
+        },
+        {
+          type: "item", interiorId: "vinyl", x: 255, y: 295, label: "Vintage Tube",
+          hint: "Take Vintage Tube (VINYL SHOP)",
+          prompt: "Pick up Vintage Tube",
+          doneLine: "Got the Vintage Tube! Head back south to TUMBLE at Wash & Spin.",
+        },
+        {
+          type: "turnIn", npc: "TUMBLE",
+          hint: "Return Vintage Tube → TUMBLE",
+          prompt: "Give Vintage Tube to TUMBLE",
+        },
+      ],
+    },
+    {
+      stem: "bass", npc: "LATE SHIFT", interiorId: "diner",
+      door: { x: 4252, y: 2492, label: "24H DINER" },
+      itemName: "Sub-Amp Coil", itemColor: "#f5b17c",
+      startLine: "Sub-bass tower tripped dead! Check the spare drawer inside the 24H Diner — my last coil disappeared with a harbor courier.",
+      activeLine: "Look in the 24H DINER drawer for the courier tag, then follow the trail down to the canal pier!",
+      turnInLine: "Salt-crusted and still heavy! *THOOM — highway wakes up!* Step onto Relay 03 to capture the bassline!",
+      steps: [
+        {
+          type: "item", interiorId: "diner", x: 595, y: 145, label: "Courier Tag",
+          hint: "Find Courier Tag (24H DINER)",
+          prompt: "Grab Salt-Stained Courier Tag",
+          doneLine: "Tag reads 'DROPPED AT CENTRAL PIER'. Talk to MARINER down by the Harbor Launch!",
+        },
+        {
+          type: "npc", npc: "MARINER",
+          hint: "Ask MARINER (Central Pier)",
+          prompt: "Ask MARINER about the coil crate",
+          doneLine: "MARINER: Crate drifted right onto Lighthouse Island! Take my Harbor Launch east and glide under Meridian Arch.",
+        },
+        {
+          type: "outdoor", x: 2690, y: 3720, r: 22, label: "Sub-Amp Coil",
+          hint: "Salvage Coil (Lighthouse Island)",
+          prompt: "Salvage Sub-Amp Coil crate",
+          doneLine: "Salvaged the Sub-Amp Coil! Bring it back north to LATE SHIFT by the 24H Diner.",
+        },
+        {
+          type: "turnIn", npc: "LATE SHIFT",
+          hint: "Return Sub-Amp Coil → LATE SHIFT",
+          prompt: "Give Sub-Amp Coil to LATE SHIFT",
+        },
+      ],
+    },
+    {
+      stem: "arp", npc: "PIX", interiorId: "arcade",
+      door: { x: 4308, y: 1250, label: "SKY ARCADE" },
+      itemName: "Prism Chip", itemColor: "#91e9ed",
+      startLine: "Arp relay lost sync! Go check with ASTRONOMER up at the Starlight Observatory — she locked the harmonic mirror sequence.",
+      activeLine: "Talk to ASTRONOMER up the northeast stairs, align the Amphitheater mirror, then pull the Prism Chip from Sky Arcade!",
+      turnInLine: "Mirror calibrated AND chip slotted! *Glass arps sparkle across the terrace!* Step onto the booth to sync it!",
+      steps: [
+        {
+          type: "npc", npc: "ASTRONOMER",
+          hint: "Visit ASTRONOMER (Observatory)",
+          prompt: "Get harmonic code from ASTRONOMER",
+          doneLine: "ASTRONOMER: Frequency locked! Go align the acoustic mirror node down at Rim Amphitheater — then check Sky Arcade.",
+        },
+        {
+          type: "outdoor", x: 5010, y: 1980, r: 22, label: "Mirror Node",
+          hint: "Align Mirror (Rim Amphitheater)",
+          prompt: "Align Amphitheater mirror node",
+          doneLine: "*PING!* Mirror locked to 120 BPM — Sky Arcade's Prism Chip locker just powered up!",
+        },
+        {
+          type: "item", interiorId: "arcade", x: 544, y: 162, label: "Prism Chip",
+          hint: "Collect Prism Chip (SKY ARCADE)",
+          prompt: "Pick up Prism Chip",
+          doneLine: "Got the Prism Chip! Return to PIX up on the Sky Arcade terrace.",
+        },
+        {
+          type: "turnIn", npc: "PIX",
+          hint: "Return Prism Chip → PIX",
+          prompt: "Give Prism Chip to PIX",
+        },
+      ],
+    },
+    {
+      stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
+      door: { x: 2250, y: 422, label: "VINYL SHOP" },
+      itemName: "Gold Stylus", itemColor: "#91adff",
+      startLine: "Lead relay needs a calibrated Gold Stylus. Visit SHRINE KEEPER at Bamboo Overlook first — she holds the velvet alignment case.",
+      activeLine: "Visit SHRINE KEEPER west along the ridge, pick up the Stylus Case in 24H Diner, then fit the Gold Stylus in VINYL SHOP!",
+      turnInLine: "Needle drops clean! *Lead melody soars over the ridge!* Hop onto Relay 05 to wire the final hook to the spire!",
+      steps: [
+        {
+          type: "npc", npc: "SHRINE KEEPER",
+          hint: "Visit SHRINE KEEPER (Bamboo Overlook)",
+          prompt: "Ask SHRINE KEEPER for alignment note",
+          doneLine: "SHRINE KEEPER: The velvet case is waiting by the jukebox inside the 24H Diner. Pair it with the stylus in our Vinyl Shop.",
+        },
+        {
+          type: "item", interiorId: "diner", x: 92, y: 170, label: "Stylus Case",
+          hint: "Grab Stylus Case (24H DINER)",
+          prompt: "Pick up Velvet Stylus Case",
+          doneLine: "Got the Stylus Case! Now grab the Gold Stylus in the back corner of the Vinyl Shop.",
+        },
+        {
+          type: "item", interiorId: "vinyl", x: 534, y: 162, label: "Gold Stylus",
+          hint: "Collect Gold Stylus (VINYL SHOP)",
+          prompt: "Pick up Gold Stylus",
+          doneLine: "Gold Stylus fits snug! Step outside to hand it to CLERK 09 at Relay 05.",
+        },
+        {
+          type: "turnIn", npc: "CLERK 09",
+          hint: "Return Gold Stylus → CLERK 09",
+          prompt: "Give Gold Stylus to CLERK 09",
+        },
+      ],
+    },
+  ];
+
+  // Handcrafted top-down cozy room interiors (entered via glowing building doorways!)
+  const INTERIORS = {
+    metro: {
+      id: "metro", name: "Metro Ticket Hall", color: "#d4ee91",
+      w: 660, h: 420, floor: "#1c2424", floorAlt: "#232e2c", wall: "#111717",
+      exit: { x: 330, y: 392 }, spawn: { x: 330, y: 340 },
+      item: { x: 525, y: 125, name: "Brass Fuse", color: "#d4ee91" },
+      props: [
+        { kind: "counter", x: 90, y: 95, w: 180, h: 48, c: "#3c4d44", label: "TICKETS" },
+        { kind: "gate", x: 140, y: 245, w: 380, h: 20, c: "#d4ee91" },
+        { kind: "bench", x: 110, y: 320, w: 96, h: 24 },
+        { kind: "bench", x: 454, y: 320, w: 96, h: 24 },
+        { kind: "board", x: 240, y: 22, w: 180, h: 28, c: "#d4ee91", label: "NEXT TRAIN: 00:02" },
+        { kind: "locker", x: 500, y: 95, w: 72, h: 46, c: "#344a3c" },
+      ],
+    },
+    wash: {
+      id: "wash", name: "Wash & Spin 24H", color: "#ff85bc",
+      w: 660, h: 420, floor: "#281c36", floorAlt: "#312242", wall: "#170f21",
+      exit: { x: 330, y: 392 }, spawn: { x: 330, y: 340 },
+      item: { x: 545, y: 118, name: "Warm Tube", color: "#ff85bc" },
+      props: [
+        { kind: "washer", x: 95, y: 95, w: 58, h: 52, c: "#ff85bc" },
+        { kind: "washer", x: 165, y: 95, w: 58, h: 52, c: "#ff85bc" },
+        { kind: "washer", x: 235, y: 95, w: 58, h: 52, c: "#91e9ed" },
+        { kind: "washer", x: 305, y: 95, w: 58, h: 52, c: "#ff85bc" },
+        { kind: "table", x: 170, y: 235, w: 210, h: 46, c: "#4e3c5c", label: "FOLDING" },
+        { kind: "vending", x: 55, y: 245, w: 46, h: 66, c: "#91e9ed" },
+        { kind: "locker", x: 515, y: 95, w: 68, h: 46, c: "#5e3352" },
+      ],
+    },
+    diner: {
+      id: "diner", name: "Overpass 24H Diner", color: "#f5b17c",
+      w: 680, h: 420, floor: "#2c222b", floorAlt: "#3c2f37", wall: "#1a1218",
+      exit: { x: 340, y: 392 }, spawn: { x: 340, y: 340 },
+      item: { x: 535, y: 105, name: "Sub-Amp Coil", color: "#f5b17c" },
+      props: [
+        { kind: "counter", x: 160, y: 145, w: 360, h: 44, c: "#593836", label: "COFFEE · PIE" },
+        { kind: "booth", x: 56, y: 230, w: 72, h: 90, c: "#9c4154" },
+        { kind: "booth", x: 552, y: 230, w: 72, h: 90, c: "#9c4154" },
+        { kind: "jukebox", x: 64, y: 95, w: 56, h: 52, c: "#f5b17c" },
+        { kind: "board", x: 245, y: 22, w: 190, h: 28, c: "#f5b17c", label: "SPECIAL: MIDNIGHT COFFEE" },
+        { kind: "locker", x: 505, y: 80, w: 70, h: 44, c: "#543a30" },
+      ],
+    },
+    arcade: {
+      id: "arcade", name: "Sky Arcade", color: "#91e9ed",
+      w: 680, h: 420, floor: "#141f33", floorAlt: "#1a2842", wall: "#0c1321",
+      exit: { x: 340, y: 392 }, spawn: { x: 340, y: 340 },
+      item: { x: 540, y: 118, name: "Prism Chip", color: "#91e9ed" },
+      props: [
+        { kind: "cabinet", x: 86, y: 96, w: 52, h: 58, c: "#ff85bc" },
+        { kind: "cabinet", x: 152, y: 96, w: 52, h: 58, c: "#91e9ed" },
+        { kind: "cabinet", x: 218, y: 96, w: 52, h: 58, c: "#d4ee91" },
+        { kind: "cabinet", x: 284, y: 96, w: 52, h: 58, c: "#c2a8ff" },
+        { kind: "counter", x: 180, y: 255, w: 220, h: 40, c: "#263d59", label: "PRIZES" },
+        { kind: "board", x: 240, y: 22, w: 200, h: 28, c: "#91e9ed", label: "HIGH SCORE: 00.00 FM" },
+        { kind: "locker", x: 510, y: 96, w: 68, h: 46, c: "#22465c" },
+      ],
+    },
+    vinyl: {
+      id: "vinyl", name: "Clocktower Vinyl Shop", color: "#91adff",
+      w: 660, h: 420, floor: "#28202c", floorAlt: "#332836", wall: "#16111a",
+      exit: { x: 330, y: 392 }, spawn: { x: 330, y: 340 },
+      item: { x: 530, y: 120, name: "Gold Stylus", color: "#91adff" },
+      props: [
+        { kind: "crates", x: 85, y: 185, w: 120, h: 46, c: "#694a3d", label: "FUNK / JAZZ" },
+        { kind: "crates", x: 250, y: 185, w: 140, h: 46, c: "#54405e", label: "HYPERPOP" },
+        { kind: "crates", x: 85, y: 265, w: 120, h: 46, c: "#3f4d63", label: "AMBIENT" },
+        { kind: "turntable", x: 120, y: 92, w: 160, h: 48, c: "#91adff" },
+        { kind: "board", x: 230, y: 22, w: 200, h: 28, c: "#91adff", label: "NOW SPINNING: SIDE B" },
+        { kind: "locker", x: 498, y: 96, w: 72, h: 46, c: "#353f6e" },
+      ],
+    },
+  };
+
+  // World expansion pass: shift the entire handcrafted 5600×4000 core cleanly into the
+  // heart of a massive 9200×6200 coastal metropolis (~2.55× area!), then add outer
+  // neighborhoods, Highland Pkwy, Cargo Docks, East Midtown, 5 bridges, 3 islands & 8-stop metro!
+  const DX = 1800, DY = 1100;
+  WORLD.w = 9200; WORLD.h = 6200;
+  const shiftXY = (o) => { o.x += DX; o.y += DY; };
+  const shiftSeg = (o) => { o.x1 += DX; o.y1 += DY; o.x2 += DX; o.y2 += DY; };
+  shiftXY(SPAWN);
+  shiftXY(PIER);
+  shiftXY(ISLAND);
+  ISLAND.id = "island"; ISLAND.name = "Lighthouse Island"; ISLAND.bridgeX = 2736 + DX; ISLAND.bridgeW = 128;
+  shiftXY(LIGHTHOUSE);
+  shiftXY(PARK_COURT);
+  shiftXY(FOUNTAIN);
+  shiftXY(AMPHITHEATER);
+  shiftXY(OBSERVATORY_SCOPE);
+  shiftXY(TOWER);
+  shiftXY(SECRET_CASSETTE);
+  shiftXY(PLAYER_CAR_START);
+  shiftXY(PLAYER_BOAT_START);
+  shiftXY(CAT);
+  const RAILYARD = { x: 365 + DX, y: 1900 + DY };
+
+  for (const arr of [STAIRS, BRIDGES, CROSSWALKS, PLAZAS, BUILDINGS, SUBWAY_PORTALS, FIELD_TAPES,
+    LAMPS, TREES, BENCHES, PROPS, VENDING, CANOPY_ZONES, LIGHT_SHAFTS, PUDDLES, BOATS, NPCS,
+    SHRINE_ARCHES]) arr.forEach(shiftXY);
+  for (const d of DISTRICTS) { shiftXY(d); if (d.booth) shiftXY(d.booth); }
+  for (const r of ROADS) {
+    if (r.orient === "h") { r.x = 0; r.w = WORLD.w; r.y += DY; }
+    else { r.x += DX; r.y += DY; }
+  }
+  // Extend core vertical arterial roads cleanly to top of Highlands & Canal seawall
+  const newRIDGE_Y = RIDGE_Y + DY;
+  const newCANAL_Y = CANAL_Y + DY;
+  for (const r of ROADS) {
+    if (r.orient === "v") {
+      if (r.name === "MERIDIAN BLVD" || r.name === "HARBOR AVE" || r.name === "RIM DR") { r.y = 0; r.h = newCANAL_Y; }
+      else { r.y = newRIDGE_Y + RIDGE_H; r.h = newCANAL_Y - r.y; }
+    }
+  }
+  for (const tr of TRAIN_TRACKS) { tr.y += DY; tr.x0 += DX; tr.x1 += DX; }
+  TRAIN_TRACKS[1].x0 = 240; TRAIN_TRACKS[1].x1 = WORLD.w - 240;
+  for (const p of PEDESTRIANS) { p.x0 += DX; p.y0 += DY; p.x1 += DX; p.y1 += DY; }
+  for (const c of CARS) { c.x += DX; c.y += DY; }
+  for (const q of QUESTS) {
+    shiftXY(q.door);
+    for (const s of q.steps) if (s.type === "outdoor") shiftXY(s);
+  }
+  for (const arr of [CABLES, STRING_LIGHTS]) arr.forEach(shiftSeg);
+  // Widen core boardwalk plaza across the whole seafront
+  const boardwalk = PLAZAS.find((p) => p.style === "promenade");
+  if (boardwalk) { boardwalk.x = 240; boardwalk.w = WORLD.w - 480; }
+  // Stretch core Harbor Bridge & East Rim Bridge cleanly to the south edge of the 9200×6200 harbor
+  BRIDGES[0].h = WORLD.h - BRIDGES[0].y - 20;
+  BRIDGES[2].h = WORLD.h - BRIDGES[2].y - 20;
+
+  // Two brand-new coastal islands connected by West Dock Bridge & East Cove Bridge!
+  const WEST_ISLE = { id: "west_isle", name: "West Lantern Atoll", x: 960, y: 5440, w: 520, h: 360, bridgeX: 1156, bridgeW: 128 };
+  const EAST_ISLE = { id: "east_isle", name: "East Soundbar Isle", x: 7720, y: 5440, w: 520, h: 360, bridgeX: 7916, bridgeW: 128 };
+  const ISLANDS = [ISLAND, WEST_ISLE, EAST_ISLE];
+  BRIDGES.push(
+    { x: 1156, y: newCANAL_Y - 30, w: 128, h: 1280, name: "West Dock Bridge" },
+    { x: 7916, y: newCANAL_Y - 30, w: 128, h: 1280, name: "East Cove Bridge" }
+  );
+
+  // Two new cliff staircases serving West Highlands & East Highlands
+  STAIRS.push(
+    { x: 1160, y: newRIDGE_Y - 12, w: 120, h: RIDGE_H + 24 },
+    { x: 7920, y: newRIDGE_Y - 12, w: 120, h: RIDGE_H + 24 }
+  );
+
+  // New outer boulevards & North Highland Skyway!
+  ROADS.push(
+    { x: 0, y: 580, w: WORLD.w, h: 108, orient: "h", name: "HIGHLAND PKWY" },
+    { x: 520, y: newRIDGE_Y + RIDGE_H, w: 104, h: newCANAL_Y - (newRIDGE_Y + RIDGE_H), orient: "v", name: "DOCKYARD AVE" },
+    { x: 1168, y: 0, w: 104, h: newCANAL_Y, orient: "v", name: "CANNERY WAY" },
+    { x: 7928, y: 0, w: 104, h: newCANAL_Y, orient: "v", name: "MIDTOWN AVE" },
+    { x: 8580, y: newRIDGE_Y + RIDGE_H, w: 104, h: newCANAL_Y - (newRIDGE_Y + RIDGE_H), orient: "v", name: "SUNSET LOOP" }
+  );
+
+  // Outer districts so the top-bar chip tracks every corner of the expanded region
+  DISTRICTS.push(
+    { id: "highlands", name: "North Highlands", color: "#b8c9ff", x: 4600, y: 560, r: 920 },
+    { id: "west_hi", name: "Highland Grove", color: "#f7a8c4", x: 1620, y: 640, r: 780 },
+    { id: "east_hi", name: "Starlight Heights", color: "#9fd6ff", x: 7600, y: 640, r: 780 },
+    { id: "docks", name: "West Cargo Docks", color: "#e8a87c", x: 900, y: 3120, r: 840 },
+    { id: "midtown", name: "East Midtown", color: "#b38eff", x: 8300, y: 3120, r: 840 },
+    { id: "west_isle", name: "West Lantern Atoll", color: "#ffcf87", x: 1220, y: 5620, r: 420 },
+    { id: "east_isle", name: "East Soundbar Isle", color: "#80f0d8", x: 7980, y: 5620, r: 420 }
+  );
+
+  // Plazas across the new outer districts & islands
+  PLAZAS.push(
+    { x: 120, y: 2220, w: 360, h: 410, color: "#1d1b2b", border: "#52463a", style: "tile" },
+    { x: 660, y: 2220, w: 460, h: 410, color: "#211b2a", border: "#66483d", style: "brick" },
+    { x: 1310, y: 2220, w: 440, h: 410, color: "#1d1e30", border: "#48526e", style: "tile" },
+    { x: 660, y: 2840, w: 460, h: 420, color: "#1f1a2c", border: "#5c4242", style: "tile" },
+    { x: 1310, y: 3480, w: 440, h: 440, color: "#1c2233", border: "#3d5e75", style: "plaza" },
+    { x: 7440, y: 2220, w: 440, h: 410, color: "#191c33", border: "#4e3f78", style: "plaza" },
+    { x: 8070, y: 2220, w: 470, h: 410, color: "#1a2433", border: "#396178", style: "tile" },
+    { x: 7440, y: 2840, w: 440, h: 420, color: "#1c2829", border: "#386359", style: "park" },
+    { x: 8070, y: 3480, w: 470, h: 440, color: "#221a35", border: "#684478", style: "plaza" },
+    { x: 2260, y: 120, w: 1120, h: 390, color: "#1a2430", border: "#475c70", style: "park" },
+    { x: 5820, y: 120, w: 1120, h: 390, color: "#182138", border: "#425982", style: "plaza" },
+    { x: 4000, y: 140, w: 1200, h: 360, color: "#1c2236", border: "#5a6394", style: "plaza" },
+    { x: WEST_ISLE.x, y: WEST_ISLE.y, w: WEST_ISLE.w, h: WEST_ISLE.h, color: "#1f232e", border: "#7a6654", style: "park" },
+    { x: EAST_ISLE.x, y: EAST_ISLE.y, w: EAST_ISLE.w, h: EAST_ISLE.h, color: "#16262f", border: "#44787a", style: "park" }
+  );
+
+  // Outer skyline buildings — packed, colorful, strictly clear of roads, stairs & secret north alley!
+  const outerBuildings = [
+    // North Highlands row (y: 120..440, clear of HIGHLAND PKWY y: 580..688!)
+    { x: 260, y: 150, w: 320, h: 250, roof: "#211d3a", wall: "#18142e", accent: "#f7a8c4", hgt: 66, kind: "apartment" },
+    { x: 660, y: 150, w: 360, h: 260, roof: "#231e3d", wall: "#1a1530", accent: "#91adff", hgt: 74, kind: "tower", sign: "PEAK" },
+    { x: 1440, y: 160, w: 300, h: 240, roof: "#1f2438", wall: "#161a2b", accent: "#8ee6a8", hgt: 60, kind: "apartment" },
+    { x: 1840, y: 150, w: 320, h: 250, roof: "#241d3a", wall: "#1b142e", accent: "#f7a8c4", hgt: 68, kind: "tower", sign: "GROVE" },
+    { x: 3480, y: 150, w: 320, h: 260, roof: "#221f40", wall: "#181633", accent: "#91adff", hgt: 72, kind: "apartment" },
+    { x: 4060, y: 170, w: 280, h: 220, roof: "#251f42", wall: "#1b1634", accent: "#91e9ed", hgt: 70, kind: "tower", sign: "SKYLINE" },
+    { x: 4860, y: 170, w: 280, h: 220, roof: "#231e3f", wall: "#191532", accent: "#ff85bc", hgt: 70, kind: "tower", sign: "LOUNGE" },
+    { x: 5400, y: 150, w: 320, h: 260, roof: "#1e223d", wall: "#15182e", accent: "#9fd6ff", hgt: 74, kind: "apartment" },
+    { x: 7040, y: 150, w: 320, h: 250, roof: "#20203b", wall: "#17162e", accent: "#91e9ed", hgt: 68, kind: "tower", sign: "ZENITH" },
+    { x: 7460, y: 160, w: 340, h: 240, roof: "#231d3c", wall: "#19142f", accent: "#c2a8ff", hgt: 62, kind: "apartment" },
+    { x: 8160, y: 150, w: 340, h: 260, roof: "#1c223c", wall: "#13182e", accent: "#9fd6ff", hgt: 76, kind: "tower", sign: "ORBIT" },
+    { x: 8600, y: 150, w: 340, h: 250, roof: "#221c3a", wall: "#18132d", accent: "#ff85bc", hgt: 64, kind: "apartment" },
+
+    // North Highlands mid-band (y: 780..1040, clear of HIGHLAND PKWY 580..688 & secret alley 4500..4700!)
+    { x: 260, y: 800, w: 320, h: 240, roof: "#221c3a", wall: "#18132d", accent: "#f7a8c4", hgt: 56, kind: "apartment" },
+    { x: 680, y: 800, w: 360, h: 240, roof: "#1f243a", wall: "#161a2c", accent: "#91e9ed", hgt: 64, kind: "tower" },
+    { x: 1440, y: 800, w: 300, h: 240, roof: "#241d38", wall: "#1b142c", accent: "#ffbd80", hgt: 58, kind: "bodega", sign: "ROAST" },
+    { x: 1860, y: 800, w: 340, h: 240, roof: "#211e3c", wall: "#17152e", accent: "#d4ee91", hgt: 60, kind: "apartment" },
+    { x: 2300, y: 800, w: 360, h: 240, roof: "#251f40", wall: "#1c1633", accent: "#91adff", hgt: 68, kind: "tower", sign: "CREST" },
+    { x: 3020, y: 800, w: 340, h: 240, roof: "#1e213a", wall: "#15172d", accent: "#91e9ed", hgt: 62, kind: "apartment" },
+    { x: 3500, y: 800, w: 360, h: 240, roof: "#231e3d", wall: "#191530", accent: "#c2a8ff", hgt: 68, kind: "tower" },
+    { x: 5340, y: 800, w: 360, h: 240, roof: "#211e3b", wall: "#17152e", accent: "#ff85bc", hgt: 66, kind: "tower" },
+    { x: 5820, y: 800, w: 340, h: 240, roof: "#1f223a", wall: "#16182c", accent: "#9fd6ff", hgt: 60, kind: "apartment" },
+    { x: 6560, y: 800, w: 360, h: 240, roof: "#241d3c", wall: "#1b142f", accent: "#8ee6a8", hgt: 64, kind: "apartment" },
+    { x: 7040, y: 800, w: 360, h: 240, roof: "#1e223d", wall: "#15182f", accent: "#91adff", hgt: 68, kind: "tower", sign: "VISTA" },
+    { x: 7480, y: 800, w: 340, h: 240, roof: "#231d3a", wall: "#19142c", accent: "#f5b17c", hgt: 56, kind: "bodega", sign: "TEA" },
+    { x: 8160, y: 800, w: 340, h: 240, roof: "#201e3b", wall: "#17152e", accent: "#9fd6ff", hgt: 64, kind: "tower" },
+    { x: 8600, y: 800, w: 340, h: 240, roof: "#241d3b", wall: "#1b142e", accent: "#ff85bc", hgt: 58, kind: "apartment" },
+
+    // North Highlands lower flank (y: 1240..1530, east & west of core terrace!)
+    { x: 260, y: 1240, w: 320, h: 240, roof: "#211c38", wall: "#17132b", accent: "#f7a8c4", hgt: 54, kind: "apartment" },
+    { x: 680, y: 1240, w: 360, h: 240, roof: "#241f3e", wall: "#1b1630", accent: "#91adff", hgt: 62, kind: "tower" },
+    { x: 1400, y: 1240, w: 360, h: 240, roof: "#201d39", wall: "#17142c", accent: "#8ee6a8", hgt: 58, kind: "apartment" },
+    { x: 7460, y: 1240, w: 360, h: 240, roof: "#1f203b", wall: "#16172d", accent: "#91e9ed", hgt: 62, kind: "tower" },
+    { x: 8160, y: 1240, w: 340, h: 240, roof: "#241e3c", wall: "#1a152f", accent: "#c2a8ff", hgt: 60, kind: "apartment" },
+    { x: 8600, y: 1240, w: 340, h: 240, roof: "#211c39", wall: "#17132c", accent: "#f5b17c", hgt: 56, kind: "apartment" },
+
+    // West Cargo Docks & Industrial Lofts (x: 120..1760, y: 2220..3880 — clear of DOCKYARD 520..624 & CANNERY 1168..1272!)
+    { x: 140, y: 2260, w: 300, h: 120, roof: "#3b2330", wall: "#291620", accent: "#ff85bc", hgt: 38, kind: "container" },
+    { x: 140, y: 2440, w: 300, h: 120, roof: "#1e343a", wall: "#132328", accent: "#91e9ed", hgt: 38, kind: "container" },
+    { x: 680, y: 2250, w: 400, h: 155, roof: "#271e30", wall: "#1d1524", accent: "#e8c47c", hgt: 52, kind: "bodega", sign: "FREIGHT" },
+    { x: 680, y: 2450, w: 400, h: 145, roof: "#211d38", wall: "#17142b", accent: "#d4ee91", hgt: 58, kind: "tower" },
+    { x: 1330, y: 2250, w: 390, h: 165, roof: "#231b36", wall: "#191229", accent: "#f5b17c", hgt: 56, kind: "apartment" },
+    { x: 1330, y: 2460, w: 390, h: 145, roof: "#1c2638", wall: "#121a29", accent: "#91e9ed", hgt: 50, kind: "bodega", sign: "DOCKS" },
+    { x: 140, y: 2860, w: 300, h: 200, roof: "#231c36", wall: "#191329", accent: "#e8c47c", hgt: 62, kind: "tower" },
+    { x: 140, y: 3110, w: 300, h: 160, roof: "#382f22", wall: "#261f16", accent: "#ffbd80", hgt: 36, kind: "container" },
+    { x: 680, y: 2860, w: 400, h: 170, roof: "#251c39", wall: "#1b132b", accent: "#ff85bc", hgt: 60, kind: "apartment" },
+    { x: 680, y: 3080, w: 400, h: 160, roof: "#211c36", wall: "#17132a", accent: "#f5b17c", hgt: 48, kind: "ramen", sign: "WHARF" },
+    { x: 1330, y: 2860, w: 390, h: 200, roof: "#1f243a", wall: "#161a2c", accent: "#91e9ed", hgt: 66, kind: "tower", sign: "CRANE" },
+    { x: 1330, y: 3110, w: 390, h: 155, roof: "#231c37", wall: "#19132a", accent: "#d4ee91", hgt: 52, kind: "apartment" },
+    { x: 140, y: 3490, w: 300, h: 200, roof: "#201b36", wall: "#161229", accent: "#91adff", hgt: 64, kind: "apartment" },
+    { x: 140, y: 3730, w: 300, h: 160, roof: "#1e343a", wall: "#132328", accent: "#91e9ed", hgt: 36, kind: "container" },
+    { x: 680, y: 3490, w: 400, h: 210, roof: "#241d38", wall: "#1a142c", accent: "#e8c47c", hgt: 62, kind: "tower", sign: "SILO" },
+    { x: 680, y: 3740, w: 400, h: 160, roof: "#271d36", wall: "#1c1329", accent: "#ff85bc", hgt: 46, kind: "bodega", sign: "MARKET" },
+    { x: 1330, y: 3490, w: 390, h: 195, roof: "#221b37", wall: "#18122a", accent: "#ffbd80", hgt: 58, kind: "apartment" },
+    { x: 1330, y: 3730, w: 390, h: 160, roof: "#1e2638", wall: "#141b29", accent: "#79d8f0", hgt: 48, kind: "ramen", sign: "OYSTER" },
+
+    // East Neon Midtown (x: 7440..9060, y: 2220..3880 — clear of MIDTOWN 7928..8032 & SUNSET 8580..8684!)
+    { x: 7460, y: 2250, w: 390, h: 170, roof: "#231c3d", wall: "#191330", accent: "#c2a8ff", hgt: 72, kind: "tower", sign: "CLUB" },
+    { x: 7460, y: 2460, w: 390, h: 145, roof: "#1c263b", wall: "#121a2c", accent: "#91e9ed", hgt: 56, kind: "arcade", sign: "NEON" },
+    { x: 8100, y: 2250, w: 400, h: 175, roof: "#211d3c", wall: "#17142e", accent: "#ff85bc", hgt: 78, kind: "tower", sign: "APEX" },
+    { x: 8100, y: 2470, w: 400, h: 145, roof: "#241d3a", wall: "#1a142d", accent: "#f5b17c", hgt: 54, kind: "ramen", sign: "SUSHI" },
+    { x: 8740, y: 2260, w: 300, h: 320, roof: "#201c3a", wall: "#16132d", accent: "#b38eff", hgt: 68, kind: "apartment" },
+    { x: 7460, y: 2860, w: 390, h: 185, roof: "#1a2838", wall: "#111c29", accent: "#8ee6a8", hgt: 58, kind: "apartment" },
+    { x: 7460, y: 3090, w: 390, h: 160, roof: "#261c3d", wall: "#1c1330", accent: "#c2a8ff", hgt: 74, kind: "tower", sign: "PULSE" },
+    { x: 8100, y: 2860, w: 400, h: 190, roof: "#221e3e", wall: "#181531", accent: "#91adff", hgt: 76, kind: "tower", sign: "TOWER" },
+    { x: 8100, y: 3095, w: 400, h: 155, roof: "#261c38", wall: "#1c132b", accent: "#ff85bc", hgt: 50, kind: "bodega", sign: "BAR" },
+    { x: 8740, y: 2870, w: 300, h: 340, roof: "#1e223a", wall: "#15182c", accent: "#91e9ed", hgt: 66, kind: "tower" },
+    { x: 7460, y: 3490, w: 390, h: 195, roof: "#251d3d", wall: "#1b142f", accent: "#c2a8ff", hgt: 70, kind: "tower", sign: "ECHO" },
+    { x: 7460, y: 3730, w: 390, h: 160, roof: "#1f2438", wall: "#161a2b", accent: "#80f0d8", hgt: 52, kind: "bodega", sign: "CAFE" },
+    { x: 8100, y: 3490, w: 400, h: 195, roof: "#231d3c", wall: "#19142e", accent: "#f5b17c", hgt: 66, kind: "apartment" },
+    { x: 8100, y: 3730, w: 400, h: 160, roof: "#1b2438", wall: "#12192b", accent: "#91e9ed", hgt: 54, kind: "vinyl", sign: "DUB" },
+    { x: 8740, y: 3490, w: 300, h: 380, roof: "#201b38", wall: "#16122b", accent: "#ff85bc", hgt: 64, kind: "apartment" },
+
+    // Coastal island cottages
+    { x: 1030, y: 5535, w: 120, h: 90, roof: "#2f2336", wall: "#211726", accent: "#ffcf87", hgt: 34, kind: "bodega", sign: "BOAT" },
+    { x: 8050, y: 5535, w: 120, h: 90, roof: "#1a2f36", wall: "#112126", accent: "#80f0d8", hgt: 34, kind: "bodega", sign: "BAR" },
+  ];
+  BUILDINGS.push(...outerBuildings);
+
+  // Expand Subway Loop to an 8-station ring spanning the entire 9200×6200 metropolis!
+  SUBWAY_PORTALS.forEach((p) => {
+    if (p.id === "sub-nw") p.to = "sub-w";
+    if (p.id === "sub-n") p.to = "sub-hi";
+    if (p.id === "sub-ne") p.to = "sub-e";
+  });
+  SUBWAY_PORTALS.push(
+    { id: "sub-w", name: "West Cargo Station", x: 1410, y: 3320, r: 30, color: "#e8a87c", to: "sub-sw" },
+    { id: "sub-hi", name: "North Highlands", x: 4600, y: 460, r: 30, color: "#b8c9ff", to: "sub-ne" },
+    { id: "sub-e", name: "East Midtown", x: 7780, y: 3320, r: 30, color: "#b38eff", to: "sub-se" }
+  );
+
+  // Fix ring order cleanly: sub-nw -> sub-n -> sub-hi -> sub-ne -> sub-e -> sub-se -> sub-sw -> sub-w -> sub-nw
+  const ringOrder = ["sub-nw", "sub-n", "sub-hi", "sub-ne", "sub-e", "sub-se", "sub-sw", "sub-w"];
+  for (let i = 0; i < ringOrder.length; i++) {
+    const cur = SUBWAY_PORTALS.find((p) => p.id === ringOrder[i]);
+    if (cur) cur.to = ringOrder[(i + 1) % ringOrder.length];
+  }
+
+  // Extra moored boats spread across the huge 9200×1920 harbor (clear of all 5 bridges & 3 islands!)
+  BOATS.push(
+    { x: 520, y: 4620, angle: 0.06, c: "#ffcf87", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 1760, y: 4860, angle: -0.05, c: "#e8a87c", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 2240, y: 5620, angle: 0.04, c: "#91e9ed", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 3480, y: 5480, angle: -0.06, c: "#ff85bc", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 5460, y: 5520, angle: 0.05, c: "#d4ee91", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 6780, y: 4880, angle: -0.04, c: "#b38eff", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 7340, y: 5580, angle: 0.07, c: "#80f0d8", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 8540, y: 4720, angle: -0.05, c: "#ff85bc", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 4600, y: 5560, angle: 0.02, c: "#ffe5a3", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 320, y: 5760, angle: 0.06, c: "#79d8f0", ox: 0, oy: 0, vx: 0, vy: 0 }
+  );
+
+  // Outer traffic, pedestrians, trees, lamps, benches, string lights & local NPCs
+  CARS.push(
+    { y: 612, dir: 1, speed: 230, x: 900, color: "#b8c9ff", kind: "sedan" },
+    { y: 612, dir: 1, speed: 230, x: 3600, color: "#f7a8c4", kind: "van" },
+    { y: 612, dir: 1, speed: 230, x: 6800, color: "#91e9ed", kind: "taxi" },
+    { y: 656, dir: -1, speed: 245, x: 2400, color: "#ffe5a3", kind: "sedan" },
+    { y: 656, dir: -1, speed: 245, x: 5600, color: "#ff85bc", kind: "van" },
+    { y: 656, dir: -1, speed: 245, x: 8200, color: "#d4ee91", kind: "taxi" },
+    { y: 4014, dir: 1, speed: 340, x: 420, color: "#e8a87c", kind: "van" },
+    { y: 4072, dir: -1, speed: 370, x: 8600, color: "#b38eff", kind: "sedan" },
+    { y: 2712, dir: 1, speed: 195, x: 950, color: "#ffd86b", kind: "taxi" },
+    { y: 2768, dir: -1, speed: 205, x: 8150, color: "#80f0d8", kind: "sedan" },
+    { y: 3356, dir: 1, speed: 200, x: 7600, color: "#ff85bc", kind: "van" },
+    { y: 2110, dir: 1, speed: 210, x: 8400, color: "#91adff", kind: "sedan" }
+  );
+
+  PEDESTRIANS.push(
+    { x0: 680, y0: 4180, x1: 1850, y1: 4180, speed: 44, t: 0.2, color: "#e8a87c", coat: "#453028" },
+    { x0: 7200, y0: 4180, x1: 8500, y1: 4180, speed: 46, t: 0.5, color: "#b38eff", coat: "#34244f", umb: true },
+    { x0: 2560, y0: 460, x1: 3300, y1: 460, speed: 38, t: 0.3, color: "#f7a8c4", coat: "#4a243b" },
+    { x0: 5900, y0: 460, x1: 6840, y1: 460, speed: 40, t: 0.7, color: "#9fd6ff", coat: "#22304f", umb: true },
+    { x0: 1020, y0: 5720, x1: 1410, y1: 5720, speed: 32, t: 0.4, color: "#ffcf87", coat: "#423421" },
+    { x0: 7780, y0: 5720, x1: 8180, y1: 5720, speed: 34, t: 0.6, color: "#80f0d8", coat: "#1d3d3c" },
+    { x0: 700, y0: 2625, x1: 1080, y1: 2625, speed: 36, t: 0.1, color: "#e8a87c", coat: "#422b26" },
+    { x0: 7490, y0: 2625, x1: 7850, y1: 2625, speed: 38, t: 0.8, color: "#c2a8ff", coat: "#2e224a" },
+    { x0: 8130, y0: 3450, x1: 8510, y1: 3450, speed: 40, t: 0.3, color: "#ff85bc", coat: "#472540", umb: true }
+  );
+
+  NPCS.push(
+    {
+      name: "DOCKMASTER", x: 1480, y: 3410, color: "#e8a87c", coat: "#453024",
+      line: "Cargo cranes hum at half-time out here in the West Docks. Grab the Neon Cruiser if you're looping the whole coast!",
+      readyLine: "Every freight container out on the wharf is humming in F minor! Time to wake the central spire!",
+      finaleLine: "Ships past the outer buoy are picking up 00.00 FM crystal clear tonight!",
+    },
+    {
+      name: "ROOFTOP KAI", x: 7660, y: 3400, color: "#b38eff", coat: "#312352",
+      line: "East Midtown's towers bounce the synth reverb for miles. Take Midtown Ave straight south to East Soundbar Isle!",
+      readyLine: "Glass towers across Midtown are glowing purple on the downbeat — go light up the spire!",
+      finaleLine: "Whole east skyline looks like one giant equalizer! Best night this city ever saw.",
+    },
+    {
+      name: "ISLE MIRA", x: 7980, y: 5690, color: "#80f0d8", coat: "#1a3c42",
+      line: "You sailed all the way out to East Soundbar Isle! Check out West Lantern Atoll on the far side of the harbor too.",
+      readyLine: "Water's glowing turquoise straight back to Meridian Arch. Go trigger that broadcast!",
+      finaleLine: "Every island in the harbor's in sync tonight — pull up a chair and listen to the sea mix!",
+    }
+  );
+
+  for (const [tx, ty, c, kind] of [
+    [2380, 260, "#c9749b", "sakura"], [2640, 260, "#c9749b", "sakura"], [2980, 260, "#d989ad", "sakura"], [3220, 260, "#b88248", "gold"],
+    [5940, 260, "#274e63", "pine"], [6280, 260, "#2e5d6b", "pine"], [6620, 260, "#b88248", "gold"], [6840, 260, "#274e63", "pine"],
+    [4380, 320, "#c9749b", "sakura"], [4820, 320, "#274e63", "pine"],
+    [1040, 5670, "#2b5e57", "pine"], [1400, 5670, "#b88248", "gold"], [1380, 5495, "#c9749b", "sakura"],
+    [7800, 5670, "#2b5e57", "pine"], [8160, 5670, "#2b5e57", "pine"], [7820, 5495, "#80f0d8", "teal"],
+    [740, 4180, "#b88248", "gold"], [1680, 4180, "#c9749b", "sakura"], [7520, 4180, "#285560", "teal"], [8380, 4180, "#b88248", "gold"],
+    [1520, 3360, "#2a634f", "teal"], [7680, 3360, "#c9749b", "sakura"],
+  ]) {
+    TREES.push({ x: tx, y: ty, r: 24, c, kind });
+  }
+
+  for (const [lx, ly, c] of [
+    [900, 4180, "#e8a87c"], [1920, 4180, "#ffcf87"], [7360, 4180, "#b38eff"], [8460, 4180, "#80f0d8"],
+    [1180, 5495, "#ffcf87"], [1260, 5740, "#e8a87c"], [7940, 5495, "#80f0d8"], [8020, 5740, "#91e9ed"],
+    [2800, 440, "#f7a8c4"], [4600, 410, "#b8c9ff"], [6400, 440, "#9fd6ff"],
+    [1440, 2610, "#e8a87c"], [7660, 2610, "#b38eff"], [8320, 3430, "#ff85bc"],
+  ]) {
+    LAMPS.push({ x: lx, y: ly, c });
+  }
+
+  STRING_LIGHTS.push(
+    { x1: 680, y1: 2430, x2: 1080, y2: 2430, c: "#e8a87c" },
+    { x1: 7460, y1: 2440, x2: 7850, y2: 2440, c: "#b38eff" },
+    { x1: 1020, y1: 5645, x2: 1420, y2: 5645, c: "#ffcf87" },
+    { x1: 7780, y1: 5645, x2: 8180, y2: 5645, c: "#80f0d8" },
+    { x1: 4160, y1: 440, x2: 5040, y2: 440, c: "#b8c9ff" }
+  );
+
+  // Relocate moored boat clear of the new boat-only Brass Bell Isle (`4320..4880, 5160..5580`)
+  const brassBoat = BOATS.find((b) => b.x === 4600 && b.y === 5560);
+  if (brassBoat) { brassBoat.x = 4150; brassBoat.y = 5400; }
+
+  // Boat-only 4th island directly south of Lighthouse Island -> completes the 6-tower HEXAGON!
+  const BRASS_ISLE = { id: "brass_isle", name: "Brass Bell Isle", x: 4320, y: 5160, w: 560, h: 420, bridgeX: -999, bridgeW: 0 };
+  ISLANDS.push(BRASS_ISLE);
+  PLAZAS.push({ x: BRASS_ISLE.x, y: BRASS_ISLE.y, w: BRASS_ISLE.w, h: BRASS_ISLE.h, color: "#26201a", border: "#ffd166", style: "park" });
+
+  // Secondary West Cargo Pier so players can also dock/explore near West Cargo Docks!
+  const WEST_PIER = { x: 780, y: newCANAL_Y - 25, w: 220, h: 250 };
+  // Unique explorable POIs filling out the expanded open world
+  const KOI_POND = { x: 2810, y: 360, rx: 105, ry: 58 };
+  const DANCEFLOOR = { x: 6320, y: 295, w: 270, h: 170 };
+  const LANDMARKS = [
+    { id: "dance", x: 6455, y: 380, label: "Skyline Dancefloor", color: "#ff85bc", note: "LED floor pulsing on 120 BPM — North Highlands!" },
+    { id: "koi", x: 2810, y: 360, label: "Highland Koi Pond", color: "#80f0d8", note: "Quiet cherry-blossom lily pond above the valley." },
+    { id: "gantry", x: 890, y: 4445, label: "West Gantry Pier", color: "#e8a87c", note: "Industrial freight pier serving the western harbor." },
+  ];
+
+  // Turn the old North Highlands building into an atmospheric SKY LOUNGE framing the Dancefloor!
+  BUILDINGS.push({ x: 6010, y: 130, w: 210, h: 100, roof: "#261f38", wall: "#1a1429", accent: "#ff85bc", hgt: 50, kind: "tower", sign: "LOUNGE" });
+
+  // 6th Relay Tower: BRASS Bell Isle (BOAT-ONLY southern vertex completing the 6-tower hexagon!)
+  DISTRICTS.push({
+    id: "brass_isle", stem: "brass", index: 5, label: "BRASS", name: "Brass Bell Isle",
+    boothName: "RELAY 06 · BRASS", color: "#ffd166",
+    x: 4600, y: 5390, r: 520, booth: { x: 4600, y: 5390, r: 58 },
+    fadeRadius: 960, cue: "Triumphant synth-horn stabs & victory fanfares.",
+  });
+  // Refresh STEM_DISTRICTS array contents after pushing 6th tower
+  STEM_DISTRICTS.push(DISTRICTS[DISTRICTS.length - 1]);
+
+  // Brass Conservatory building right on boat-only Brass Bell Isle!
+  BUILDINGS.push({ x: 4495, y: 5190, w: 210, h: 98, roof: "#2f2419", wall: "#211910", accent: "#ffd166", hgt: 48, kind: "tower", sign: "BRASS" });
+
+  // Island palms & warm harbor lamps framing Brass Bell Isle!
+  TREES.push(
+    { x: 4390, y: 5260, r: 24, c: "#b88248", kind: "gold" },
+    { x: 4810, y: 5260, r: 24, c: "#2b5e57", kind: "pine" },
+    { x: 4400, y: 5510, r: 23, c: "#c9749b", kind: "sakura" },
+    { x: 4800, y: 5510, r: 23, c: "#b88248", kind: "gold" }
+  );
+  LAMPS.push(
+    { x: 4470, y: 5340, c: "#ffd166" }, { x: 4730, y: 5340, c: "#ffd166" },
+    { x: 4470, y: 5500, c: "#ffe5a3" }, { x: 4730, y: 5500, c: "#ffe5a3" }
+  );
+  STRING_LIGHTS.push({ x1: 4390, y1: 5290, x2: 4810, y2: 5290, c: "#ffd166" });
+
+  // 6th NPC owning the Brass relay quest right on Brass Bell Isle
+  NPCS.push({
+    name: "HORNBLOWER", x: 4475, y: 5435, color: "#ffd166", coat: "#4f3a1f",
+    line: "You sailed out to Brass Bell Isle! Our victory horn tower completes the hexagon — talk to me to track down the missing Valve Bell.",
+    readyLine: "All six hexagon relays are roaring! Sail back up to the 00.00 FM spire and launch the Victory Gate broadcast!",
+    finaleLine: "Pure gold echoing from every vertex of the hexagon! Toggle VICTORY anytime up top for the brass anthem!",
+  });
+
+  // 6th linked Field Tape tucked on East Soundbar Isle (rewards sailing across the archipelago!)
+  FIELD_TAPES.push({
+    id: "t_brass", stem: "brass", x: 7870, y: 5650, color: "#ffd166",
+    label: "Fanfare Horn Oct", note: "Adds crisp upper-octave brass echo stabs to BRASS.",
+  });
+
+  // 6th Enterable Interior: Brass Hall
+  INTERIORS.brasshall = {
+    id: "brasshall", name: "Brass Conservatory Hall", color: "#ffd166",
+    w: 660, h: 420, floor: "#29201c", floorAlt: "#342822", wall: "#17110e",
+    exit: { x: 330, y: 392 }, spawn: { x: 330, y: 340 },
+    item: { x: 520, y: 162, name: "Brass Mute", color: "#ffd166" },
+    props: [
+      { kind: "counter", x: 90, y: 95, w: 210, h: 48, c: "#6b4f2b", label: "CONSERVATORY" },
+      { kind: "bench", x: 110, y: 270, w: 120, h: 24 },
+      { kind: "bench", x: 430, y: 270, w: 120, h: 24 },
+      { kind: "board", x: 230, y: 22, w: 210, h: 28, c: "#ffd166", label: "FANFARE · 120 BPM" },
+      { kind: "locker", x: 495, y: 96, w: 72, h: 46, c: "#6e542a" },
+    ],
+  };
+
+  // 6th multi-stage boat-required quest: Brass Bell Isle -> West Cargo Docks -> West Lantern Atoll -> Brass Hall!
+  QUESTS.push({
+    stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
+    door: { x: 4600, y: 5304, label: "BRASS HALL" },
+    itemName: "Brass Mute", itemColor: "#ffd166",
+    startLine: "Relay 06 completes the hexagon, but its Valve Bell drifted west! Take your boat to DOCKMASTER in West Cargo Docks to trace the wreck.",
+    activeLine: "Visit DOCKMASTER in West Cargo Docks, salvage the Valve Bell on West Lantern Atoll, then grab the Brass Mute inside BRASS HALL here!",
+    turnInLine: "Gold rings true! *BUUU-WAAAH — all 6 hexagon horns blaze!* Step onto Relay 06 to capture BRASS!",
+    steps: [
+      {
+        type: "npc", npc: "DOCKMASTER",
+        hint: "Ask DOCKMASTER (West Cargo Docks)",
+        prompt: "Ask DOCKMASTER about the Valve Bell",
+        doneLine: "DOCKMASTER: Crate washed right onto West Lantern Atoll! Sail the Harbor Launch south through the harbor to salvage it.",
+      },
+      {
+        type: "outdoor", x: 1310, y: 5660, r: 22, label: "Valve Bell",
+        hint: "Sail to West Lantern Atoll (Valve Bell)",
+        prompt: "Salvage golden Valve Bell",
+        doneLine: "Got the Valve Bell! Now sail east to boat-only Brass Bell Isle and grab the Brass Mute inside BRASS HALL!",
+      },
+      {
+        type: "item", interiorId: "brasshall", x: 520, y: 162, label: "Brass Mute",
+        hint: "Grab Brass Mute (BRASS HALL, Brass Isle)",
+        prompt: "Pick up Brass Mute",
+        doneLine: "Valve Bell + Brass Mute ready! Bring them outside to HORNBLOWER at Relay 06.",
+      },
+      {
+        type: "turnIn", npc: "HORNBLOWER",
+        hint: "Return Brass Mute → HORNBLOWER (Brass Isle)",
+        prompt: "Install horn kit for HORNBLOWER",
+      },
+    ],
+  });
+
+  // Override region coordinate checks cleanly for shifted RIDGE_Y, CANAL_Y & all 3 ISLANDS!
+  const OUT_RIDGE_Y = newRIDGE_Y;
+  const OUT_CANAL_Y = newCANAL_Y;
+
+  function pointOnDeckExpanded(x, y) {
+    if (y >= OUT_CANAL_Y) {
+      for (const isl of ISLANDS) {
+        if (x >= isl.x && x <= isl.x + isl.w && y >= isl.y && y <= isl.y + isl.h) return true;
+      }
+      for (const br of BRIDGES) {
+        if (x >= br.x && x <= br.x + br.w && y >= br.y && y <= br.y + br.h) return true;
+      }
+      if (x >= PIER.x && x <= PIER.x + PIER.w && y >= PIER.y && y <= PIER.y + PIER.h) return true;
+      if (x >= WEST_PIER.x && x <= WEST_PIER.x + WEST_PIER.w && y >= WEST_PIER.y && y <= WEST_PIER.y + WEST_PIER.h) return true;
+      return false;
+    }
+    return true;
+  }
+
+  function resolveCircleCollisionsExpanded(entity, radius) {
+    entity.x = Math.max(radius + 20, Math.min(WORLD.w - radius - 20, entity.x));
+    entity.y = Math.max(radius + 20, Math.min(WORLD.h - radius - 20, entity.y));
+
+    const cliffTop = OUT_RIDGE_Y, cliffBot = OUT_RIDGE_Y + RIDGE_H;
+    if (entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
+      const onStairs = STAIRS.some((s) => entity.x >= s.x + radius * 0.6 && entity.x <= s.x + s.w - radius * 0.6);
+      if (!onStairs) {
+        entity.y = Math.abs(entity.y - cliffTop) < Math.abs(entity.y - cliffBot) ? cliffTop - radius : cliffBot + radius;
+      }
+    }
+
+    if (entity.y + radius > OUT_CANAL_Y) {
+      // Exact vertical + horizontal island containment so stacked islands never hijack each other!
+      const hitIsland = ISLANDS.find((isl) => entity.y >= isl.y && entity.y <= isl.y + isl.h + 24 && entity.x >= isl.x && entity.x <= isl.x + isl.w);
+      if (hitIsland) {
+        const hasBridge = hitIsland.bridgeW > 0;
+        const onBrX = hasBridge && entity.x >= hitIsland.bridgeX + radius * 0.6 && entity.x <= hitIsland.bridgeX + hitIsland.bridgeW - radius * 0.6;
+        entity.x = Math.max(hitIsland.x + radius, Math.min(hitIsland.x + hitIsland.w - radius, entity.x));
+        entity.y = Math.min(hitIsland.y + hitIsland.h - radius, entity.y);
+        if (entity.y - radius < hitIsland.y && !onBrX) entity.y = hitIsland.y + radius;
+      } else {
+        let allowed = null;
+        for (const br of BRIDGES) {
+          if (entity.x >= br.x + 6 && entity.x <= br.x + br.w - 6 && entity.y <= br.y + br.h + radius) {
+            allowed = { minX: br.x + radius, maxX: br.x + br.w - radius, maxY: Math.min(WORLD.h - radius - 20, br.y + br.h - 10) };
+            break;
+          }
+        }
+        if (!allowed && entity.x >= PIER.x + 6 && entity.x <= PIER.x + PIER.w - 6 && entity.y <= PIER.y + PIER.h + radius) {
+          allowed = { minX: PIER.x + radius, maxX: PIER.x + PIER.w - radius, maxY: PIER.y + PIER.h - radius - 8 };
+        }
+        if (!allowed && entity.x >= WEST_PIER.x + 6 && entity.x <= WEST_PIER.x + WEST_PIER.w - 6 && entity.y <= WEST_PIER.y + WEST_PIER.h + radius) {
+          allowed = { minX: WEST_PIER.x + radius, maxX: WEST_PIER.x + WEST_PIER.w - radius, maxY: WEST_PIER.y + WEST_PIER.h - radius - 8 };
+        }
+        if (!allowed) entity.y = OUT_CANAL_Y - radius;
+        else {
+          entity.x = Math.max(allowed.minX, Math.min(allowed.maxX, entity.x));
+          entity.y = Math.min(allowed.maxY, entity.y);
+        }
+      }
+    }
+
+    for (const b of BUILDINGS) {
+      const cx = Math.max(b.x, Math.min(entity.x, b.x + b.w));
+      const cy = Math.max(b.y, Math.min(entity.y, b.y + b.h));
+      const dx = entity.x - cx, dy = entity.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 < radius * radius) {
+        if (d2 > 0.0001) {
+          const d = Math.sqrt(d2); entity.x += (dx / d) * (radius - d); entity.y += (dy / d) * (radius - d);
+        } else {
+          const left = Math.abs(entity.x - b.x), right = Math.abs(b.x + b.w - entity.x);
+          const top = Math.abs(entity.y - b.y), bottom = Math.abs(b.y + b.h - entity.y);
+          const m = Math.min(left, right, top, bottom);
+          if (m === left) entity.x = b.x - radius;
+          else if (m === right) entity.x = b.x + b.w + radius;
+          else if (m === top) entity.y = b.y - radius;
+          else entity.y = b.y + b.h + radius;
+        }
+      }
+    }
+
+    for (const cyl of [TOWER, FOUNTAIN, LIGHTHOUSE]) {
+      const dx = entity.x - cyl.x, dy = entity.y - cyl.y, d = Math.hypot(dx, dy), minD = cyl.r + radius;
+      if (d < minD && d > 0.0001) { entity.x = cyl.x + (dx / d) * minD; entity.y = cyl.y + (dy / d) * minD; }
+    }
+  }
+
+  function currentDistrictExpanded(x, y) {
+    let best = null, bestRatio = Infinity;
+    for (const d of DISTRICTS) {
+      const dist = Math.hypot(x - d.x, y - d.y);
+      if (dist <= d.r && dist / d.r < bestRatio) { bestRatio = dist / d.r; best = d; }
+    }
+    if (best) return best;
+    for (const isl of ISLANDS) {
+      if (y >= isl.y - 30 && y <= isl.y + isl.h + 30 && x >= isl.x && x <= isl.x + isl.w) return DISTRICTS.find((d) => d.id === isl.id);
+    }
+    if (y >= OUT_CANAL_Y - 180) return DISTRICTS.find((d) => d.id === "canal");
+    if (y < OUT_RIDGE_Y) return DISTRICTS.find((d) => d.id === "highlands");
+    return DISTRICTS[0];
+  }
+
+  window.PIRATE_WORLD = {
+    WORLD,
+    SPAWN,
+    RIDGE_Y: OUT_RIDGE_Y,
+    RIDGE_H,
+    STAIRS,
+    CANAL_Y: OUT_CANAL_Y,
+    BRIDGES,
+    PIER,
+    WEST_PIER,
+    ISLAND,
+    ISLANDS,
+    LIGHTHOUSE,
+    RAILYARD,
+    KOI_POND,
+    DANCEFLOOR,
+    LANDMARKS,
+    DISTRICTS,
+    STEM_DISTRICTS,
+    ROADS,
+    CROSSWALKS,
+    PLAZAS,
+    PARK_COURT,
+    FOUNTAIN,
+    SHRINE_ARCHES,
+    AMPHITHEATER,
+    OBSERVATORY_SCOPE,
+    SUBWAY_PORTALS,
+    TRAIN_TRACKS,
+    BUILDINGS,
+    TOWER,
+    SECRET_CASSETTE,
+    FIELD_TAPES,
+    CAT,
+    LAMPS,
+    TREES,
+    BENCHES,
+    PROPS,
+    VENDING,
+    CABLES,
+    CANOPY_ZONES,
+    LIGHT_SHAFTS,
+    PUDDLES,
+    STRING_LIGHTS,
+    BOATS,
+    NPCS,
+    PEDESTRIANS,
+    CARS,
+    QUESTS,
+    INTERIORS,
+    PLAYER_CAR_START,
+    PLAYER_BOAT_START,
+    pointOnDeck: pointOnDeckExpanded,
+    resolveCircleCollisions: resolveCircleCollisionsExpanded,
+    currentDistrict: currentDistrictExpanded,
+  };
+})();
