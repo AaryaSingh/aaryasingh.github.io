@@ -223,8 +223,8 @@ window.expandPirateCity = function expandPirateCity(world) {
     { x: 11490, y: 5650, angle: 0.2, c: juniper, ox: 0, oy: 0, vx: 0, vy: 0 },
     { x: 11530, y: 6890, angle: 0.12, c: needle, ox: 0, oy: 0, vx: 0, vy: 0 },
     { x: 8070, y: 7430, angle: -0.12, c: lantern, ox: 0, oy: 0, vx: 0, vy: 0 },
-    { x: 2640, y: 6520, angle: -0.25, c: "#ff85bc", ox: 0, oy: 0, vx: 0, vy: 0 },
-    { x: 2560, y: 7160, angle: 0.15, c: "#79d8f0", ox: 0, oy: 0, vx: 0, vy: 0 }
+    { x: 3790, y: 6560, angle: -0.25, c: "#ff85bc", ox: 0, oy: 0, vx: 0, vy: 0 },
+    { x: 3620, y: 7220, angle: 0.15, c: "#79d8f0", ox: 0, oy: 0, vx: 0, vy: 0 }
   );
 
   // --- WEST DISTRICT EXPANSION: Saltglass Yard (mainland terracotta foundry) + Driftwood Cove (golden sandy beach island!) ---
@@ -240,24 +240,36 @@ window.expandPirateCity = function expandPirateCity(world) {
   site("saltglass-wharf", "Saltglass Wharf", 1625, 4085, salt,
     "Rust-amber dock lamps guide midnight ferries south to the sandy beach at Driftwood Cove.", "beacon");
 
-  // Brand-new sunny West Island district (completely distinct beach sand, turquoise shallows & pastel surf shacks!)
-  ISLANDS.push({ id: "driftwood", name: "Driftwood Cove", x: 280, y: 6060, w: 2040, h: 1460, bridgeX: 0, bridgeW: 0, theme: "beach" });
-  const driftwoodArea = district("driftwood", "Driftwood Cove", 280, 6060, 2040, 1460, cove, "#d9b073", "beach");
+  // Brand-new sunny West Island district stretching east & northeast into a sandy beach cape!
+  ISLANDS.push({ id: "driftwood", name: "Driftwood Cove", x: 280, y: 5600, w: 3260, h: 1940, bridgeX: 0, bridgeW: 0, theme: "beach" });
+  const driftwoodArea = district("driftwood", "Driftwood Cove", 280, 5600, 3260, 1940, cove, "#d9b073", "beach");
   driftwoodArea.theme = "beach";
-  promenade(440, 7250, 1680, "#ffd166", "gold");
-  promenade(440, 6260, 1680, "#ff97c2", "sakura");
+  promenade(440, 7250, 2320, "#ffd166", "gold");
+  promenade(440, 6260, 2240, "#ff97c2", "sakura");
   const surfShack = building(490, 6460, 290, 146, "bodega", "#ff85bc", "SURF SHOP", 52);
   const tideCafe = building(970, 6440, 280, 152, "ramen", "#79d8f0", "TIDE CAFE", 54);
   const shellArcade = building(1490, 6460, 330, 164, "arcade", "#ffd166", "SHELL ARCADE", 62);
   building(640, 6910, 250, 134, "vinyl", "#8ee6a8", "BUBBLE VINYL", 50);
   building(1560, 6920, 290, 136, "bodega", "#ff97c2", "KELP BAR", 48);
-  for (const [i, x] of [980, 1140, 1300].entries()) {
-    PROPS.push({ kind: "market-stall", x, y: 7020, c: ["#ff85bc", "#4ecdc4", "#ffd166"][i] });
+  building(2420, 6420, 280, 148, "bodega", "#5ce1d6", "SUNSET DECK", 54);
+  building(2790, 6960, 290, 146, "ramen", "#ffd166", "CORAL GRILL", 52);
+  for (const [tx, ty, r, kind] of [
+    [2320, 6260, 26, "gold"], [2790, 6220, 26, "sakura"], [2960, 5860, 24, "gold"],
+    [3250, 6240, 26, "pine"], [3270, 6820, 25, "sakura"], [2520, 7180, 25, "gold"],
+  ]) TREES.push({ x: tx, y: ty, r, kind });
+  LAMPS.push(
+    { x: 2660, y: 6790, c: "#ffd166" }, { x: 3040, y: 6580, c: "#5ce1d6" },
+    { x: 3070, y: 5940, c: "#ff97c2" }, { x: 2940, y: 5830, c: "#ffd166" }
+  );
+  for (const [i, x] of [980, 1140, 1300, 2240, 2420].entries()) {
+    PROPS.push({ kind: "market-stall", x, y: i < 3 ? 7020 : 6840, c: ["#ff85bc", "#4ecdc4", "#ffd166"][i % 3] });
   }
   site("cove-stage", "Shell Stage", 1210, 6810, "#ff85bc",
     "Kids stack conch shells around the speaker stack so the tide sings harmony at low water.", "chimes");
   site("cove-arch", "Saltglass Arch", 1980, 6780, cove,
     "Sun-bleached sea glass tinkles when the Harbor Launch foghorn echoes across the lagoon.", "lens");
+  site("cove-cape", "Driftwood Point", 2990, 6080, "#ffd166",
+    "The long sandy spit curves northeast into Grand Harbor, catching sunrise across the bay.", "beacon");
   person("Captain Fizz", 1315, 6840, "#ffd166",
     "Ahoy! Sick of rainy purple brick? Driftwood Cove stays bright, sandy, and weirdly loud all night!");
   person("Sunny", 790, 6700, "#ff85bc",
@@ -419,7 +431,7 @@ window.expandPirateCity = function expandPirateCity(world) {
 
   const ferryStops = [
     { id: "ferry-west", name: "Saltglass Pier", x: 1560, y: CANAL_Y - 100, color: salt },
-    { id: "ferry-driftwood", name: "Driftwood Cove", x: 2040, y: 6320, color: cove },
+    { id: "ferry-driftwood", name: "Driftwood Cove", x: 3110, y: 5740, color: cove },
     { id: "ferry-east", name: "East Breakwater", x: 12720, y: CANAL_Y - 100, color: quay },
     { id: "ferry-juniper", name: "Juniper Key", x: 9695, y: 6150, color: juniper },
     { id: "ferry-needle", name: "Needle Island", x: 12170, y: 7110, color: needle },

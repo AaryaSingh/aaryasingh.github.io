@@ -108,11 +108,13 @@ window.CityMap = class CityMap {
     for (const [idx, island] of ISLANDS.entries()) {
       const seed = (idx + 1) * 1.7 + island.x * 0.001;
       const isRound = island.id === "juniper" || island.id === "needle" || island.id === "far-lantern";
-      const halo = isRound
-        ? organicEllipsePoly(island.x + island.w / 2, island.y + island.h / 2,
-            (island.id === "juniper" ? 660 : Math.max(island.w, island.h) * 0.52) + 44,
-            (island.id === "juniper" ? 600 : Math.max(island.w, island.h) * 0.49) + 44, seed, 0.04, 48)
-        : organicIslandPoly(island.x, island.y, island.w, island.h, seed, 52, 30);
+      const halo = island.id === "driftwood"
+        ? terrain.driftwoodHalo
+        : isRound
+          ? organicEllipsePoly(island.x + island.w / 2, island.y + island.h / 2,
+              (island.id === "juniper" ? 660 : Math.max(island.w, island.h) * 0.52) + 44,
+              (island.id === "juniper" ? 600 : Math.max(island.w, island.h) * 0.49) + 44, seed, 0.04, 48)
+          : organicIslandPoly(island.x, island.y, island.w, island.h, seed, 52, 30);
       const poly = terrain.islandShapes.get(island.id).points;
       if (island.id === "driftwood") {
         const traceDwOcean = (polyPts) => {
@@ -153,8 +155,14 @@ window.CityMap = class CityMap {
         }
         ctx.globalAlpha = 1;
         ctx.fillStyle = "#b08158";
-        ctx.fillRect(island.x + 190, island.y + island.h / 2 - 26, island.w - 280, 52);
-        ctx.fillRect(island.x + island.w / 2 - 28, island.y + 60, 56, island.h - 120);
+        ctx.fillRect(470, 6764, 1550, 52);
+        ctx.fillRect(1272, 6120, 56, 1340);
+        if (terrain.driftwoodTrail) {
+          ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+          landscape.path(ctx, terrain.driftwoodTrail);
+          ctx.strokeStyle = "#b08158"; ctx.lineWidth = 48; ctx.stroke();
+          ctx.restore();
+        }
         ctx.restore();
         ctx.save();
         ctx.strokeStyle = "#f7e6c4"; ctx.lineWidth = 20; ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -309,23 +317,31 @@ window.CityMap = class CityMap {
         ctx.fillText(text, point.x, point.y, maxWidth);
       };
       ctx.font = 'bold 19px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
-      label("Grand Harbor", 4400, 6900, "#a6c5c7");
+      label("Grand Harbor", 5220, 6500, "#a6c5c7");
       label(window.CityLandscape.OCEAN_NAME, 8020, -1040, "#b4e3f2");
-      label("Ironcrag", -1830, 1140, "#dce6f2", 82);
-      label("Peaks", -1830, 1400, "#dce6f2", 82);
+      label("Ironcrag", -1830, 1540, "#dce6f2", 82);
+      label("Peaks", -1830, 1810, "#dce6f2", 82);
+      const labelPos = {
+        "north-shore": [4600, -510],
+        "mirror-lake": [-890, 510],
+        "west-foothills": [-860, 2060],
+        "rookery": [10480, 650],
+        "prism": [12680, 740],
+        "night-market": [10470, 2495],
+        "juniper": [10255, 6680],
+        "needle": [12523, 5940],
+        "far-lantern": [7230, 6460],
+        "driftwood": [1853, 7770],
+      };
       for (const district of this.world.DISTRICTS.filter((district) => district.mapLabel)) {
-        const yPos = district.id === "driftwood" && district.area
-          ? district.area.y + district.area.h + 230
-          : district.id === "north-shore"
-            ? -354
-            : district.id === "mirror-lake"
-              ? 880
-              : district.y - district.mapLabel;
-        label(district.name, district.x, yPos, "#f9f0db", Math.max(90, district.mapLabelWidth * scale));
+        const custom = labelPos[district.id];
+        const lx = custom ? custom[0] : district.x;
+        const ly = custom ? custom[1] : district.y - district.mapLabel;
+        label(district.name, lx, ly, "#f9f0db", Math.max(96, district.mapLabelWidth * scale));
       }
       ctx.font = 'bold 16px "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
       label("North Highlands", 4640, 740, "#bfcad5");
-      label("Saltpine Reserve", -820, 7040, "#d4ead2", 140);
+      label("Saltpine Reserve", -660, 7040, "#d4ead2", 140);
       label("West Cargo", 1190, 2890, "#f0a46d");
       label("East Midtown", 7940, 2980, "#bfcad5");
     }

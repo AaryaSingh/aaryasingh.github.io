@@ -110,17 +110,43 @@ window.createCityTerrain = function createCityTerrain({
     LAKE.islet.w * 0.52, LAKE.islet.h * 0.52, 5.4, 0.08, 32));
   const lakeBridge = { x: lakeWater.minX - 26, y: LAKE.bridgeY,
     w: lakeWater.maxX - lakeWater.minX + 52, h: LAKE.bridgeH };
+  // Sweeping organic coastline for Driftwood Cove extending far east & northeast into a sandy beach cape!
+  const driftwoodKnots = [
+    [194, 6620], [237, 6461], [320, 6335], [476, 6215], [665, 6091],
+    [1180, 6035], [1820, 6055], [2280, 6080], [2540, 5940], [2740, 5710],
+    [3040, 5600], [3320, 5730], [3440, 6040], [3510, 6480], [3490, 6940],
+    [3320, 7280], [2960, 7470], [2380, 7520], [1640, 7515], [980, 7520],
+    [533, 7454], [348, 7325], [224, 7123], [194, 6820], [194, 6620],
+  ];
+  const driftwoodPts = window.CityLandscape.curve(driftwoodKnots, 76);
+  const growPoly = (pts, pad) => {
+    let cx = 0, cy = 0;
+    for (const [x, y] of pts) { cx += x; cy += y; }
+    cx /= pts.length; cy /= pts.length;
+    return pts.map(([x, y]) => {
+      const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
+      return [x + (dx / d) * pad, y + (dy / d) * pad];
+    });
+  };
+  const driftwoodHalo = growPoly(driftwoodPts, 48);
+  const driftwoodFoam = growPoly(driftwoodPts, 18);
+  const driftwoodTrail = window.CityLandscape.curve([
+    [1980, 6790], [2540, 6790], [2980, 6710], [3135, 6410], [3080, 6000], [3050, 5820],
+  ], 64);
+
   const islandShapes = new Map(islands.map((island, index) => {
     const seed = (index + 1) * 1.7 + island.x * 0.001;
     const isRound = island.id === "juniper" || island.id === "needle" || island.id === "far-lantern";
-    const poly = isRound
-      ? organicEllipsePoly(
-          island.x + island.w / 2, island.y + island.h / 2,
-          island.id === "juniper" ? 660 : Math.max(island.w, island.h) * 0.52,
-          island.id === "juniper" ? 600 : Math.max(island.w, island.h) * 0.49,
-          seed, 0.04, 48
-        )
-      : organicIslandPoly(island.x, island.y, island.w, island.h, seed, 6, 22);
+    const poly = island.id === "driftwood"
+      ? driftwoodPts
+      : isRound
+        ? organicEllipsePoly(
+            island.x + island.w / 2, island.y + island.h / 2,
+            island.id === "juniper" ? 660 : Math.max(island.w, island.h) * 0.52,
+            island.id === "juniper" ? 600 : Math.max(island.w, island.h) * 0.49,
+            seed, 0.04, 48
+          )
+        : organicIslandPoly(island.x, island.y, island.w, island.h, seed, 6, 22);
     return [island.id, shape(poly)];
   }));
   // Smooth organic coastal peninsula "Saltpine Reserve" seamlessly joining Ironcrag Foothills, Grand Harbor & Driftwood Cove
@@ -244,6 +270,6 @@ window.createCityTerrain = function createCityTerrain({
 
   function inShape(geometry, x, y) { return contains(geometry, x, y); }
 
-  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, maxShoreY, shoreExtend: SHORE_EXTEND, eastBridge: EAST_BRIDGE, westIsthmus, saltpine: SALTPINE, saltpinePlaza: SALTPINE_PLAZA, westTrail, lakeWater, lakeIslet, lakeBridge, islandShapes,
+  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, maxShoreY, shoreExtend: SHORE_EXTEND, eastBridge: EAST_BRIDGE, westIsthmus, saltpine: SALTPINE, saltpinePlaza: SALTPINE_PLAZA, westTrail, driftwoodHalo, driftwoodFoam, driftwoodTrail, lakeWater, lakeIslet, lakeBridge, islandShapes,
     mountainFaceX, onDeck, constrainLand, resolveBoat, islandLanding, inShape };
 };

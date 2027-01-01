@@ -1090,12 +1090,16 @@
             const icx = isl.x + isl.w / 2, icy = isl.y + isl.h / 2;
             const irx = isl.id === "juniper" ? 660 : Math.max(isl.w, isl.h) * 0.52;
             const iry = isl.id === "juniper" ? 600 : Math.max(isl.w, isl.h) * 0.49;
-            const haloPoly = isRound
-              ? organicEllipsePoly(icx, icy, irx + 30, iry + 30, seed, 0.04, 48)
-              : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, isl.id === "driftwood" ? 48 : 30, 30);
-            const foamPoly = isRound
-              ? organicEllipsePoly(icx, icy, irx + 14, iry + 14, seed, 0.04, 48)
-              : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
+            const haloPoly = isl.id === "driftwood"
+              ? terrain.driftwoodHalo
+              : isRound
+                ? organicEllipsePoly(icx, icy, irx + 30, iry + 30, seed, 0.04, 48)
+                : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 30, 30);
+            const foamPoly = isl.id === "driftwood"
+              ? terrain.driftwoodFoam
+              : isRound
+                ? organicEllipsePoly(icx, icy, irx + 14, iry + 14, seed, 0.04, 48)
+                : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
             const landPoly = terrain.islandShapes.get(isl.id).points;
             if (isl.id === "driftwood") {
               // Sunny organic sandy lagoon island joining Saltpine Reserve seamlessly (ZERO gap, ZERO interior border!)
@@ -1144,10 +1148,16 @@
                 g.fillRect(sx, sy, i % 5 === 0 ? 10 : 4, 2);
               }
               g.fillStyle = "#a87954";
-              g.fillRect(isl.x + 190, isl.y + isl.h / 2 - 26, isl.w - 280, 52);
-              g.fillRect(isl.x + isl.w / 2 - 28, isl.y + 60, 56, isl.h - 120);
+              g.fillRect(470, 6764, 1550, 52);
+              g.fillRect(1272, 6120, 56, 1340);
+              if (terrain.driftwoodTrail) {
+                landscape.path(g, terrain.driftwoodTrail);
+                g.lineCap = "round"; g.lineJoin = "round";
+                g.strokeStyle = "#f7e6c4"; g.lineWidth = 56; g.stroke();
+                g.strokeStyle = "#a87954"; g.lineWidth = 48; g.stroke();
+              }
               g.strokeStyle = "#f7e6c4"; g.lineWidth = 2;
-              g.strokeRect(isl.x + 190, isl.y + isl.h / 2 - 26, isl.w - 280, 52);
+              g.strokeRect(470, 6764, 1550, 52);
               g.fillStyle = "rgba(255,133,188,0.2)";
               g.beginPath(); g.arc(1210, 6810, 92, 0, Math.PI * 2); g.fill();
               g.strokeStyle = "#ff85bc"; g.lineWidth = 3; g.stroke();

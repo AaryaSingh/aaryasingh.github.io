@@ -12,8 +12,8 @@
   const BEAT = 60 / BPM;              // 0.5s
   const STEP = BEAT / 4;              // 0.125s (16th note)
   const STEPS_PER_BAR = 16;
-  const LOOP_BARS = 16;
-  const LOOP_STEPS = STEPS_PER_BAR * LOOP_BARS; // 256 steps = 32s
+  const LOOP_BARS = 24;
+  const LOOP_STEPS = STEPS_PER_BAR * LOOP_BARS; // 384 steps = 48s (16 main-hook bars + 8 dual-counterhook bars!)
   const SWING = 0.0;                  // robotic quantized hyperpop grid-lock!
 
   const STEMS = ["drums", "chords", "bass", "arp", "lead", "brass"];
@@ -117,70 +117,90 @@
     return { names, chords, bassRoot, bassFifth, arpPool, leadMelody };
   }
 
-  // Arrangement A — "Skyline Pop" (D Major: I-V-vi-IV -> Royal Road IV-V-iii-vi -> vi-IV-I-V -> Turnaround!)
-  // Every 4-bar phrase evolves rhythmically & melodically with wide octave/6th leaps & earworm hooks.
+  // Arrangement A — "Skyline Pop" (24-bar form: 16 main-hook bars [67%] + 8 contrasting counterhook bars [33%]!)
   const SKYLINE_BARS = [
-    "Dadd9", "Aadd9", "Bm7", "Gadd9",    // Verse (0–3): Classic euphoric I – V – vi – IV
-    "G6",    "Asus4", "Fsm7", "Bm7",     // Lift  (4–7): Anime / J-pop Royal Road IV – V – iii – vi
-    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // Chorus(8–11): Anthemic emo-pop vi – IV – I – V
-    "G6",    "Asus4", "Fsm7", "Aadd9",   // Break (12–15): Breathing bridge + rising climb -> Dadd9!
+    "Dadd9", "Aadd9", "Bm7", "Gadd9",    // 0–3   A   Verse:   Classic I – V – vi – IV (Main Hook!)
+    "G6",    "Asus4", "Fsm7", "Bm7",     // 4–7   B   Lift:    Royal Road IV – V – iii – vi (Hook Lift!)
+    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 8–11  A'  Chorus:  vi – IV – I – V (Main Hook Climax!)
+    "G6",    "Asus4", "Fsm7", "Bm7",     // 12–15 C1  Counterhook 1: syncopated arcade call-and-response!
+    "Gadd9", "Dadd9", "Asus4", "Bm7",    // 16–19 C2  Counterhook 2: soaring half-bar synth anthem!
+    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 20–23 A'' Final Hook + Turnaround -> bar 0!
   ];
   // Strictly consonant D Major pentatonic + chord-tone theme (0 minor-2nd/M7 clashes verified by Node!)
-  // Song form: A (Main Hook) -> B (Royal Road Lift) -> A' (Chorus Hook Climax!) -> C (Half-time Echo & Turnaround)
-  // Signature rhythmic cell: [0(2), 2(1), 3(3), 6(2), 8(4)] ("da - da - DAAA, da - daaa!")
-  // Notes: D=62/74/86, E=64/76/88, F#=66/78, G=67/79, A=69/81, B=71/83, C#=73/85
   const SKYLINE_LEAD = [
     // --- A: Verse (introduce the unmistakable 00.00 FM theme!) ---
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 78, 2], [14, 74, 2]],       // Dadd9: F# A hi-D! B A... F# D
-    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],                    // Aadd9: E A hi-C#! B A... E...
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 86, 3], [12, 81, 2], [14, 78, 2]],       // Bm7:   F# A hi-D! B hi-D... A F#
-    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 4], [12, 79, 2], [14, 74, 2]],       // Gadd9: G A B! hi-D B... G D
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 78, 2], [14, 74, 2]],
+    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 86, 3], [12, 81, 2], [14, 78, 2]],
+    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 4], [12, 79, 2], [14, 74, 2]],
     // --- B: Lift (develop the 3-note rising cell step-by-step up the Royal Road!) ---
-    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 79, 2]],       // G6:    G A B! hi-D B... A G
-    [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 88, 2], [8, 86, 4], [12, 81, 4]],                    // Asus4: A B hi-D! hi-E hi-D... A...
-    [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 88, 2], [8, 85, 4], [12, 81, 4]],                    // Fsm7:  F# A hi-C#! hi-E hi-C#... A...
-    [[0, 74, 2], [2, 78, 2], [4, 81, 2], [6, 83, 2], [8, 86, 2], [10, 83, 2], [12, 81, 2], [14, 86, 2]], // Bm7: lift climb back to hook!
+    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 79, 2]],
+    [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 88, 2], [8, 86, 4], [12, 81, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 88, 2], [8, 85, 4], [12, 81, 4]],
+    [[0, 74, 2], [2, 78, 2], [4, 81, 2], [6, 83, 2], [8, 86, 2], [10, 83, 2], [12, 81, 2], [14, 86, 2]],
     // --- A': Chorus (EXACT main theme returns BIGGER, higher peak & soaring 9th!) ---
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],       // Bm7:   Hook! + hi-D launch
-    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],                    // Gadd9: G B hi-D! B A... G...
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],       // Dadd9: Hook climax on hi-E!
-    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],       // Aadd9: E A hi-C#! B A... E A
-    // --- C: Break / Tag (half-time nostalgic echo of the hook + rising turnaround!) ---
-    [[0, 83, 4], [4, 86, 4], [8, 83, 4], [12, 79, 4]],                                            // G6:    B... hi-D... B... G...
-    [[0, 81, 4], [4, 86, 4], [8, 88, 4], [12, 81, 4]],                                            // Asus4: A... hi-D... hi-E... A...
-    [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 81, 2], [8, 78, 4], [12, 81, 4]],                    // Fsm7:  Hook echo F# A C#! A F#... A
-    [[0, 76, 2], [2, 81, 2], [4, 83, 2], [6, 85, 2], [8, 88, 4], [12, 83, 2], [14, 81, 2]],       // Aadd9: E A B C# hi-E -> B A -> F# (bar 0)!
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],
+    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],
+    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
+    // --- C1: Counterhook 1 (short contrasting syncopated arcade ping-pong!) ---
+    [[0, 83, 1], [1, 86, 2], [4, 79, 1], [5, 83, 2], [8, 81, 1], [10, 79, 1], [11, 76, 2], [13, 74, 1], [15, 79, 1]], // G6
+    [[0, 86, 1], [1, 88, 2], [4, 81, 1], [5, 86, 2], [8, 83, 1], [10, 81, 1], [11, 76, 2], [13, 81, 1], [15, 83, 1]], // Asus4
+    [[0, 85, 1], [1, 88, 2], [4, 81, 1], [5, 85, 2], [8, 78, 1], [10, 81, 1], [11, 85, 2], [13, 81, 1], [15, 78, 1]], // Fsm7
+    [[0, 86, 1], [2, 83, 1], [3, 81, 2], [6, 78, 2], [8, 74, 1], [9, 78, 1], [10, 81, 2], [12, 83, 2], [14, 86, 2]], // Bm7 -> lift!
+    // --- C2: Counterhook 2 (soaring half-bar dotted synth anthem contrasting with main hook!) ---
+    [[0, 83, 3], [4, 79, 2], [6, 81, 2], [8, 86, 3], [12, 83, 2], [14, 79, 2]],                                      // Gadd9
+    [[0, 86, 3], [4, 81, 2], [6, 78, 2], [8, 88, 3], [12, 86, 2], [14, 81, 2]],                                      // Dadd9
+    [[0, 81, 2], [2, 86, 2], [4, 88, 2], [6, 86, 2], [8, 83, 4], [12, 81, 4]],                                       // Asus4
+    [[0, 74, 1], [1, 78, 1], [2, 81, 2], [4, 86, 2], [6, 83, 2], [8, 81, 2], [10, 83, 2], [12, 86, 2], [14, 81, 2]], // Bm7 -> back to hook!
+    // --- A'': Final Main Hook Return + Turnaround (ties the whole 24-bar loop together!) ---
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],                          // Bm7
+    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],                                       // Gadd9
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],                          // Dadd9
+    [[0, 76, 2], [2, 81, 2], [4, 83, 2], [6, 85, 2], [8, 88, 4], [12, 83, 2], [14, 81, 2]],                          // Aadd9 -> Dadd9!
   ];
   const PROG_SKYLINE = buildArrangement(SKYLINE_BARS, SKYLINE_LEAD);
 
-  // Arrangement B — "Side C Hyperdrive" (Royal Road sister theme using the EXACT same catchy rhythmic cell!)
+  // Arrangement B — "Side C Hyperdrive" (matching 24-bar form: 16 main-hook bars + 8 dual-counterhook bars!)
   const HYPER_BARS = [
-    "Gadd9", "Asus4", "Fsm7", "Bm7",     // A: Royal Road Hook!
-    "Dsus2", "Aadd9", "Bm7", "G6",       // B: Lifting variation
-    "Bm7", "Gadd9", "Dsus2", "Asus4",    // A': Chorus Hook returns higher!
-    "G6",    "Dadd9", "Asus4", "Aadd9",  // C: Half-time echo + turnaround -> G!
+    "Gadd9", "Asus4", "Fsm7", "Bm7",     // 0–3   A   Royal Road Hook!
+    "Dsus2", "Aadd9", "Bm7", "G6",       // 4–7   B   Lifting variation
+    "Bm7", "Gadd9", "Dsus2", "Asus4",    // 8–11  A'  Chorus Hook!
+    "G6",    "Dadd9", "Asus4", "Bm7",    // 12–15 C1  Counterhook 1: octave arcade bounce!
+    "Gadd9", "Asus4", "Fsm7", "Dadd9",   // 16–19 C2  Counterhook 2: rising dotted synth sequence!
+    "G6",    "Dadd9", "Asus4", "Aadd9",  // 20–23 A'' Final Hook + Turnaround -> G!
   ];
   const HYPER_LEAD = [
-    // --- A: Royal Road Hook (same signature da-da-DAAA cell!) ---
-    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 79, 4]],                    // Gadd9: G A hi-D! B A... G
-    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],                    // Asus4: A B hi-E! hi-D B... A
-    [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 81, 2], [8, 78, 4], [12, 76, 4]],                    // Fsm7:  F# A hi-C#! A F#... E
-    [[0, 71, 2], [2, 74, 1], [3, 78, 3], [6, 81, 2], [8, 83, 4], [12, 81, 4]],                    // Bm7:   B D F#! A B... A
-    // --- B: Lifting variation ---
-    [[0, 74, 2], [2, 76, 1], [3, 81, 3], [6, 86, 2], [8, 81, 4], [12, 76, 4]],                    // Dsus2: D E A! hi-D A... E
-    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],                    // Aadd9: E A hi-C#! B A... E
-    [[0, 74, 2], [2, 78, 1], [3, 81, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 78, 2]],       // Bm7:   D F# A! hi-D B... A F#
-    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 86, 2], [14, 83, 2]],       // G6:    G A B! hi-D B... hi-D B
-    // --- A': Chorus (Hook returns triumphant!) ---
-    [[0, 83, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 81, 2]],       // Bm7
-    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 2], [14, 83, 2]],       // Gadd9
-    [[0, 81, 2], [2, 86, 1], [3, 88, 3], [6, 86, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],       // Dsus2: peaks on hi-E!
-    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],                    // Asus4
-    // --- C: Half-time nostalgic echo & turnaround ---
-    [[0, 79, 4], [4, 83, 4], [8, 86, 4], [12, 83, 4]],                                            // G6
-    [[0, 81, 4], [4, 86, 4], [8, 78, 4], [12, 74, 4]],                                            // Dadd9
-    [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],                    // Asus4
-    [[0, 73, 2], [2, 76, 2], [4, 81, 2], [6, 83, 2], [8, 85, 4], [12, 81, 2], [14, 79, 2]],       // Aadd9 -> G!
+    // --- A ---
+    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 79, 4]],
+    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 81, 2], [8, 78, 4], [12, 76, 4]],
+    [[0, 71, 2], [2, 74, 1], [3, 78, 3], [6, 81, 2], [8, 83, 4], [12, 81, 4]],
+    // --- B ---
+    [[0, 74, 2], [2, 76, 1], [3, 81, 3], [6, 86, 2], [8, 81, 4], [12, 76, 4]],
+    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
+    [[0, 74, 2], [2, 78, 1], [3, 81, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 78, 2]],
+    [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 86, 2], [14, 83, 2]],
+    // --- A' ---
+    [[0, 83, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 81, 2]],
+    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 2], [14, 83, 2]],
+    [[0, 81, 2], [2, 86, 1], [3, 88, 3], [6, 86, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
+    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
+    // --- C1: Counterhook 1 ---
+    [[0, 86, 1], [1, 83, 1], [3, 79, 2], [5, 83, 1], [6, 86, 2], [8, 88, 1], [10, 86, 1], [12, 83, 2], [14, 79, 2]],
+    [[0, 81, 1], [1, 86, 1], [3, 88, 2], [5, 86, 1], [6, 81, 2], [8, 78, 1], [10, 81, 1], [12, 86, 2], [14, 81, 2]],
+    [[0, 83, 1], [1, 81, 1], [3, 76, 2], [5, 81, 1], [6, 86, 2], [8, 88, 1], [10, 86, 1], [12, 83, 2], [14, 81, 2]],
+    [[0, 78, 2], [2, 81, 1], [4, 83, 2], [6, 86, 2], [8, 81, 2], [10, 78, 2], [12, 74, 2], [14, 81, 2]],
+    // --- C2: Counterhook 2 ---
+    [[0, 79, 3], [4, 83, 2], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 79, 2]],
+    [[0, 81, 3], [4, 86, 2], [6, 88, 2], [8, 86, 3], [12, 81, 2], [14, 76, 2]],
+    [[0, 85, 3], [4, 81, 2], [6, 78, 2], [8, 81, 3], [12, 85, 2], [14, 81, 2]],
+    [[0, 86, 2], [2, 81, 2], [4, 78, 2], [6, 81, 2], [8, 88, 4], [12, 81, 4]],
+    // --- A'': Final Main Hook Return + Turnaround ---
+    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 74, 4]],
+    [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
+    [[0, 73, 2], [2, 76, 2], [4, 81, 2], [6, 83, 2], [8, 85, 4], [12, 81, 2], [14, 79, 2]],
   ];
   const PROG_HYPER = buildArrangement(HYPER_BARS, HYPER_LEAD);
 
@@ -188,6 +208,8 @@
     if (bar < 4) return "verse";
     if (bar < 8) return "lift";
     if (bar < 12) return "chorus";
+    if (bar < 16) return "counter1";
+    if (bar < 20) return "counter2";
     return "break";
   }
 
@@ -195,7 +217,9 @@
 
   function drumKicksForBar(bar, finale) {
     const sec = barSection(bar);
-    if (sec === "break" && bar === 12) return [0, 8];
+    if (sec === "counter1") return [0, 3, 6, 8, 12];
+    if (sec === "counter2") return [0, 4, 8, 10, 12];
+    if (sec === "break" && bar === 20) return [0, 4, 8, 10, 12];
     if (finale) return sec === "chorus" ? [0, 4, 8, 12, 14] : [0, 4, 8, 12];
     if (sec === "chorus") return [0, 4, 8, 10, 12];
     return [0, 4, 8, 12];
@@ -203,33 +227,33 @@
 
   function bassStepsForBar(bar) {
     const sec = barSection(bar);
-    if (sec === "break") return bar === 12 ? [0, 8] : [0, 4, 8, 12];
-    if (sec === "chorus") return [0, 2, 3, 6, 8, 10, 12, 14];
+    if (sec === "counter1") return [0, 2, 4, 6, 8, 11, 14];
+    if (sec === "counter2" || sec === "chorus" || sec === "break") return [0, 2, 3, 6, 8, 10, 12, 14];
     return [0, 3, 6, 8, 11, 14];
   }
 
   function chordStepsForBar(bar) {
     const sec = barSection(bar);
-    if (sec === "break") return [0];
-    if (sec === "chorus") return [0, 6, 8, 14];
+    if (sec === "counter1") return [0, 4, 10, 14];
+    if (sec === "chorus" || sec === "counter2" || sec === "break") return [0, 6, 8, 14];
     return [0, 10];
   }
 
-  // Rapid 16th-note trance/chiptune arpeggios during Lift & Chorus!
+  // Rapid 16th-note trance/chiptune arpeggios during Lift, Chorus & Counterhooks!
   function arpStepsForBar(bar, finale) {
     const sec = barSection(bar);
-    if (sec === "break") return [0, 4, 8, 12];
-    if (sec === "chorus") return finale ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15];
+    if (sec === "counter1") return [0, 1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15];
+    if (sec === "chorus" || sec === "counter2" || sec === "break") return finale ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15];
     if (sec === "lift") return [0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15];
     return [0, 2, 4, 6, 8, 10, 12, 14];
   }
 
-  // Brass punches lock tightly to the theme's signature [0, 3, 8] rhythmic cell!
+  // Brass punches lock tightly to the theme's signature [0, 3, 8] rhythmic cell (echoing the main hook inside counter2!)
   function brassStepsForBar(bar, victory) {
     const sec = barSection(bar);
-    if (sec === "chorus") return victory ? [0, 3, 6, 8, 12] : [0, 3, 8, 12];
+    if (sec === "counter1") return victory ? [0, 4, 8, 12] : [0, 8];
+    if (sec === "counter2" || sec === "chorus" || sec === "break") return victory ? [0, 3, 6, 8, 12] : [0, 3, 8, 12];
     if (sec === "lift") return victory ? [0, 3, 8, 12] : [0, 3, 8];
-    if (sec === "break") return [0, 8];
     return victory ? [0, 3, 8] : [0, 8];
   }
 
