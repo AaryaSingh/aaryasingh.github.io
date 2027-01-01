@@ -35,8 +35,8 @@ window.CityMap = class CityMap {
     ctx.restore();
     const { organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
 
-    // Warm sandy Grand Harbor beach strictly along open harbor coast (x >= 440, no inland ghost stripe!)
-    const harborBank = terrain.southBank.filter(([x]) => x >= 440);
+    // Warm sandy Grand Harbor beach strictly along open harbor coast (x=455..13605, connecting seamlessly to Saltpine NE & east coast!)
+    const harborBank = terrain.southBank.filter(([x]) => x >= 455 && x <= 13605);
     ctx.save();
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     if (harborBank.length > 1) {
@@ -76,8 +76,8 @@ window.CityMap = class CityMap {
     const spPoly = terrain.westIsthmus.points;
     const dwShape = terrain.islandShapes.get("driftwood");
     if (terrain.saltpine) {
-      const isSeaSaltpine = (px, py) => px > -1920 && py >= 4332 &&
-        (py >= 7390 || !(dwShape && (terrain.inShape(dwShape, px + 26, py) || (px > 420 && py > 5960 && py < 7390))));
+      const isSeaSaltpine = (px, py) => px > -1920 && py >= 4290 &&
+        (py >= 7385 || !(dwShape && terrain.inShape(dwShape, px + 8, py + 4)));
       const traceSaltpineOcean = () => {
         ctx.beginPath();
         let down = false;
@@ -119,7 +119,7 @@ window.CityMap = class CityMap {
           ctx.beginPath();
           let down = false;
           for (const [px, py] of polyPts) {
-            const onSea = !(px < 640 && py > 6040 && py < 7430) && !terrain.inShape(terrain.westIsthmus, px - 26, py);
+            const onSea = !terrain.inShape(terrain.westIsthmus, px - 6, py - 4);
             if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
             else down = false;
           }
@@ -192,6 +192,7 @@ window.CityMap = class CityMap {
       ctx.fillStyle = onIsland || p.style === "park" ? "#4e735b99" : "#5043597b";
       const island = onIsland && ISLANDS.find((land) => p.x + p.w / 2 >= land.x &&
         p.x + p.w / 2 <= land.x + land.w && p.y + p.h / 2 >= land.y && p.y + p.h / 2 <= land.y + land.h);
+      if (island && (island.id === "juniper" || island.id === "needle" || island.id === "far-lantern")) continue;
       if (island) {
         ctx.save();
         tracePoly(ctx, terrain.islandShapes.get(island.id).points);
@@ -247,7 +248,8 @@ window.CityMap = class CityMap {
     tracePoly(ctx, terrain.northWater.points);
     ctx.fillStyle = "#14384c"; ctx.fill(); ctx.clip();
     ctx.beginPath();
-    for (const [x, y] of terrain.northBank) ctx.lineTo(x, y);
+    for (const [x, y] of terrain.northBank.filter(([bx]) => bx <= 13605)) ctx.lineTo(x, y);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.strokeStyle = "#246377"; ctx.lineWidth = 110; ctx.stroke();
     ctx.strokeStyle = "#9ec1b8"; ctx.lineWidth = 17; ctx.stroke();
     ctx.restore();

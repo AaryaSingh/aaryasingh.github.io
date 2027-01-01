@@ -6,6 +6,7 @@ window.createCityTerrain = function createCityTerrain({
 }) {
   const { MOUNTAIN_X, LAKE } = world;
   const left = world.minX - 1024, right = world.w + 1024;
+  const SHORE_EXTEND = 52;
   const northBank = window.CityLandscape.curve([
     [left, -390], [-2140, -378], [-1600, -505], [-840, -494], [-260, -338],
     [460, -420], [1080, -633], [1730, -614], [2340, -448], [2960, -346],
@@ -16,10 +17,9 @@ window.createCityTerrain = function createCityTerrain({
     [12900, 496], [13300, 552], [13560, 751], [13695, 1055], [13715, 1380],
     [13810, 1650], [13990, 1890], [14035, 2140], [13960, 2390], [13840, 2680],
     [13730, 3040], [13835, 3360], [13935, 3630], [13800, 3920], [13670, 4120],
-    [13665, canalY + 145], [right, canalY + 190],
+    [13615, 4270], [13595, canalY + SHORE_EXTEND], [right, canalY + SHORE_EXTEND],
   ]);
   const quayAnchors = [...bridges, ...piers].map(({ x, w }) => [x - 64, x + w + 64]);
-  const SHORE_EXTEND = 52;
   const maxShoreY = canalY + SHORE_EXTEND;
   const coves = [
     [-1510, 620, 128], [-650, 515, 72], [1890, 460, 58], [3375, 320, 52],

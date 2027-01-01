@@ -974,8 +974,8 @@
       const maxShoreY = terrain.maxShoreY || (CANAL_Y + 52);
       if (y0 + CHUNK > CANAL_Y - terrain.deepestCove - 45) {
         if (y0 < maxShoreY + 55) {
-          // Warm sandy Grand Harbor beach strictly along open harbor coast (x >= 440, no inland ghost stripe!)
-          const harborBank = terrain.southBank.filter(([x]) => x >= 440);
+          // Warm sandy Grand Harbor beach strictly along open harbor coast (x=455..13605, connecting seamlessly to Saltpine NE & east coast!)
+          const harborBank = terrain.southBank.filter(([x]) => x >= 455 && x <= 13605);
           g.save();
           if (harborBank.length > 1) {
             landscape.path(g, harborBank);
@@ -985,7 +985,7 @@
           }
           for (let i = 0; i < 60; i++) {
             const bx = x0 + Math.floor(hash(i * 29 + x0) * CHUNK);
-            if (bx < 440) continue;
+            if (bx < 455 || bx > 13605) continue;
             const sy = terrain.southShoreY(bx);
             const by = Math.floor(sy - 6 - hash(i * 43 + y0) * 58);
             if (by < y0 || by >= y0 + CHUNK) continue;
@@ -1042,8 +1042,8 @@
         const sp = terrain.saltpine, spPoly = terrain.westIsthmus.points;
         const dwShape = terrain.islandShapes.get("driftwood");
         const inSp = sp && x0 < sp.x + sp.w + 180 && x0 + CHUNK > sp.x - 40 && y0 < sp.y + sp.h + 100 && y0 + CHUNK > sp.y - 40;
-        const isSeaSaltpine = (px, py) => px > -1920 && py >= 4332 &&
-          (py >= 7390 || !(dwShape && (terrain.inShape(dwShape, px + 26, py) || (px > 420 && py > 5960 && py < 7390))));
+        const isSeaSaltpine = (px, py) => px > -1920 && py >= 4290 &&
+          (py >= 7385 || !(dwShape && terrain.inShape(dwShape, px + 8, py + 4)));
         const traceSaltpineOcean = (ctx) => {
           ctx.beginPath();
           let down = false;
@@ -1098,12 +1098,12 @@
               : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
             const landPoly = terrain.islandShapes.get(isl.id).points;
             if (isl.id === "driftwood") {
-              // Sunny organic sandy lagoon island joining Saltpine Reserve seamlessly (NO interior border!)
+              // Sunny organic sandy lagoon island joining Saltpine Reserve seamlessly (ZERO gap, ZERO interior border!)
               const traceDwOcean = (ctx, polyPts) => {
                 ctx.beginPath();
                 let down = false;
                 for (const [px, py] of polyPts) {
-                  const onSea = !(px < 640 && py > 6040 && py < 7430) && !terrain.inShape(terrain.westIsthmus, px - 26, py);
+                  const onSea = !terrain.inShape(terrain.westIsthmus, px - 6, py - 4);
                   if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
                   else down = false;
                 }
@@ -1244,10 +1244,11 @@
 
       // Cut roads and paving at the same sampled shoreline in every chunk.
       if (terrain.nearNorthWater(x0 + CHUNK, y0, 70)) {
+        const seaBank = terrain.northBank.filter(([x]) => x <= 13605);
         g.save();
         g.beginPath();
-        for (const [x, y] of terrain.northBank) g.lineTo(x, y);
-        g.lineJoin = "round";
+        for (const [x, y] of seaBank) g.lineTo(x, y);
+        g.lineJoin = "round"; g.lineCap = "round";
         g.strokeStyle = "#746c66"; g.lineWidth = 28; g.stroke();
         g.strokeStyle = "#ccc09e"; g.lineWidth = 12; g.stroke();
         tracePoly(g, terrain.northWater.points);
@@ -1257,7 +1258,7 @@
         g.fillStyle = sea;
         g.fillRect(x0, y0, CHUNK, CHUNK);
         g.beginPath();
-        for (const [x, y] of terrain.northBank) g.lineTo(x, y);
+        for (const [x, y] of seaBank) g.lineTo(x, y);
         g.strokeStyle = "#287187"; g.lineWidth = 96; g.stroke();
         g.strokeStyle = "#4d9da4"; g.lineWidth = 32; g.stroke();
         g.strokeStyle = "#b1dacf"; g.lineWidth = 6; g.stroke();
