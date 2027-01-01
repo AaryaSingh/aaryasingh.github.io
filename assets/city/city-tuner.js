@@ -129,7 +129,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     const startTime = audio.nextBarTime(BAR + 0.15);
     const chart = audio.getStemChart(district.stem, startTime, 4);
     start(district, chart, {
-      heading: `${district.boothName} · BAR ${chart.startBar + 1}/16`,
+      heading: `${district.boothName} · BAR ${chart.startBar + 1}/${window.PIRATE_CONSTS.LOOP_BARS}`,
       title: `${district.label} — ${district.name}`,
       status: "Press the key or pad when the note reaches the line.",
       goal: bestRank ? `Best rank · ${bestRank}` : "Get at least 60% accuracy to add this track.",

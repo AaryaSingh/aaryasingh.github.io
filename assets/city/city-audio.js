@@ -1,4 +1,4 @@
-/* Pirate Radio City — Euphoric Hyperpop 16-bar Web Audio engine.
+/* Pirate Radio City — Euphoric Hyperpop 48-bar Web Audio engine.
  * Key: D Major (strictly diatonic: D E F# G A B C#).
  * Tempo: 120 BPM strictly quantized (robotic grid-lock, 32nd/64th trap hat rolls,
  * metallic SOPHIE-esque snares, clipped 808/acid bass, 16th-note trance/chiptune arps,
@@ -12,8 +12,8 @@
   const BEAT = 60 / BPM;              // 0.5s
   const STEP = BEAT / 4;              // 0.125s (16th note)
   const STEPS_PER_BAR = 16;
-  const LOOP_BARS = 24;
-  const LOOP_STEPS = STEPS_PER_BAR * LOOP_BARS; // 384 steps = 48s (16 main-hook bars + 8 dual-counterhook bars!)
+  const LOOP_BARS = 48;
+  const LOOP_STEPS = STEPS_PER_BAR * LOOP_BARS; // 768 steps = 96s (12 x 4-bar phrases!)
   const SWING = 0.0;                  // robotic quantized hyperpop grid-lock!
 
   const STEMS = ["drums", "chords", "bass", "arp", "lead", "brass"];
@@ -117,86 +117,160 @@
     return { names, chords, bassRoot, bassFifth, arpPool, leadMelody };
   }
 
-  // Arrangement A — "Skyline Pop" (24-bar form: 16 main-hook bars [67%] + 8 contrasting counterhook bars [33%]!)
+  // Arrangement A — "Skyline Pop" (48-bar form = 12 x 4-bar phrases:
+  // Verse -> Lift -> Chorus 1 -> Counter 1 -> Brass Lead -> Counter 2 -> Chorus 2 ->
+  // Brass+Lead Duet -> Counter 3 (beat switch!) -> Quiet 4-Bar Break -> Final Chorus -> Finale Encore!)
   const SKYLINE_BARS = [
-    "Dadd9", "Aadd9", "Bm7", "Gadd9",    // 0–3   A   Verse:   Classic I – V – vi – IV (Main Hook!)
-    "G6",    "Asus4", "Fsm7", "Bm7",     // 4–7   B   Lift:    Royal Road IV – V – iii – vi (Hook Lift!)
-    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 8–11  A'  Chorus:  vi – IV – I – V (Main Hook Climax!)
-    "G6",    "Asus4", "Fsm7", "Bm7",     // 12–15 C1  Counterhook 1: syncopated arcade call-and-response!
-    "Gadd9", "Dadd9", "Asus4", "Bm7",    // 16–19 C2  Counterhook 2: soaring half-bar synth anthem!
-    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 20–23 A'' Final Hook + Turnaround -> bar 0!
+    "Dadd9", "Aadd9", "Bm7", "Gadd9",    // 0–3   A     Verse (fixed natural bar 1!)
+    "G6",    "Asus4", "Fsm7", "Bm7",     // 4–7   B     Lift (Royal Road build)
+    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 8–11  A'    Chorus 1 (Main Hook!)
+    "G6",    "Asus4", "Fsm7", "Bm7",     // 12–15 C1    Counterhook 1 (arcade breakbeat)
+    "Dadd9", "Gadd9", "Bm7", "Asus4",    // 16–19 D     Brass Lead (horns own the melody!)
+    "Gadd9", "Dadd9", "Asus4", "Bm7",    // 20–23 C2    Counterhook 2 (double-time synth anthem)
+    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 24–27 A''   Chorus 2 (Main Hook Return!)
+    "G6",    "Dadd9", "Fsm7", "Aadd9",   // 28–31 E     Brass + Lead Harmony Duet
+    "Bm7", "Fsm7", "G6", "Asus4",        // 32–35 C3    Counterhook 3 (Jersey-club beat switch!)
+    "Dadd9", "Bm7", "G6", "Asus4",       // 36–39 F     Quiet 4-bar Breakdown -> bar-39 swell!
+    "Bm7", "Gadd9", "Dadd9", "Aadd9",    // 40–43 A'''  Big Final Chorus Swing-In!
+    "Gadd9", "Dadd9", "Bm7", "Aadd9",    // 44–47 A'''' Victory Finale + Turnaround -> bar 0!
   ];
   // Strictly consonant D Major pentatonic + chord-tone theme (0 minor-2nd/M7 clashes verified by Node!)
   const SKYLINE_LEAD = [
-    // --- A: Verse (laid-back syncopated tease of the hook — room to breathe before the Chorus!) ---
-    [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 4]],                          // Dadd9: relaxed bounce hint
-    [[0, 76, 3], [3, 81, 2], [7, 85, 2], [10, 83, 2], [14, 76, 2]],                          // Aadd9: offbeat call-back
-    [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 2], [14, 78, 2]],             // Bm7: gentle rise
-    [[0, 79, 4], [6, 83, 2], [10, 86, 2], [12, 83, 2], [14, 79, 2]],                         // Gadd9: sunny breathing cadence
-    // --- B: Lift (develop the 3-note rising cell step-by-step up the Royal Road!) ---
+    // --- 0–3 A: Verse (relaxed tease of hook; bar 1 fixed to natural 1-2-3-4 answer!) ---
+    [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 4]],                          // Dadd9
+    [[0, 76, 3], [4, 81, 2], [8, 85, 3], [12, 83, 2], [14, 81, 2]],                          // Aadd9 (clean, natural!)
+    [[0, 78, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 81, 2], [14, 78, 2]],             // Bm7
+    [[0, 79, 4], [6, 83, 2], [10, 86, 2], [12, 83, 2], [14, 79, 2]],                         // Gadd9
+    // --- 4–7 B: Lift ---
     [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 79, 2]],
     [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 88, 2], [8, 86, 4], [12, 81, 4]],
     [[0, 78, 2], [2, 81, 1], [3, 85, 3], [6, 88, 2], [8, 85, 4], [12, 81, 4]],
     [[0, 74, 2], [2, 78, 2], [4, 81, 2], [6, 83, 2], [8, 86, 2], [10, 83, 2], [12, 81, 2], [14, 86, 2]],
-    // --- A': Chorus (EXACT main theme returns BIGGER, higher peak & soaring 9th!) ---
+    // --- 8–11 A': Chorus 1 ---
     [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],
     [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],
     [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],
     [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
-    // --- C1: Counterhook 1 (short contrasting syncopated arcade ping-pong!) ---
-    [[0, 83, 1], [1, 86, 2], [4, 79, 1], [5, 83, 2], [8, 81, 1], [10, 79, 1], [11, 76, 2], [13, 74, 1], [15, 79, 1]], // G6
-    [[0, 86, 1], [1, 88, 2], [4, 81, 1], [5, 86, 2], [8, 83, 1], [10, 81, 1], [11, 76, 2], [13, 81, 1], [15, 83, 1]], // Asus4
-    [[0, 85, 1], [1, 88, 2], [4, 81, 1], [5, 85, 2], [8, 78, 1], [10, 81, 1], [11, 85, 2], [13, 81, 1], [15, 78, 1]], // Fsm7
-    [[0, 86, 1], [2, 83, 1], [3, 81, 2], [6, 78, 2], [8, 74, 1], [9, 78, 1], [10, 81, 2], [12, 83, 2], [14, 86, 2]], // Bm7 -> lift!
-    // --- C2: Counterhook 2 (soaring half-bar dotted synth anthem contrasting with main hook!) ---
-    [[0, 83, 3], [4, 79, 2], [6, 81, 2], [8, 86, 3], [12, 83, 2], [14, 79, 2]],                                      // Gadd9
-    [[0, 86, 3], [4, 81, 2], [6, 78, 2], [8, 88, 3], [12, 86, 2], [14, 81, 2]],                                      // Dadd9
-    [[0, 81, 2], [2, 86, 2], [4, 88, 2], [6, 86, 2], [8, 83, 4], [12, 81, 4]],                                       // Asus4
-    [[0, 74, 1], [1, 78, 1], [2, 81, 2], [4, 86, 2], [6, 83, 2], [8, 81, 2], [10, 83, 2], [12, 86, 2], [14, 81, 2]], // Bm7 -> back to hook!
-    // --- A'': Final Main Hook Return + Turnaround (ties the whole 24-bar loop together!) ---
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],                          // Bm7
-    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],                                       // Gadd9
-    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],                          // Dadd9
-    [[0, 76, 2], [2, 81, 2], [4, 83, 2], [6, 85, 2], [8, 88, 4], [12, 83, 2], [14, 81, 2]],                          // Aadd9 -> Dadd9!
+    // --- 12–15 C1: Counterhook 1 (syncopated arcade ping-pong!) ---
+    [[0, 83, 1], [1, 86, 2], [4, 79, 1], [5, 83, 2], [8, 81, 1], [10, 79, 1], [11, 76, 2], [13, 74, 1], [15, 79, 1]],
+    [[0, 86, 1], [1, 88, 2], [4, 81, 1], [5, 86, 2], [8, 83, 1], [10, 81, 1], [11, 76, 2], [13, 81, 1], [15, 83, 1]],
+    [[0, 85, 1], [1, 88, 2], [4, 81, 1], [5, 85, 2], [8, 78, 1], [10, 81, 1], [11, 85, 2], [13, 81, 1], [15, 78, 1]],
+    [[0, 86, 1], [2, 83, 1], [3, 81, 2], [6, 78, 2], [8, 74, 1], [9, 78, 1], [10, 81, 2], [12, 83, 2], [14, 86, 2]],
+    // --- 16–19 D: Brass Lead! (bold heroic horn melody soaring down an octave in scheduleStep!) ---
+    [[0, 74, 3], [4, 78, 2], [6, 81, 2], [8, 86, 4], [12, 81, 2], [14, 78, 2]],              // Dadd9
+    [[0, 79, 3], [4, 83, 2], [6, 86, 2], [8, 83, 4], [12, 79, 4]],                           // Gadd9
+    [[0, 78, 2], [2, 81, 2], [4, 83, 4], [8, 86, 3], [12, 83, 2], [14, 81, 2]],              // Bm7
+    [[0, 81, 3], [4, 86, 2], [8, 88, 4], [12, 86, 2], [14, 81, 2]],                          // Asus4 -> C2!
+    // --- 20–23 C2: Counterhook 2 (soaring half-bar dotted synth anthem!) ---
+    [[0, 83, 3], [4, 79, 2], [6, 81, 2], [8, 86, 3], [12, 83, 2], [14, 79, 2]],
+    [[0, 86, 3], [4, 81, 2], [6, 78, 2], [8, 88, 3], [12, 86, 2], [14, 81, 2]],
+    [[0, 81, 2], [2, 86, 2], [4, 88, 2], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
+    [[0, 74, 1], [1, 78, 1], [2, 81, 2], [4, 86, 2], [6, 83, 2], [8, 81, 2], [10, 83, 2], [12, 86, 2], [14, 81, 2]],
+    // --- 24–27 A'': Chorus 2 (Main Hook Return!) ---
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],
+    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],
+    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
+    // --- 28–31 E: Brass + Lead Harmony Duet (sweeping legato duet!) ---
+    [[0, 83, 3], [4, 86, 2], [6, 83, 2], [8, 79, 4], [12, 83, 4]],                           // G6
+    [[0, 86, 3], [4, 88, 2], [6, 86, 2], [8, 81, 4], [12, 78, 4]],                           // Dadd9
+    [[0, 81, 3], [4, 85, 2], [6, 88, 2], [8, 85, 4], [12, 81, 4]],                           // Fsm7
+    [[0, 83, 2], [2, 85, 2], [4, 88, 4], [8, 85, 3], [12, 83, 2], [14, 81, 2]],              // Aadd9
+    // --- 32–35 C3: Counterhook 3 (Jersey-club 5-over-4 [0,3,6,9,12] beat switch!) ---
+    [[0, 86, 2], [3, 83, 2], [6, 81, 2], [9, 78, 2], [12, 83, 2], [14, 86, 2]],              // Bm7
+    [[0, 85, 2], [3, 81, 2], [6, 78, 2], [9, 85, 2], [12, 88, 2], [14, 85, 2]],              // Fsm7
+    [[0, 83, 2], [3, 79, 2], [6, 86, 2], [9, 83, 2], [12, 79, 2], [14, 81, 2]],              // G6
+    [[0, 86, 2], [3, 83, 2], [6, 81, 2], [9, 86, 2], [12, 88, 4]],                           // Asus4 -> hush!
+    // --- 36–39 F: Quiet 4-bar Breakdown (delicate whispered bell-hook!) ---
+    [[0, 78, 6], [8, 81, 6]],                                                                // Dadd9: open breath
+    [[0, 83, 6], [8, 81, 4], [12, 78, 4]],                                                   // Bm7: tender fall
+    [[0, 79, 6], [8, 83, 6]],                                                                // G6: warm float
+    [[0, 81, 4], [6, 83, 4], [10, 86, 6]],                                                   // Asus4 -> LAUNCH!
+    // --- 40–43 A''': Big Final Chorus Swing-In! ---
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 86, 2]],
+    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],
+    [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
+    // --- 44–47 A'''': Victory Encore Finish + Turnaround -> bar 0! ---
+    [[0, 79, 2], [2, 83, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],
+    [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 88, 2], [8, 86, 3], [12, 83, 2], [14, 81, 2]],
+    [[0, 86, 2], [2, 83, 1], [3, 81, 3], [6, 78, 2], [8, 81, 3], [12, 83, 2], [14, 86, 2]],
+    [[0, 76, 2], [2, 81, 2], [4, 83, 2], [6, 85, 2], [8, 88, 4], [12, 83, 2], [14, 81, 2]],
   ];
   const PROG_SKYLINE = buildArrangement(SKYLINE_BARS, SKYLINE_LEAD);
 
-  // Arrangement B — "Side C Hyperdrive" (matching 24-bar form: 16 main-hook bars + 8 dual-counterhook bars!)
+  // Arrangement B — "Side C Hyperdrive" (matching 48-bar form!)
   const HYPER_BARS = [
-    "Gadd9", "Asus4", "Fsm7", "Bm7",     // 0–3   A   Royal Road Hook!
-    "Dsus2", "Aadd9", "Bm7", "G6",       // 4–7   B   Lifting variation
-    "Bm7", "Gadd9", "Dsus2", "Asus4",    // 8–11  A'  Chorus Hook!
-    "G6",    "Dadd9", "Asus4", "Bm7",    // 12–15 C1  Counterhook 1: octave arcade bounce!
-    "Gadd9", "Asus4", "Fsm7", "Dadd9",   // 16–19 C2  Counterhook 2: rising dotted synth sequence!
-    "G6",    "Dadd9", "Asus4", "Aadd9",  // 20–23 A'' Final Hook + Turnaround -> G!
+    "Gadd9", "Asus4", "Fsm7", "Bm7",     // 0–3   A     Verse (fixed natural bar 1!)
+    "Dsus2", "Aadd9", "Bm7", "G6",       // 4–7   B     Lift
+    "Bm7", "Gadd9", "Dsus2", "Asus4",    // 8–11  A'    Chorus 1
+    "G6",    "Dadd9", "Asus4", "Bm7",    // 12–15 C1    Counterhook 1
+    "Gadd9", "Dadd9", "Fsm7", "Asus4",   // 16–19 D     Brass Lead!
+    "Gadd9", "Asus4", "Fsm7", "Dadd9",   // 20–23 C2    Counterhook 2
+    "Bm7", "Gadd9", "Dsus2", "Asus4",    // 24–27 A''   Chorus 2
+    "Gadd9", "Dadd9", "Bm7", "Aadd9",    // 28–31 E     Brass + Lead Harmony Duet
+    "Fsm7", "G6", "Asus4", "Bm7",        // 32–35 C3    Counterhook 3 (Jersey-club beat switch!)
+    "G6",    "Dsus2", "Bm7", "Asus4",    // 36–39 F     Quiet 4-bar Breakdown -> bar-39 swell!
+    "Bm7", "Gadd9", "Dsus2", "Asus4",    // 40–43 A'''  Big Final Chorus Swing-In!
+    "G6",    "Dadd9", "Asus4", "Aadd9",  // 44–47 A'''' Victory Finale + Turnaround -> G!
   ];
   const HYPER_LEAD = [
-    // --- A: Verse (syncopated laid-back tease of the Royal Road hook!) ---
+    // --- 0–3 A: Verse (bar 1 fixed to natural 1-2-3-4 answer!) ---
     [[0, 79, 3], [4, 81, 2], [6, 86, 3], [10, 83, 2], [12, 79, 4]],
-    [[0, 81, 3], [3, 83, 2], [7, 88, 2], [10, 86, 2], [14, 81, 2]],
+    [[0, 81, 3], [4, 83, 2], [8, 88, 3], [12, 86, 2], [14, 81, 2]],                          // Asus4 (clean, natural!)
     [[0, 78, 3], [4, 81, 2], [6, 85, 3], [10, 81, 2], [12, 78, 4]],
     [[0, 71, 4], [6, 78, 2], [10, 81, 2], [12, 83, 2], [14, 81, 2]],
-    // --- B ---
+    // --- 4–7 B: Lift ---
     [[0, 74, 2], [2, 76, 1], [3, 81, 3], [6, 86, 2], [8, 81, 4], [12, 76, 4]],
     [[0, 76, 2], [2, 81, 1], [3, 85, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
     [[0, 74, 2], [2, 78, 1], [3, 81, 3], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 78, 2]],
     [[0, 79, 2], [2, 81, 1], [3, 83, 3], [6, 86, 2], [8, 83, 3], [12, 86, 2], [14, 83, 2]],
-    // --- A' ---
+    // --- 8–11 A': Chorus 1 ---
     [[0, 83, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 81, 2]],
     [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 2], [14, 83, 2]],
     [[0, 81, 2], [2, 86, 1], [3, 88, 3], [6, 86, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
     [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
-    // --- C1: Counterhook 1 ---
+    // --- 12–15 C1: Counterhook 1 ---
     [[0, 86, 1], [1, 83, 1], [3, 79, 2], [5, 83, 1], [6, 86, 2], [8, 88, 1], [10, 86, 1], [12, 83, 2], [14, 79, 2]],
     [[0, 81, 1], [1, 86, 1], [3, 88, 2], [5, 86, 1], [6, 81, 2], [8, 78, 1], [10, 81, 1], [12, 86, 2], [14, 81, 2]],
     [[0, 83, 1], [1, 81, 1], [3, 76, 2], [5, 81, 1], [6, 86, 2], [8, 88, 1], [10, 86, 1], [12, 83, 2], [14, 81, 2]],
     [[0, 78, 2], [2, 81, 1], [4, 83, 2], [6, 86, 2], [8, 81, 2], [10, 78, 2], [12, 74, 2], [14, 81, 2]],
-    // --- C2: Counterhook 2 ---
+    // --- 16–19 D: Brass Lead! ---
+    [[0, 79, 3], [4, 83, 2], [6, 86, 2], [8, 81, 4], [12, 79, 4]],
+    [[0, 74, 3], [4, 78, 2], [6, 81, 2], [8, 86, 4], [12, 81, 2], [14, 78, 2]],
+    [[0, 78, 2], [2, 81, 2], [4, 85, 4], [8, 88, 3], [12, 85, 2], [14, 81, 2]],
+    [[0, 81, 3], [4, 86, 2], [8, 88, 4], [12, 86, 2], [14, 83, 2]],
+    // --- 20–23 C2: Counterhook 2 ---
     [[0, 79, 3], [4, 83, 2], [6, 86, 2], [8, 83, 3], [12, 81, 2], [14, 79, 2]],
     [[0, 81, 3], [4, 86, 2], [6, 88, 2], [8, 86, 3], [12, 81, 2], [14, 76, 2]],
     [[0, 85, 3], [4, 81, 2], [6, 78, 2], [8, 81, 3], [12, 85, 2], [14, 81, 2]],
     [[0, 86, 2], [2, 81, 2], [4, 78, 2], [6, 81, 2], [8, 88, 4], [12, 81, 4]],
-    // --- A'': Final Main Hook Return + Turnaround ---
+    // --- 24–27 A'': Chorus 2 ---
+    [[0, 83, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 81, 2]],
+    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 2], [14, 83, 2]],
+    [[0, 81, 2], [2, 86, 1], [3, 88, 3], [6, 86, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
+    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
+    // --- 28–31 E: Brass + Lead Harmony Duet ---
+    [[0, 79, 3], [4, 83, 2], [6, 86, 2], [8, 81, 4], [12, 79, 4]],
+    [[0, 81, 3], [4, 86, 2], [6, 88, 2], [8, 86, 4], [12, 81, 4]],
+    [[0, 83, 3], [4, 86, 2], [6, 83, 2], [8, 81, 4], [12, 78, 4]],
+    [[0, 81, 2], [2, 83, 2], [4, 85, 4], [8, 88, 3], [12, 85, 2], [14, 81, 2]],
+    // --- 32–35 C3: Counterhook 3 (Jersey-club [0,3,6,9,12] beat switch!) ---
+    [[0, 85, 2], [3, 81, 2], [6, 78, 2], [9, 85, 2], [12, 81, 2], [14, 85, 2]],
+    [[0, 83, 2], [3, 79, 2], [6, 86, 2], [9, 83, 2], [12, 79, 2], [14, 83, 2]],
+    [[0, 81, 2], [3, 86, 2], [6, 88, 2], [9, 86, 2], [12, 83, 2], [14, 81, 2]],
+    [[0, 86, 2], [3, 83, 2], [6, 81, 2], [9, 78, 2], [12, 81, 4]],
+    // --- 36–39 F: Quiet 4-bar Breakdown ---
+    [[0, 79, 6], [8, 83, 6]],
+    [[0, 81, 6], [8, 76, 4], [12, 74, 4]],
+    [[0, 78, 6], [8, 81, 6]],
+    [[0, 81, 4], [6, 83, 4], [10, 86, 6]],
+    // --- 40–43 A''': Big Final Chorus Swing-In! ---
+    [[0, 83, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 78, 2], [14, 81, 2]],
+    [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 2], [14, 83, 2]],
+    [[0, 81, 2], [2, 86, 1], [3, 88, 3], [6, 86, 2], [8, 81, 3], [12, 76, 2], [14, 81, 2]],
+    [[0, 81, 2], [2, 83, 1], [3, 88, 3], [6, 86, 2], [8, 83, 4], [12, 81, 4]],
+    // --- 44–47 A'''': Victory Finale + Turnaround -> G! ---
     [[0, 79, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 79, 4]],
     [[0, 78, 2], [2, 81, 1], [3, 86, 3], [6, 83, 2], [8, 81, 3], [12, 74, 4]],
     [[0, 81, 2], [2, 83, 1], [3, 86, 3], [6, 83, 2], [8, 81, 4], [12, 76, 4]],
@@ -209,20 +283,32 @@
     if (bar < 8) return "lift";
     if (bar < 12) return "chorus";
     if (bar < 16) return "counter1";
-    if (bar < 20) return "counter2";
-    return "break";
+    if (bar < 20) return "brasslead";
+    if (bar < 24) return "counter2";
+    if (bar < 28) return "chorus";
+    if (bar < 32) return "duet";
+    if (bar < 36) return "counter3";
+    if (bar < 40) return "quiet";
+    if (bar < 44) return "chorus";
+    return "finale";
   }
 
   function stepSwing(s) { return s % 2 === 1 ? STEP * SWING : 0; }
 
-  // Distinct drum grooves per section: 2-step verse -> 4/4 lift -> hyperpop chorus -> garage breakbeat -> double-time rush -> climax!
+  // Distinct drum grooves across all 48 bars:
+  // 2-step verse -> 4/4 lift -> chorus -> breakbeat -> marching brass -> double-time ->
+  // chorus 2 -> duet -> Jersey-club [0,3,6,9,12] switch! -> quiet 4-bar drop -> huge finale!
   function drumKicksForBar(bar, finale) {
     const sec = barSection(bar);
-    if (sec === "verse") return bar % 2 === 0 ? [0, 6, 10] : [0, 10];          // bouncy 2-step garage pocket
+    if (sec === "verse") return bar % 2 === 0 ? [0, 6, 10] : [0, 10];          // bouncy 2-step garage
     if (sec === "lift") return [0, 4, 8, 12];                                   // driving 4-on-the-floor build
     if (sec === "counter1") return bar % 2 === 0 ? [0, 3, 10] : [0, 3, 8, 14]; // breakbeat halftime switch!
+    if (sec === "brasslead") return [0, 4, 8, 12];                              // crisp heroic stomp under brass!
     if (sec === "counter2") return [0, 4, 6, 10, 12, 14];                       // double-time hyperpop rush!
-    if (sec === "break") return bar === 23 ? [0, 4, 8] : [0, 4, 8, 10, 12];
+    if (sec === "duet") return [0, 4, 8, 10, 12];                               // sweeping eurodance drive
+    if (sec === "counter3") return bar % 2 === 0 ? [0, 3, 6, 9, 12] : [0, 3, 6, 10, 13]; // Jersey-club beat switch!
+    if (sec === "quiet") return bar === 36 ? [0] : [];                          // hushed quiet 4-bar breakdown!
+    if (sec === "finale") return bar === 47 ? [0, 4, 8] : [0, 4, 8, 10, 12, 14];
     if (finale) return [0, 4, 8, 12, 14];
     return [0, 4, 8, 10, 12];                                                   // huge chorus drop
   }
@@ -230,38 +316,49 @@
   function drumSnaresForBar(bar) {
     const sec = barSection(bar);
     if (sec === "counter1") return bar % 2 === 0 ? [4, 11, 14] : [4, 12, 15];  // displaced breakbeat snare!
-    if (sec === "counter2") return [4, 12];
+    if (sec === "brasslead") return bar % 2 === 1 ? [4, 12, 14] : [4, 12];     // march accent snare
+    if (sec === "counter3") return bar % 2 === 0 ? [4, 12] : [4, 8, 12, 15];   // snapped Jersey club accent!
+    if (sec === "quiet") return [];                                             // stripped quiet break!
     return [4, 12];
   }
 
   function bassStepsForBar(bar) {
     const sec = barSection(bar);
+    if (sec === "quiet") return [0];                                            // single soft sub pedal per bar
+    if (sec === "counter3") return [0, 3, 6, 9, 12, 14];                        // locked to Jersey-club kicks!
     if (sec === "counter1") return [0, 2, 4, 6, 8, 11, 14];
-    if (sec === "counter2" || sec === "chorus" || sec === "break") return [0, 2, 3, 6, 8, 10, 12, 14];
+    if (sec === "counter2" || sec === "chorus" || sec === "duet" || sec === "finale") return [0, 2, 3, 6, 8, 10, 12, 14];
     return [0, 3, 6, 8, 11, 14];
   }
 
   function chordStepsForBar(bar) {
     const sec = barSection(bar);
+    if (sec === "quiet") return [0];                                            // gentle sustained chord bed
+    if (sec === "counter3") return [0, 3, 6, 12];                               // choppy club stabs!
     if (sec === "counter1") return [0, 4, 10, 14];
-    if (sec === "chorus" || sec === "counter2" || sec === "break") return [0, 6, 8, 14];
+    if (sec === "chorus" || sec === "counter2" || sec === "duet" || sec === "finale") return [0, 6, 8, 14];
     return [0, 10];
   }
 
-  // Rapid 16th-note trance/chiptune arpeggios during Lift, Chorus & Counterhooks!
+  // Rapid 16th-note trance/chiptune arpeggios during Lift, Chorus, Duet & Counterhooks!
   function arpStepsForBar(bar, finale) {
     const sec = barSection(bar);
+    if (sec === "quiet") return [0, 4, 8, 12];                                  // sparse dreamy chime pulse
+    if (sec === "counter3") return [0, 3, 6, 8, 9, 12, 14];                     // jumpy club sparkle
     if (sec === "counter1") return [0, 1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15];
-    if (sec === "chorus" || sec === "counter2" || sec === "break") return finale ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15];
-    if (sec === "lift") return [0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15];
+    if (sec === "chorus" || sec === "counter2" || sec === "finale") return finale ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15];
+    if (sec === "lift" || sec === "duet" || sec === "brasslead") return [0, 1, 2, 4, 6, 7, 8, 10, 12, 14, 15];
     return [0, 2, 4, 6, 8, 10, 12, 14];
   }
 
-  // Brass punches lock tightly to the theme's signature [0, 3, 8] rhythmic cell (echoing the main hook inside counter2!)
+  // Brass punches lock to theme cells (during brasslead & duet, brass locks directly to melHit in scheduleStep!)
   function brassStepsForBar(bar, victory) {
     const sec = barSection(bar);
+    if (sec === "quiet") return bar === 39 ? [8] : [];                          // warm rising swell right out of quiet break!
+    if (sec === "brasslead" || sec === "duet") return [];                       // handled note-for-note by melHit!
+    if (sec === "counter3") return [0, 6, 12];                                  // crisp club horn punches
     if (sec === "counter1") return victory ? [0, 4, 8, 12] : [0, 8];
-    if (sec === "counter2" || sec === "chorus" || sec === "break") return victory ? [0, 3, 6, 8, 12] : [0, 3, 8, 12];
+    if (sec === "counter2" || sec === "chorus" || sec === "finale") return victory ? [0, 3, 6, 8, 12] : [0, 3, 8, 12];
     if (sec === "lift") return victory ? [0, 3, 8, 12] : [0, 3, 8];
     return victory ? [0, 3, 8] : [0, 8];
   }
@@ -510,7 +607,7 @@
           if (b === totalBars - 1) push(barTime + 15 * STEP, 3, "ZAP");
         } else if (stem === "chords") {
           chordStepsForBar(loopBar).forEach((s, idx) => push(barTime + s * STEP, (b + idx * 2) % 4, "CHORD"));
-          if (barSection(loopBar) === "break") push(barTime + 8 * STEP, (b + 1) % 4, "SWELL");
+          if (barSection(loopBar) === "quiet") push(barTime + 8 * STEP, (b + 1) % 4, "SWELL");
           else { push(barTime + 4 * STEP, (b + 1) % 4, "STAB"); push(barTime + 12 * STEP, (b + 3) % 4, "STAB"); }
         } else if (stem === "bass") {
           for (const s of bassStepsForBar(loopBar)) {
@@ -526,21 +623,29 @@
           }
         } else if (stem === "lead") {
           const base = loopBar * STEPS_PER_BAR, end = base + STEPS_PER_BAR;
-          if (barSection(loopBar) === "break" && loopBar < 14) {
-            push(barTime, 0, "HOLD");
-            continue;
-          }
           for (const note of prog.leadMelody) {
             if (note.s >= base && note.s < end) {
               const s = note.s - base;
               const lane = Math.max(0, Math.min(3, Math.floor((note.n - 71) / 4)));
-              push(barTime + s * STEP, lane, "LEAD");
+              push(barTime + s * STEP, lane, barSection(loopBar) === "quiet" ? "SOFT" : "LEAD");
             }
           }
         } else if (stem === "brass") {
-          brassStepsForBar(loopBar, this.victory).forEach((s, idx) => {
-            push(barTime + s * STEP, (idx + (loopBar % 2)) % 4, "HORN");
-          });
+          const bSec = barSection(loopBar);
+          if (bSec === "brasslead" || bSec === "duet") {
+            const base = loopBar * STEPS_PER_BAR, end = base + STEPS_PER_BAR;
+            for (const note of prog.leadMelody) {
+              if (note.s >= base && note.s < end) {
+                const s = note.s - base;
+                const lane = Math.max(0, Math.min(3, Math.floor((note.n - 71) / 4)));
+                push(barTime + s * STEP, lane, bSec === "brasslead" ? "SOLO" : "DUET");
+              }
+            }
+          } else {
+            brassStepsForBar(loopBar, this.victory).forEach((s, idx) => {
+              push(barTime + s * STEP, (idx + (loopBar % 2)) % 4, "HORN");
+            });
+          }
         }
       }
       notes.sort((a, b) => a.time - b.time || a.lane - b.lane);
@@ -684,43 +789,50 @@
 
       if (s % 4 === 0) this.bumpMeter("kick", s === 0 ? 1.0 : 0.74, t);
 
-      // ---- 1. DYNAMIC SECTION DRUMS (2-step verse -> 4/4 lift -> chorus -> breakbeat -> double-time -> climax!) ----
+      // ---- 1. DYNAMIC SECTION DRUMS (48-bar arc with Jersey-club switch, quiet break & huge chorus drops!) ----
       if (drumKicksForBar(bar, this.finale).includes(s)) {
-        this.playKick(t, s === 0 ? 1.0 : 0.86);
-        this.bumpMeter("drums", s === 0 ? 1.0 : 0.8, t);
+        this.playKick(t, sec === "quiet" ? 0.42 : s === 0 ? 1.0 : sec === "counter3" ? 0.94 : 0.86);
+        this.bumpMeter("drums", sec === "quiet" ? 0.42 : s === 0 ? 1.0 : 0.82, t);
       }
       if (drumSnaresForBar(bar).includes(s)) {
-        const heavy = sec === "chorus" || sec === "break";
-        const displaced = sec === "counter1" && s > 12;
+        const heavy = sec === "chorus" || sec === "finale" || sec === "counter3";
+        const displaced = (sec === "counter1" && s > 12) || (sec === "counter3" && s === 15);
         this.playClap(t, heavy ? 0.84 : displaced ? 0.56 : 0.7);
         this.playMetallicSnare(t, heavy ? 0.7 : displaced ? 0.44 : 0.54, this.buses.drums.input);
         this.bumpMeter("drums", heavy ? 0.9 : 0.74, t);
       }
-      // Subtle airy crash accents on Chorus drops (bars 8 & 20)
-      if ((bar === 8 || bar === 20) && s === 0) {
-        this.playNoise(t, 0.75, 0.085, 5800, "highpass", this.buses.drums.input);
+      // Airy crash accents on major drops (Chorus 1, Brass Lead, Chorus 2, Big Final Chorus swing-in!)
+      if ((bar === 8 || bar === 16 || bar === 24 || bar === 40) && s === 0) {
+        this.playNoise(t, 0.78, bar === 40 ? 0.11 : 0.085, 5800, "highpass", this.buses.drums.input);
       }
       // Hats adapt cleanly to each section groove
-      if (sec === "verse" && (s === 2 || s === 10 || s === 6 || s === 14)) {
+      if (sec === "quiet") {
+        if (s === 4 || s === 12) this.playHat(t, false, 0.2);
+      } else if (sec === "verse" && (s === 2 || s === 10 || s === 6 || s === 14)) {
         this.playHat(t, s === 2 || s === 10, s === 2 || s === 10 ? 0.5 : 0.3);
       } else if (sec === "counter2") {
         this.playHat(t, s % 4 === 2, s % 2 === 0 ? 0.46 : 0.24);
+      } else if (sec === "counter3") {
+        this.playHat(t, s === 6 || s === 14, s % 3 === 0 ? 0.52 : 0.28);
       } else if (sec !== "verse" && s % 2 === 0) {
         const open = s % 4 === 2 && sec !== "counter1";
         this.playHat(t, open, open ? 0.58 : 0.34);
       }
-      // Trap 32nd/64th rolls in chorus/counter1 + crisp lift & climax fills
-      if ((sec === "chorus" || sec === "counter1") && bar % 2 === 1 && s === 14) {
-        const sub = sec === "chorus" ? 4 : 3;
+      // Trap 32nd/64th rolls in chorus/counter1/counter3 + crisp lift, quiet->chorus & finale fills
+      if ((sec === "chorus" || sec === "counter1" || sec === "counter3") && bar % 2 === 1 && s === 14) {
+        const sub = sec === "chorus" || sec === "counter3" ? 4 : 3;
         for (let i = 0; i < sub; i++) this.playHat(t + i * (STEP / sub) * 1.35, false, 0.25 + i * 0.07);
       }
-      if ((bar === 7 || bar === 23) && s >= 10) {
+      if ((bar === 7 || bar === 47) && s >= 10) {
         this.playMetallicSnare(t, 0.22 + (s - 10) * 0.09, this.buses.drums.input);
       }
-      if ((bar % 4 === 3) && s === 15) this.playLaserZap(t, 0.46);
+      if (bar === 39 && s >= 12) {
+        this.playMetallicSnare(t, 0.24 + (s - 12) * 0.14, this.buses.drums.input);
+      }
+      if (sec !== "quiet" && (bar % 4 === 3) && s === 15) this.playLaserZap(t, 0.46);
       if (sec === "verse" && s === 7 && bar % 2 === 0) this.playMetallicSnare(t, 0.22, this.buses.drums.input);
-      // TAPE 1 (drums): Rail Coupler glitch-IDM pitched rim/woodblock + shaker groove + blip fills!
-      if (this.tapes.drums) {
+      // TAPE 1 (drums): Rail Coupler glitch-IDM pitched rim/woodblock + shaker groove + blip fills (muted during quiet break!)
+      if (this.tapes.drums && sec !== "quiet") {
         if (s % 2 === 1) this.playNoise(t, 0.026, 0.044, 6400, "highpass", this.buses.drums.input);
         if ([2, 5, 9, 13].includes(s)) this.playWoodRim(t, s === 5 || s === 13 ? 1180 : 880, 0.58);
         if (bar % 2 === 1 && (s === 7 || s === 15)) this.playLaserZap(t, 0.28);
@@ -731,38 +843,40 @@
       if (cSteps.includes(s)) {
         const nextHitStep = cSteps.find((cs) => cs > s) ?? STEPS_PER_BAR;
         const maxDur = Math.min(barLeft, (nextHitStep - s) * STEP - 0.025);
-        const accent = s === 0 ? (sec === "chorus" || sec === "break" ? 0.9 : 0.8) : 0.58;
-        this.playChord(t, chord, Math.max(0.18, maxDur), accent, sec === "chorus" || sec === "break" || this.finale);
+        const accent = sec === "quiet" ? 0.46 : s === 0 ? (sec === "chorus" || sec === "finale" || sec === "duet" ? 0.9 : 0.8) : sec === "counter3" ? 0.66 : 0.58;
+        this.playChord(t, chord, Math.max(0.18, maxDur), accent, sec === "chorus" || sec === "finale" || sec === "duet" || this.finale);
         this.bumpMeter("chords", accent, t);
       }
       // TAPE 2 (chords): Sakura Rhodes sparkling cascading broken upper-structure FM bell chords!
-      if (this.tapes.chords && (s === 2 || s === 6 || s === 10 || s === 14)) {
+      if (this.tapes.chords && (sec === "quiet" ? (s === 4 || s === 12) : (s === 2 || s === 6 || s === 10 || s === 14))) {
         const pool = prog.arpPool[bar];
         const b1 = pool[(s / 2) % pool.length];
         const b2 = safeHarmonyNote(b1, chord);
-        this.playBellPluck(t, b1, Math.min(barLeft, STEP * 2.4), 0.52);
-        this.playBellPluck(t + STEP * 0.5, Math.max(62, b2 + 12), Math.min(barLeft, STEP * 1.9), 0.36);
+        const quietScale = sec === "quiet" ? 0.55 : 1;
+        this.playBellPluck(t, b1, Math.min(barLeft, STEP * (sec === "quiet" ? 3.5 : 2.4)), 0.52 * quietScale);
+        if (sec !== "quiet") this.playBellPluck(t + STEP * 0.5, Math.max(62, b2 + 12), Math.min(barLeft, STEP * 1.9), 0.36);
       }
 
       // ---- 3. BASS (clipped 808 + rubbery acid pop, strictly root/fifth/octave!) ----
       if (bassStepsForBar(bar).includes(s)) {
         let note = root;
-        if (s === 6 || s === 14) note = (s === 14 && (sec === "chorus" || sec === "lift" || sec === "counter2")) ? fifth : root + 12;
-        const dur = Math.min(barLeft, (s === 0 || s === 8) ? STEP * 2.0 : STEP * 1.35);
-        this.playBass(t, note, Math.max(0.11, dur), s === 0 ? 0.92 : 0.72, s === 3 || s === 14);
-        this.bumpMeter("bass", s === 0 ? 0.92 : 0.72, t);
+        if (s === 6 || s === 14) note = (s === 14 && (sec === "chorus" || sec === "lift" || sec === "counter2" || sec === "counter3" || sec === "finale")) ? fifth : root + 12;
+        const dur = sec === "quiet" ? barLeft : Math.min(barLeft, (s === 0 || s === 8) ? STEP * 2.0 : STEP * 1.35);
+        const bAcc = sec === "quiet" ? 0.42 : s === 0 ? 0.92 : 0.72;
+        this.playBass(t, note, Math.max(0.11, dur), bAcc, sec !== "quiet" && (s === 3 || s === 14 || (sec === "counter3" && s === 9)));
+        this.bumpMeter("bass", bAcc, t);
       }
       // TAPE 3 (bass): Rubbery FM octave-counterbass bounce + warm low pedal swell on even bars!
       if (this.tapes.bass) {
         if (s === 0 && bar % 2 === 0) {
           const o = this.ctx.createOscillator(); o.type = "triangle"; o.frequency.setValueAtTime(hz(root + 12), t);
-          const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 390;
-          const g = this.env(t, barLeft, 0.072, 0.16, 0.38);
+          const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = sec === "quiet" ? 300 : 390;
+          const g = this.env(t, barLeft, sec === "quiet" ? 0.048 : 0.072, 0.16, 0.38);
           o.connect(lp); lp.connect(g); g.connect(this.buses.bass.input);
           o.start(t); o.stop(t + barLeft + 0.03);
           this.disposeOnEnd(o, lp, g);
         }
-        if (s === 5 || s === 13) {
+        if (sec !== "quiet" && (s === 5 || s === 13)) {
           this.playBass(t, s === 5 ? fifth + 12 : root + 12, Math.min(barLeft, STEP * 1.25), 0.42, true);
         }
       }
@@ -773,47 +887,71 @@
         const pat = (s + Math.floor(s / 4) + bar * 2) % pool.length;
         const midi = pool[pat];
         const pan = Math.sin(s * 0.9) * 0.42;
-        this.playArp(t, midi, Math.min(barLeft, STEP * (sec === "chorus" || sec === "counter2" ? 0.95 : 1.4)), s % 4 === 0 ? 0.78 : 0.5, pan, sec === "chorus" || sec === "counter1" || this.victory);
-        this.bumpMeter("arp", s % 4 === 0 ? 0.88 : 0.54, t);
+        const aAcc = sec === "quiet" ? 0.32 : s % 4 === 0 ? 0.78 : 0.5;
+        this.playArp(t, midi, Math.min(barLeft, STEP * (sec === "quiet" ? 2.6 : sec === "chorus" || sec === "counter2" || sec === "finale" ? 0.95 : 1.4)), aAcc, pan, sec !== "quiet" && (sec === "chorus" || sec === "counter1" || sec === "counter3" || this.victory));
+        this.bumpMeter("arp", sec === "quiet" ? 0.36 : s % 4 === 0 ? 0.88 : 0.54, t);
       }
       // TAPE 4 (arp): Contrary-motion glistening stereo echo harp descending while main arp ascends!
-      if (this.tapes.arp && (s === 1 || s === 5 || s === 9 || s === 13)) {
+      if (this.tapes.arp && (sec === "quiet" ? (s === 2 || s === 10) : (s === 1 || s === 5 || s === 9 || s === 13))) {
         const pool = prog.arpPool[bar];
         const idx = (pool.length - 1) - (Math.floor(s / 4) % pool.length);
         const hm = pool[idx] + 12 <= 93 ? pool[idx] + 12 : pool[idx];
-        this.playBellPluck(t, hm, Math.min(barLeft, STEP * 1.8), 0.36, s % 8 === 1 ? -0.58 : 0.58);
+        this.playBellPluck(t, hm, Math.min(barLeft, STEP * (sec === "quiet" ? 3.2 : 1.8)), sec === "quiet" ? 0.24 : 0.36, s % 8 === 1 ? -0.58 : 0.58);
       }
 
-      // ---- 5. LEAD (hook + counterhooks + safe consonant harmony!) ----
+      // ---- 5. LEAD + 6. BRASS (incl. Brass Lead solo, Brass+Lead Harmony Duet, and Quiet breakdown!) ----
       const melHit = prog.leadMelody.find((n) => n.s === step);
       if (melHit) {
-        const isChorus = sec === "chorus" || sec === "break" || this.victory;
-        const isLift = sec === "lift" || sec === "counter2" || this.finale;
-        const harm = (isChorus || isLift) ? safeHarmonyNote(melHit.n, chord) : null;
-        this.playLead(t, melHit.n, Math.min(barLeft, STEP * melHit.d * 0.92), isChorus ? 0.94 : 0.84, harm, isChorus, isLift);
-        this.bumpMeter("lead", 0.94, t);
+        const noteDur = Math.min(barLeft, STEP * melHit.d * 0.92);
+        const isChorus = sec === "chorus" || sec === "finale" || this.victory;
+        const isLift = sec === "lift" || sec === "counter2" || sec === "counter3" || this.finale;
+        if (sec === "brasslead") {
+          // Brass takes front-and-center melody! Synth lead tucks gently underneath so solo-lead saves never hit silence.
+          const bm = melHit.n - 12;
+          const bh = safeHarmonyNote(bm, chord);
+          this.playBrassHit(t, [bm, bh], Math.max(0.14, noteDur), this.victory ? 1.04 : 0.96, this.buses.brass.input);
+          this.bumpMeter("brass", 1.0, t);
+          this.playLead(t, melHit.n, noteDur, 0.3, null, false, false);
+          this.bumpMeter("lead", 0.36, t);
+        } else if (sec === "duet") {
+          // Lead sings soaring melody while Brass harmonizes note-for-note underneath!
+          const duetHorn = safeHarmonyNote(melHit.n - 12, chord);
+          this.playLead(t, melHit.n, noteDur, 0.92, null, true, true);
+          this.bumpMeter("lead", 0.94, t);
+          this.playBrassHit(t, [duetHorn], Math.max(0.14, noteDur), this.victory ? 0.9 : 0.82, this.buses.brass.input);
+          this.bumpMeter("brass", 0.86, t);
+        } else if (sec === "quiet") {
+          // Soft hushed bell-lead during the 4-bar breakdown!
+          this.playLead(t, melHit.n, noteDur, 0.5, null, false, false);
+          this.bumpMeter("lead", 0.52, t);
+        } else {
+          const harm = (isChorus || isLift) ? safeHarmonyNote(melHit.n, chord) : null;
+          this.playLead(t, melHit.n, noteDur, isChorus ? 0.94 : 0.84, harm, isChorus, isLift);
+          this.bumpMeter("lead", 0.94, t);
+        }
       }
       // TAPE 5 (lead): Singable flute/whistle countermelody answering inside breathing gaps of the lead!
-      if (this.tapes.lead && !melHit && (s === 4 || s === 8 || s === 12 || (sec === "counter1" && s === 6))) {
+      if (this.tapes.lead && !melHit && sec !== "brasslead" && (sec === "quiet" ? s === 4 : (s === 4 || s === 8 || s === 12 || (sec === "counter1" && s === 6)))) {
         const pool = prog.arpPool[bar];
         const noteA = pool[(bar + Math.floor(s / 4)) % pool.length];
         const cm = noteA > 84 ? noteA - 12 : noteA;
-        this.playBellPluck(t, cm, Math.min(barLeft, STEP * (sec === "verse" ? 2.6 : 1.7)), 0.48, s === 4 ? -0.25 : 0.25);
+        this.playBellPluck(t, cm, Math.min(barLeft, STEP * (sec === "verse" || sec === "quiet" ? 2.6 : 1.7)), sec === "quiet" ? 0.28 : 0.48, s === 4 ? -0.25 : 0.25);
       }
 
-      // ---- 6. BRASS (authentic multi-saw + chiff + resonant lip-sweep horn section!) ----
+      // ---- 6. BRASS SECTION STABS (skipped on brasslead/duet where horns lock directly to melHit!) ----
       const bSteps = brassStepsForBar(bar, this.victory);
       if (bSteps.includes(s)) {
         const nextBS = bSteps.find((bs) => bs > s) ?? STEPS_PER_BAR;
         const maxDur = Math.min(barLeft, (nextBS - s) * STEP - 0.025);
         const shortStab = s === 3 || s === 6 || s === 11 || s === 14;
-        const bDur = Math.max(0.13, Math.min(maxDur, shortStab ? STEP * 1.4 : STEP * 2.9));
-        const bAcc = sec === "chorus" || sec === "break" ? (this.victory ? 0.96 : 0.86) : (this.victory ? 0.82 : 0.72);
+        const bDur = sec === "quiet" ? barLeft : Math.max(0.13, Math.min(maxDur, shortStab ? STEP * 1.4 : STEP * 2.9));
+        const bAcc = sec === "quiet" ? 0.44 : sec === "chorus" || sec === "finale" ? (this.victory ? 0.96 : 0.86) : (this.victory ? 0.82 : 0.72);
         this.playBrassHit(t, hornVoicing(chord), bDur, bAcc, this.buses.brass.input);
         this.bumpMeter("brass", bAcc, t);
       }
-      // TAPE 6 (brass): Fanfare triple-tongue stabs & octave horn calls answering the end of 4-bar phrases!
-      if (this.tapes.brass && ((bar % 2 === 1 && (s === 12 || s === 13 || s === 14)) || (sec === "counter2" && s === 10))) {
+      // TAPE 6 (brass): Fanfare triple-tongue stabs & open-5th horn calls (silent during quiet break & brasslead!)
+      if (this.tapes.brass && sec !== "quiet" && sec !== "brasslead" && sec !== "duet" &&
+          ((bar % 2 === 1 && (s === 12 || s === 13 || s === 14)) || (sec === "counter2" && s === 10))) {
         const hv = hornVoicing(chord);
         this.playBrassHit(t, s === 14 ? [hv[1], hv[2] + 12] : [hv[0] + 12, hv[1] + 12], Math.min(barLeft, STEP * 0.95), 0.48, this.buses.brass.input);
       }
