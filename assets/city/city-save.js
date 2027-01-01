@@ -9,6 +9,7 @@ window.CitySave = (() => {
     return {
       captured: {},
       mutedStems: {},
+      mutedTapes: {},
       ranks: {},
       tapes: {},
       landmarks: {},
@@ -58,6 +59,7 @@ window.CitySave = (() => {
       if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
       if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
       if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
+      if (!merged.mutedTapes || typeof merged.mutedTapes !== "object") merged.mutedTapes = {};
       if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
       if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;
       merged.hasJetpack = merged.hasJetpack === true && merged.broadcasted === true;

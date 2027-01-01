@@ -9,7 +9,7 @@
     CABLES, CANOPY_ZONES, LIGHT_SHAFTS, PUDDLES, STRING_LIGHTS, BOATS, NPCS, PEDESTRIANS,
     CARS, QUESTS, INTERIORS, KOI_POND, DANCEFLOOR, LANDMARKS, FERRY_STOPS, DOORS,
     PLAYER_CAR_START, PLAYER_BOAT_START, pointOnDeck, resolveCircleCollisions, currentDistrict } = W;
-  const { BPM, BEAT } = window.PIRATE_CONSTS;
+  const { BPM, BEAT, LOOP_BARS } = window.PIRATE_CONSTS;
   const CHUNK = window.PIRATE_CHUNK;
   const challenges = window.CityChallenges;
   const bureau = window.CityBureau;
@@ -459,13 +459,24 @@
     rack.replaceChildren();
     stemSlotRefs = [];
     for (const d of STEM_DISTRICTS) {
+      const ft = FIELD_TAPES.find((t) => t.stem === d.stem);
+      const cell = document.createElement("div");
+      cell.className = "stem-cell";
+      cell.style.setProperty("--stem-c", d.color);
       const btn = document.createElement("button");
       btn.type = "button"; btn.className = "stem-slot"; btn.dataset.stem = d.stem;
-      btn.style.setProperty("--stem-c", d.color);
       btn.innerHTML = `<span class="slot-top"><i>${d.index + 1}</i><span class="slot-rank"></span></span><span class="slot-name">${d.label}</span><span class="slot-vu"></span>`;
       btn.addEventListener("click", () => toggleStem(d.stem));
-      rack.appendChild(btn);
-      stemSlotRefs.push({ btn, stem: d.stem, rankEl: btn.querySelector(".slot-rank"), vuEl: btn.querySelector(".slot-vu"), lastScale: -1 });
+      const tapeBtn = document.createElement("button");
+      tapeBtn.type = "button"; tapeBtn.className = "tape-slot"; tapeBtn.dataset.tape = d.stem;
+      tapeBtn.innerHTML = `<span class="tape-reels" aria-hidden="true"></span><span class="tape-label">—</span>`;
+      tapeBtn.addEventListener("click", () => toggleTape(d.stem));
+      cell.append(btn, tapeBtn);
+      rack.appendChild(cell);
+      stemSlotRefs.push({
+        btn, stem: d.stem, rankEl: btn.querySelector(".slot-rank"), vuEl: btn.querySelector(".slot-vu"), lastScale: -1,
+        tape: ft, tapeBtn, tapeLabel: tapeBtn.querySelector(".tape-label"),
+      });
     }
     syncDeckUI();
   }
@@ -520,6 +531,41 @@
       ref.btn.classList.toggle("active", unlocked && !muted);
       ref.btn.classList.toggle("muted", unlocked && muted);
       ref.rankEl.textContent = unlocked ? (muted ? "OFF" : (state.ranks[ref.stem] || "ON")) : "—";
+
+      const ft = ref.tape;
+      const hasTape = !!(ft && state.tapes[ft.id]);
+      const powered = isRelayPowered(ref.stem);
+      const tapeMuted = !!state.mutedTapes[ref.stem];
+      const canToggleTape = hasTape && powered;
+      const tapeLive = canToggleTape && !muted && !tapeMuted;
+      const tapeStandby = canToggleTape && muted && !tapeMuted;
+      ref.tapeBtn.disabled = !canToggleTape;
+      ref.tapeBtn.classList.toggle("found", hasTape);
+      ref.tapeBtn.classList.toggle("live", tapeLive);
+      ref.tapeBtn.classList.toggle("muted", canToggleTape && tapeMuted);
+      ref.tapeBtn.classList.toggle("standby", tapeStandby);
+      ref.tapeBtn.setAttribute("aria-pressed", String(canToggleTape && !tapeMuted));
+      if (!hasTape) {
+        ref.tapeLabel.textContent = "—";
+        ref.tapeBtn.title = `Unfound cassette tape for ${ref.stem.toUpperCase()}`;
+        ref.tapeBtn.setAttribute("aria-label", `${ref.stem} cassette tape not found`);
+      } else if (!powered) {
+        ref.tapeLabel.textContent = "LOCK";
+        ref.tapeBtn.title = `${ft.label} — Turn on the ${ref.stem.toUpperCase()} relay to hear and toggle`;
+        ref.tapeBtn.setAttribute("aria-label", `${ft.label} locked until ${ref.stem} relay is on`);
+      } else if (tapeMuted) {
+        ref.tapeLabel.textContent = "OFF";
+        ref.tapeBtn.title = `${ft.label} (muted) — Click or press T to enable. ${ft.note}`;
+        ref.tapeBtn.setAttribute("aria-label", `${ft.label} muted. Click to enable`);
+      } else if (muted) {
+        ref.tapeLabel.textContent = "HOLD";
+        ref.tapeBtn.title = `${ft.label} (armed; unmute ${ref.stem.toUpperCase()} to hear) — ${ft.note}`;
+        ref.tapeBtn.setAttribute("aria-label", `${ft.label} armed while ${ref.stem} is muted. Click to mute tape`);
+      } else {
+        ref.tapeLabel.textContent = "TAPE";
+        ref.tapeBtn.title = `${ft.label} (live) — Click or press T to mute. ${ft.note}`;
+        ref.tapeBtn.setAttribute("aria-label", `${ft.label} live. Click to mute`);
+      }
     }
   }
 
@@ -528,6 +574,43 @@
     state.mutedStems[stem] = !state.mutedStems[stem];
     saveState(); syncDeckUI(); audio.fx("toggle");
     showToast(`${stem.toUpperCase()} ${state.mutedStems[stem] ? "MUTED" : "LIVE"}`, 1.4);
+  }
+  function toggleTape(stem) {
+    const ft = FIELD_TAPES.find((t) => t.stem === stem);
+    if (!ft || !state.tapes[ft.id]) return;
+    if (!isRelayPowered(stem)) {
+      showToast(`Turn on the ${stem.toUpperCase()} relay to hear ${ft.label}.`, 2.2);
+      return;
+    }
+    const nextMuted = !state.mutedTapes[stem];
+    state.mutedTapes[stem] = nextMuted;
+    audio.setTapeLayer(stem, !nextMuted && !state.mutedStems[stem]);
+    saveState(); syncDeckUI(); audio.fx("toggle");
+    showToast(
+      nextMuted
+        ? `TAPE · ${ft.label} MUTED`
+        : state.mutedStems[stem]
+          ? `TAPE · ${ft.label} ARMED (${stem.toUpperCase()} muted)`
+          : `TAPE · ${ft.label} LIVE`,
+      1.7
+    );
+  }
+  function toggleAllTapes() {
+    const ready = FIELD_TAPES.filter((ft) => state.tapes[ft.id] && isRelayPowered(ft.stem));
+    if (!ready.length) {
+      showToast(
+        tapeCount() > 0 ? "Turn on a tape's relay to toggle it." : "No cassette tapes found yet.",
+        1.8
+      );
+      return;
+    }
+    const anyOn = ready.some((ft) => !state.mutedTapes[ft.stem]);
+    for (const ft of ready) {
+      state.mutedTapes[ft.stem] = anyOn;
+      audio.setTapeLayer(ft.stem, !anyOn && !state.mutedStems[ft.stem]);
+    }
+    saveState(); syncDeckUI(); audio.fx("toggle");
+    showToast(anyOn ? `ALL ${ready.length} LIVE TAPES MUTED` : `ALL ${ready.length} READY TAPES LIVE`, 1.6);
   }
   function toggleShimmer() {
     if (!state.secretFound) return;
@@ -645,7 +728,7 @@
     for (const ft of FIELD_TAPES) {
       const hasTape = !!state.tapes[ft.id];
       const towerLit = isRelayPowered(ft.stem);
-      const active = hasTape && towerLit && !state.mutedStems[ft.stem];
+      const active = hasTape && towerLit && !state.mutedStems[ft.stem] && !state.mutedTapes[ft.stem];
       audio.setTapeLayer(ft.stem, active);
     }
 
@@ -2201,11 +2284,11 @@
       }
     }
 
-    // Dirty-checked 16-bar song position & section chip (VERSE / LIFT / CHORUS / BREAK)
+    // Dirty-checked 24-bar song position & section chip
     if (audio.running) {
       const ci = audio.clockInfo();
       const secLabel = state.broadcasted ? `ENCORE · ${ci.section.toUpperCase()}` : ci.section.toUpperCase();
-      const chipText = `${BPM} BPM · B${ci.loopBar + 1}/16 ${secLabel} · ${capturedCount()}/${STEM_DISTRICTS.length}`;
+      const chipText = `${BPM} BPM · B${ci.loopBar + 1}/${LOOP_BARS} ${secLabel} · ${capturedCount()}/${STEM_DISTRICTS.length}`;
       if (chipText !== lastClockChipText) {
         lastClockChipText = chipText;
         $("clock-chip").textContent = chipText;
@@ -4053,7 +4136,9 @@
   });
 
   function collectFieldTape(ft) {
-    state.tapes[ft.id] = true; saveState(); syncDeckUI();
+    state.tapes[ft.id] = true;
+    state.mutedTapes[ft.stem] = false;
+    saveState(); syncDeckUI();
     const lit = isRelayPowered(ft.stem);
     audio.fx("tape");
     burstSparks(ft.x, ft.y, ft.color, 22);
@@ -4216,6 +4301,7 @@
     else if (k === "m") openAtlas();
     else if (k === "v") $("mute-btn").click();
     else if (k === "escape") { if (!$("dialogue").hidden) dismissDialogue(); else toggleHelp(false); }
+    else if (k === "t") toggleAllTapes();
     else if (k >= "1" && k <= "6" && STEM_DISTRICTS[Number(k) - 1]) toggleStem(STEM_DISTRICTS[Number(k) - 1].stem);
   });
   window.addEventListener("keyup", (e) => {
