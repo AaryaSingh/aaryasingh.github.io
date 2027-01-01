@@ -35,21 +35,28 @@ window.CityMap = class CityMap {
     ctx.restore();
     const { organicIslandPoly, organicEllipsePoly, tracePoly } = this.world;
 
-    // Warm sandy Grand Harbor beach band behind the shoreline, matching live chunks
+    // Warm sandy Grand Harbor beach strictly along open harbor coast (x >= 440, no inland ghost stripe!)
+    const harborBank = terrain.southBank.filter(([x]) => x >= 440);
     ctx.save();
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    landscape.path(ctx, terrain.southBank);
-    ctx.lineWidth = 140; ctx.strokeStyle = "#d9ba84"; ctx.stroke();
+    if (harborBank.length > 1) {
+      landscape.path(ctx, harborBank);
+      ctx.lineWidth = 140; ctx.strokeStyle = "#d9ba84"; ctx.stroke();
+    }
     ctx.restore();
 
     tracePoly(ctx, terrain.southWater.points);
     ctx.fillStyle = "#14384c"; ctx.fill();
     ctx.save(); ctx.clip();
-    landscape.path(ctx, terrain.southBank);
-    ctx.lineWidth = 82; ctx.strokeStyle = "#2e707a"; ctx.stroke();
+    if (harborBank.length > 1) {
+      landscape.path(ctx, harborBank);
+      ctx.lineWidth = 82; ctx.strokeStyle = "#2e707a"; ctx.stroke();
+    }
     ctx.restore();
-    landscape.path(ctx, streets.waterfront);
-    ctx.strokeStyle = "#997468"; ctx.lineWidth = 40; ctx.stroke();
+    if (streets.waterfront.length > 1) {
+      landscape.path(ctx, streets.waterfront);
+      ctx.strokeStyle = "#997468"; ctx.lineWidth = 40; ctx.stroke();
+    }
 
     // Organic Northwest Mirror Lake + stone rim + rounded Echo Pine Islet + footbridge
     if (LAKE) {
@@ -65,15 +72,17 @@ window.CityMap = class CityMap {
       const bridge = terrain.lakeBridge;
       ctx.fillStyle = "#9a765f"; ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
     }
-    // Smooth organic coastal district "Saltpine Reserve" seamlessly joining Ironcrag Foothills & Driftwood Cove!
+    // Smooth organic coastal district "Saltpine Reserve" seamlessly joining Ironcrag Foothills & Driftwood Cove (ZERO interior border!)
     const spPoly = terrain.westIsthmus.points;
+    const dwShape = terrain.islandShapes.get("driftwood");
     if (terrain.saltpine) {
+      const isSeaSaltpine = (px, py) => px > -1920 && py >= 4332 &&
+        (py >= 7390 || !(dwShape && (terrain.inShape(dwShape, px + 26, py) || (px > 420 && py > 5960 && py < 7390))));
       const traceSaltpineOcean = () => {
         ctx.beginPath();
         let down = false;
         for (const [px, py] of spPoly) {
-          const onSea = px > -1820 && py > terrain.southShoreY(px) - 8 && !(px > 180 && py > 6100 && py < 7370);
-          if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
+          if (isSeaSaltpine(px, py)) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
           else down = false;
         }
       };
@@ -81,6 +90,7 @@ window.CityMap = class CityMap {
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       traceSaltpineOcean();
       ctx.strokeStyle = "rgba(86,206,208,0.34)"; ctx.lineWidth = 84; ctx.stroke();
+      ctx.strokeStyle = "#b9ebe5"; ctx.lineWidth = 26; ctx.stroke();
       tracePoly(ctx, spPoly);
       const nGrad = ctx.createLinearGradient(0, 4040, 0, 4340);
       nGrad.addColorStop(0, "rgba(47, 71, 63, 0)");
@@ -90,36 +100,52 @@ window.CityMap = class CityMap {
       ctx.fillStyle = "#2f473f";
       ctx.fillRect(terrain.saltpine.x - 10, 4338, terrain.saltpine.w + 40, terrain.saltpine.h + 100);
       traceSaltpineOcean();
-      ctx.strokeStyle = "#d9ba84"; ctx.lineWidth = 32; ctx.stroke();
+      ctx.strokeStyle = "#d9ba84"; ctx.lineWidth = 28; ctx.stroke();
       ctx.restore();
       ctx.restore();
     }
     // Organic biome-colored harbor islands matching live world polygons!
     for (const [idx, island] of ISLANDS.entries()) {
       const seed = (idx + 1) * 1.7 + island.x * 0.001;
-      const halo = organicIslandPoly(island.x, island.y, island.w, island.h, seed, 52, 30);
+      const isRound = island.id === "juniper" || island.id === "needle" || island.id === "far-lantern";
+      const halo = isRound
+        ? organicEllipsePoly(island.x + island.w / 2, island.y + island.h / 2,
+            (island.id === "juniper" ? 660 : Math.max(island.w, island.h) * 0.52) + 44,
+            (island.id === "juniper" ? 600 : Math.max(island.w, island.h) * 0.49) + 44, seed, 0.04, 48)
+        : organicIslandPoly(island.x, island.y, island.w, island.h, seed, 52, 30);
       const poly = terrain.islandShapes.get(island.id).points;
       if (island.id === "driftwood") {
-        tracePoly(ctx, halo); ctx.fillStyle = "rgba(86,206,208,0.4)"; ctx.fill();
+        const traceDwOcean = (polyPts) => {
+          ctx.beginPath();
+          let down = false;
+          for (const [px, py] of polyPts) {
+            const onSea = !(px < 640 && py > 6040 && py < 7430) && !terrain.inShape(terrain.westIsthmus, px - 26, py);
+            if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
+            else down = false;
+          }
+        };
+        ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+        traceDwOcean(halo); ctx.strokeStyle = "rgba(86,206,208,0.4)"; ctx.lineWidth = 52; ctx.stroke();
+        ctx.restore();
         tracePoly(ctx, poly); ctx.fillStyle = "#e0b878"; ctx.fill();
         ctx.save(); ctx.clip();
-        // Smooth seamless pine -> olive -> dune -> sand transition across the border (no crescent line!)
-        const dGrad = ctx.createLinearGradient(170, 0, 720, 0);
+        // Smooth seamless pine -> olive -> dune -> sand transition across the border (ZERO drawn line!)
+        const dGrad = ctx.createLinearGradient(250, 0, 790, 0);
         dGrad.addColorStop(0, "#2f473f");
-        dGrad.addColorStop(0.26, "#4c6345");
-        dGrad.addColorStop(0.52, "#87905a");
-        dGrad.addColorStop(0.78, "#c9ad72");
+        dGrad.addColorStop(0.28, "#4c6345");
+        dGrad.addColorStop(0.55, "#87905a");
+        dGrad.addColorStop(0.8, "#c9ad72");
         dGrad.addColorStop(1, "rgba(224, 184, 120, 0)");
         ctx.fillStyle = dGrad;
-        ctx.fillRect(150, 6000, 600, 1520);
+        ctx.fillRect(180, 5980, 640, 1550);
         const borderCols = ["#2f473f", "#4c6345", "#768254", "#ab9763", "#c9ad72"];
         for (let i = 0; i < 95; i++) {
           const s1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
           const s2 = Math.abs(Math.sin(i * 78.233) * 19341.123) % 1;
           const s3 = Math.abs(Math.sin(i * 39.425) * 28473.9) % 1;
-          const bx = 120 + s1 * 560;
+          const bx = 180 + s1 * 560;
           const by = 6020 + s2 * 1460;
-          const t = Math.max(0, Math.min(1, (bx - 160) / 480 + (s3 - 0.5) * 0.28));
+          const t = Math.max(0, Math.min(1, (bx - 210) / 490 + (s3 - 0.5) * 0.28));
           const band = Math.min(borderCols.length - 1, Math.floor(t * borderCols.length));
           ctx.fillStyle = borderCols[band];
           ctx.globalAlpha = band === 0 ? 0.55 : 0.45;
@@ -131,10 +157,8 @@ window.CityMap = class CityMap {
         ctx.fillRect(island.x + island.w / 2 - 28, island.y + 60, 56, island.h - 120);
         ctx.restore();
         ctx.save();
-        ctx.strokeStyle = "#f7e6c4"; ctx.lineWidth = 20; ctx.beginPath();
-        for (const [px, py] of poly) {
-          if (px > 430) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        }
+        ctx.strokeStyle = "#f7e6c4"; ctx.lineWidth = 20; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        traceDwOcean(poly);
         ctx.stroke();
         ctx.restore();
         continue;

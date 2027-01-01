@@ -126,7 +126,7 @@ window.CityLandscape = (() => {
         h.y + h.h >= v.y && h.y <= v.y + v.h)
       .map((v) => [v.x + v.w / 2, h.y + h.h / 2, v.w, h.h]));
 
-    const waterfront = terrain.southBank.filter(([x]) => x >= 200 && x <= 13430)
+    const waterfront = terrain.southBank.filter(([x]) => x >= 470 && x <= 13430)
       .map(([x, y]) => [x, y - 58]);
 
     return { paths, stops, junctions, waterfront };
@@ -293,6 +293,14 @@ window.CityLandscape = (() => {
     ctx.strokeStyle = "#22465a"; ctx.lineWidth = width * 0.72; ctx.stroke();
     ctx.strokeStyle = "#4d858e"; ctx.lineWidth = width * 0.5; ctx.stroke();
     ctx.strokeStyle = "#8cbdb5"; ctx.lineWidth = 6; ctx.stroke();
+    // Soft mossy splash pool anchoring the waterfall creek outlet
+    if (outlet[1] > 3000) {
+      ctx.beginPath(); ctx.ellipse(outlet[0] + 18, outlet[1] + 6, 62, 34, 0.12, 0, TAU);
+      ctx.fillStyle = "#204c5c"; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(outlet[0] + 14, outlet[1] + 4, 46, 23, 0.12, 0, TAU);
+      ctx.fillStyle = "#3f7d87"; ctx.fill();
+      ctx.strokeStyle = "#86b5aa66"; ctx.lineWidth = 3; ctx.stroke();
+    }
     for (let i = 0; i < 9; i++) {
       ctx.beginPath(); ctx.ellipse(x - 40 + i * 12, y + 19 + Math.sin(i) * 9, 14, 6, 0, 0, TAU);
       ctx.fillStyle = i % 3 ? "#b2d7ca75" : "#e0ead38c"; ctx.fill();

@@ -974,14 +974,18 @@
       const maxShoreY = terrain.maxShoreY || (CANAL_Y + 52);
       if (y0 + CHUNK > CANAL_Y - terrain.deepestCove - 45) {
         if (y0 < maxShoreY + 55) {
-          // Warm sandy Grand Harbor beach sloping smoothly from boardwalk down to surf foam!
+          // Warm sandy Grand Harbor beach strictly along open harbor coast (x >= 440, no inland ghost stripe!)
+          const harborBank = terrain.southBank.filter(([x]) => x >= 440);
           g.save();
-          landscape.path(g, terrain.southBank);
-          g.lineCap = "round"; g.lineJoin = "round";
-          g.strokeStyle = "#d9ba84"; g.lineWidth = 136; g.stroke();
-          g.strokeStyle = "#c9a770"; g.lineWidth = 52; g.stroke();
+          if (harborBank.length > 1) {
+            landscape.path(g, harborBank);
+            g.lineCap = "round"; g.lineJoin = "round";
+            g.strokeStyle = "#d9ba84"; g.lineWidth = 136; g.stroke();
+            g.strokeStyle = "#c9a770"; g.lineWidth = 52; g.stroke();
+          }
           for (let i = 0; i < 60; i++) {
             const bx = x0 + Math.floor(hash(i * 29 + x0) * CHUNK);
+            if (bx < 440) continue;
             const sy = terrain.southShoreY(bx);
             const by = Math.floor(sy - 6 - hash(i * 43 + y0) * 58);
             if (by < y0 || by >= y0 + CHUNK) continue;
@@ -989,11 +993,13 @@
             g.fillRect(bx, by, i % 5 === 0 ? 6 : 3, 2);
           }
           // Public timber boardwalk running smoothly south of Harbor Service Road
-          landscape.path(g, streets.waterfront);
-          g.strokeStyle = "#29243a7a"; g.lineWidth = 54; g.stroke();
-          g.strokeStyle = g.createPattern(this.patterns.wood, "repeat") || "#694b48";
-          g.lineWidth = 42; g.stroke();
-          g.strokeStyle = "#b58f75"; g.lineWidth = 2; g.stroke();
+          if (streets.waterfront.length > 1) {
+            landscape.path(g, streets.waterfront);
+            g.strokeStyle = "#29243a7a"; g.lineWidth = 54; g.stroke();
+            g.strokeStyle = g.createPattern(this.patterns.wood, "repeat") || "#694b48";
+            g.lineWidth = 42; g.stroke();
+            g.strokeStyle = "#b58f75"; g.lineWidth = 2; g.stroke();
+          }
           tracePoly(g, terrain.southWater.points); g.clip();
           const wg = g.createLinearGradient(0, CANAL_Y, 0, this.W.WORLD.h);
           wg.addColorStop(0, "#185263");
@@ -1007,9 +1013,11 @@
             g.fillStyle = i % 4 ? "#08224142" : "#70ddde36";
             g.fillRect(wx, wy, 4 + (i % 10) * 2, 2);
           }
-          landscape.path(g, terrain.southBank);
-          g.strokeStyle = "#286c78"; g.lineWidth = 64; g.stroke();
-          g.strokeStyle = "#a8dfd3"; g.lineWidth = 7; g.stroke();
+          if (harborBank.length > 1) {
+            landscape.path(g, harborBank);
+            g.strokeStyle = "#286c78"; g.lineWidth = 64; g.stroke();
+            g.strokeStyle = "#a8dfd3"; g.lineWidth = 7; g.stroke();
+          }
           g.restore();
         }
         if (WEST_PIER && WEST_PIER.x + WEST_PIER.w > x0 - 14 && WEST_PIER.x < x0 + CHUNK + 14) {
@@ -1030,21 +1038,23 @@
           g.fillRect(PIER.x, PIER.y, PIER.w, PIER.h);
           g.strokeStyle = "#8a685e"; g.lineWidth = 3; g.strokeRect(PIER.x + 1, PIER.y + 1, PIER.w - 2, PIER.h - 2);
         }
-        // Smooth organic coastal district "Saltpine Reserve" + Driftwood Cove dune transition!
+        // Smooth organic coastal district "Saltpine Reserve" + Driftwood Cove dune transition (ZERO interior border!)
         const sp = terrain.saltpine, spPoly = terrain.westIsthmus.points;
+        const dwShape = terrain.islandShapes.get("driftwood");
         const inSp = sp && x0 < sp.x + sp.w + 180 && x0 + CHUNK > sp.x - 40 && y0 < sp.y + sp.h + 100 && y0 + CHUNK > sp.y - 40;
+        const isSeaSaltpine = (px, py) => px > -1920 && py >= 4332 &&
+          (py >= 7390 || !(dwShape && (terrain.inShape(dwShape, px + 26, py) || (px > 420 && py > 5960 && py < 7390))));
         const traceSaltpineOcean = (ctx) => {
           ctx.beginPath();
           let down = false;
           for (const [px, py] of spPoly) {
-            const onSea = px > -1820 && py > terrain.southShoreY(px) - 8 && !(px > 180 && py > 6100 && py < 7370);
-            if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
+            if (isSeaSaltpine(px, py)) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
             else down = false;
           }
         };
         if (inSp) {
           g.save();
-          // Outer turquoise ocean halo & foam strictly along exposed east/south sea edge
+          // Outer turquoise ocean halo & foam strictly along open-water east/south coastline
           g.lineJoin = "round"; g.lineCap = "round";
           traceSaltpineOcean(g);
           g.strokeStyle = "rgba(86, 206, 208, 0.34)"; g.lineWidth = 76; g.stroke();
@@ -1058,48 +1068,66 @@
           g.save(); g.clip();
           g.fillStyle = "#2f473f";
           g.fillRect(sp.x - 10, 4338, sp.w + 40, sp.h + 100);
-          // Subtle thin sandy rim strictly along ocean-facing east/south curves
+          // Subtle thin sandy rim strictly along open-water east/south curves (never on Driftwood border!)
           traceSaltpineOcean(g);
-          g.strokeStyle = "#d9ba84"; g.lineWidth = 26; g.stroke();
+          g.strokeStyle = "#d9ba84"; g.lineWidth = 24; g.stroke();
           g.restore();
           // Matte moss/pine tufts across Saltpine Reserve
           for (let i = 0; i < 120; i++) {
             const gx = sp.x + Math.floor(hash(i * 37 + x0) * (sp.w - 20));
             const gy = sp.y + Math.floor(hash(i * 53 + y0) * (sp.h - 20));
             if (gx < x0 - 10 || gx > x0 + CHUNK + 10 || gy < y0 - 10 || gy > y0 + CHUNK + 10) continue;
-            if (gx > 220 && gy > 6020) continue;
+            if (gx > 340 && gy > 5960) continue;
             g.fillStyle = i % 7 === 0 ? "#4d6b57" : i % 3 === 0 ? "#385449" : "#253a33";
             g.fillRect(gx, gy, i % 5 === 0 ? 10 : 5, 3);
           }
           g.restore();
         }
         for (const [idx, isl] of (ISLANDS || [ISLAND]).entries()) {
-          if (isl.x + isl.w + 90 > x0 && isl.x - 90 < x0 + CHUNK && isl.y + isl.h + 90 > y0 && isl.y - 90 < y0 + CHUNK) {
+          if (isl.x + isl.w + 130 > x0 && isl.x - 130 < x0 + CHUNK && isl.y + isl.h + 130 > y0 && isl.y - 130 < y0 + CHUNK) {
             const seed = (idx + 1) * 1.7 + isl.x * 0.001;
-            const haloPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, isl.id === "driftwood" ? 48 : 30, 30);
-            const foamPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
+            const isRound = isl.id === "juniper" || isl.id === "needle" || isl.id === "far-lantern";
+            const icx = isl.x + isl.w / 2, icy = isl.y + isl.h / 2;
+            const irx = isl.id === "juniper" ? 660 : Math.max(isl.w, isl.h) * 0.52;
+            const iry = isl.id === "juniper" ? 600 : Math.max(isl.w, isl.h) * 0.49;
+            const haloPoly = isRound
+              ? organicEllipsePoly(icx, icy, irx + 30, iry + 30, seed, 0.04, 48)
+              : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, isl.id === "driftwood" ? 48 : 30, 30);
+            const foamPoly = isRound
+              ? organicEllipsePoly(icx, icy, irx + 14, iry + 14, seed, 0.04, 48)
+              : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
             const landPoly = terrain.islandShapes.get(isl.id).points;
             if (isl.id === "driftwood") {
-              // Sunny organic sandy lagoon island joining Saltpine Reserve cleanly!
-              tracePoly(g, haloPoly); g.fillStyle = "rgba(86, 206, 208, 0.36)"; g.fill();
-              tracePoly(g, foamPoly); g.fillStyle = "#c2f2ee"; g.fill();
+              // Sunny organic sandy lagoon island joining Saltpine Reserve seamlessly (NO interior border!)
+              const traceDwOcean = (ctx, polyPts) => {
+                ctx.beginPath();
+                let down = false;
+                for (const [px, py] of polyPts) {
+                  const onSea = !(px < 640 && py > 6040 && py < 7430) && !terrain.inShape(terrain.westIsthmus, px - 26, py);
+                  if (onSea) { if (!down) { ctx.moveTo(px, py); down = true; } else ctx.lineTo(px, py); }
+                  else down = false;
+                }
+              };
+              traceDwOcean(g, haloPoly); g.lineCap = "round"; g.lineJoin = "round";
+              g.strokeStyle = "rgba(86, 206, 208, 0.36)"; g.lineWidth = 42; g.stroke();
+              traceDwOcean(g, foamPoly); g.strokeStyle = "#c2f2ee"; g.lineWidth = 22; g.stroke();
               tracePoly(g, landPoly); g.fillStyle = "#e0b878"; g.fill();
               g.save(); g.clip();
-              // Smooth seamless pine -> olive -> dune -> sand border transition (no crescent seam!)
-              const dGrad = g.createLinearGradient(170, 0, 720, 0);
+              // Smooth seamless pine -> olive -> dune -> sand border transition (ZERO drawn line!)
+              const dGrad = g.createLinearGradient(250, 0, 790, 0);
               dGrad.addColorStop(0, "#2f473f");
-              dGrad.addColorStop(0.26, "#4c6345");
-              dGrad.addColorStop(0.52, "#87905a");
-              dGrad.addColorStop(0.78, "#c9ad72");
+              dGrad.addColorStop(0.28, "#4c6345");
+              dGrad.addColorStop(0.55, "#87905a");
+              dGrad.addColorStop(0.8, "#c9ad72");
               dGrad.addColorStop(1, "rgba(224, 184, 120, 0)");
               g.fillStyle = dGrad;
-              g.fillRect(150, 6000, 600, 1520);
+              g.fillRect(180, 5980, 640, 1550);
               const borderCols = ["#2f473f", "#4c6345", "#768254", "#ab9763", "#c9ad72"];
               for (let i = 0; i < 190; i++) {
-                const bx = 120 + hash(i * 41 + 19) * 560;
+                const bx = 180 + hash(i * 41 + 19) * 560;
                 const by = 6020 + hash(i * 67 + 23) * 1460;
                 if (bx < x0 - 95 || bx > x0 + CHUNK + 95 || by < y0 - 95 || by > y0 + CHUNK + 95) continue;
-                const t = Math.max(0, Math.min(1, (bx - 160) / 480 + (hash(i * 13) - 0.5) * 0.3));
+                const t = Math.max(0, Math.min(1, (bx - 210) / 490 + (hash(i * 13) - 0.5) * 0.3));
                 const band = Math.min(borderCols.length - 1, Math.floor(t * borderCols.length));
                 const rx = 28 + hash(i * 29 + 7) * 56;
                 const ry = 18 + hash(i * 53 + 11) * 34;
@@ -1124,15 +1152,10 @@
               g.beginPath(); g.arc(1210, 6810, 92, 0, Math.PI * 2); g.fill();
               g.strokeStyle = "#ff85bc"; g.lineWidth = 3; g.stroke();
               g.restore();
-              // Paint thin sea-rim along ocean-exposed sand edges only (keeps west dune transition seamless!)
+              // Paint thin sea-rim ONLY along open ocean edges (NEVER across the Saltpine dune transition!)
               g.save();
-              tracePoly(g, landPoly);
-              g.strokeStyle = "#f7e6c4"; g.lineWidth = 4;
-              g.beginPath();
-              for (const [px, py] of landPoly) {
-                if (px > 420) g.lineTo(px, py);
-                else g.moveTo(px, py);
-              }
+              g.strokeStyle = "#f7e6c4"; g.lineWidth = 4; g.lineCap = "round"; g.lineJoin = "round";
+              traceDwOcean(g, landPoly);
               g.stroke();
               g.restore();
             } else {

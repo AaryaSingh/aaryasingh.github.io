@@ -255,7 +255,7 @@
   // Cute interactive bodega cat with pre/post-finale reactions!
   const CAT = {
     x: 2082, y: 1965, name: "SCOOBERT",
-    line: "Mrrp… *purrs steadily in 120 BPM F minor*",
+    line: "Mrrp… *purrs steadily in 120 BPM D major*",
     readyLine: "Mrrp! *ears twitch toward the central spire — sounds like all six relays are awake*",
     finaleLine: "Purrrr!! *bats joyfully at a floating neon spark; the whole alley hums tonight*",
   };
@@ -425,7 +425,7 @@
     },
     {
       name: "TUMBLE", x: 1255, y: 2525, color: "#ff85bc", coat: "#4f2746",
-      line: "Washer 4 plays an Fm9 chord when it spins. Lantern Alley is behind the shop.",
+      line: "Washer 4 plays a Dadd9 chord when it spins. Lantern Alley is behind the shop.",
       readyLine: "The windows are pink again. Start the broadcast at the spire.",
       finaleLine: "Even the bubbles move to the beat. The ramen is free for the DJ tonight.",
     },
@@ -438,7 +438,7 @@
     {
       name: "PIX", x: 4620, y: 1335, color: "#91e9ed", coat: "#1e4152",
       line: "The rain sounds like an arpeggio. Take the east stairs to the Starlight Observatory.",
-      readyLine: "Every machine in the arcade now plays in F minor. The spire is ready.",
+      readyLine: "Every machine in the arcade now plays in D major. The spire is ready.",
       finaleLine: "The arcade is full. Did you find all six field tapes?",
     },
     {
@@ -1150,7 +1150,7 @@
     {
       name: "DOCKMASTER", x: 1480, y: 3410, color: "#e8a87c", coat: "#453024",
       line: "The cranes move at half the speed of the beat. Take the cruiser along the coast.",
-      readyLine: "The containers vibrate in F minor. The spire is ready.",
+      readyLine: "The containers vibrate in D major. The spire is ready.",
       finaleLine: "The ships beyond the last buoy receive a clear signal.",
     },
     {

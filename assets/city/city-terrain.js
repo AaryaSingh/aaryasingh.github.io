@@ -112,17 +112,29 @@ window.createCityTerrain = function createCityTerrain({
     w: lakeWater.maxX - lakeWater.minX + 52, h: LAKE.bridgeH };
   const islandShapes = new Map(islands.map((island, index) => {
     const seed = (index + 1) * 1.7 + island.x * 0.001;
-    return [island.id, shape(organicIslandPoly(island.x, island.y, island.w, island.h, seed, 6, 22))];
+    const isRound = island.id === "juniper" || island.id === "needle" || island.id === "far-lantern";
+    const poly = isRound
+      ? organicEllipsePoly(
+          island.x + island.w / 2, island.y + island.h / 2,
+          island.id === "juniper" ? 660 : Math.max(island.w, island.h) * 0.52,
+          island.id === "juniper" ? 600 : Math.max(island.w, island.h) * 0.49,
+          seed, 0.04, 48
+        )
+      : organicIslandPoly(island.x, island.y, island.w, island.h, seed, 6, 22);
+    return [island.id, shape(poly)];
   }));
-  // Smooth organic coastal peninsula "Saltpine Reserve" seamlessly joining Ironcrag Foothills & Driftwood Cove (no 90° corners!)
-  const SALTPINE = { x: -1860, y: 4040, w: 2330, h: 3440 }; // bounding box for fast chunk/collision checks
+  // Smooth organic coastal peninsula "Saltpine Reserve" seamlessly joining Ironcrag Foothills, Grand Harbor & Driftwood Cove
+  // Wide NE headland curve avoids any sharp corner at Grand Harbor; level south coast meets Ironcrag Peaks cleanly (~90°);
+  // SE coast flows into Driftwood Cove with zero pinched pocket and shares the southern beach arc.
+  const SALTPINE = { x: -1960, y: 4040, w: 2660, h: 3460 };
   const saltpineCurve = window.CityLandscape.curve([
-    [-1860, 4040], [-920, 4040], [130, 4040],
-    [195, 4290], [160, 4760], [105, 5320], [185, 5860],
-    [350, 6160], [455, 6500], [470, 6990], [390, 7325],
-    [220, 7445], [-210, 7465], [-740, 7490], [-1260, 7445],
-    [-1650, 7320], [-1860, 7100], [-1860, 5600], [-1860, 4040],
-  ], 72);
+    [-1960, 4040], [-920, 4040], [490, 4040],
+    [475, 4295], [370, 4490], [240, 4750], [175, 5070],
+    [165, 5370], [225, 5685], [385, 5955], [610, 6105],
+    [660, 6520], [640, 7060], [545, 7420],
+    [180, 7420], [-360, 7415], [-920, 7420],
+    [-1480, 7406], [-1720, 7400], [-1960, 7400], [-1960, 5600], [-1960, 4040],
+  ], 64);
   const westIsthmus = shape(saltpineCurve);
   // Curving paved residential avenue + cul-de-sac garden roundabout linking Ironcrag Foothills to Driftwood Cove
   const SALTPINE_PLAZA = { x: -820, y: 5600, r: 158 };
@@ -230,6 +242,8 @@ window.createCityTerrain = function createCityTerrain({
     return { x: edge.x + edge.dx * 22, y: edge.y + edge.dy * 22 };
   }
 
+  function inShape(geometry, x, y) { return contains(geometry, x, y); }
+
   return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, maxShoreY, shoreExtend: SHORE_EXTEND, eastBridge: EAST_BRIDGE, westIsthmus, saltpine: SALTPINE, saltpinePlaza: SALTPINE_PLAZA, westTrail, lakeWater, lakeIslet, lakeBridge, islandShapes,
-    mountainFaceX, onDeck, constrainLand, resolveBoat, islandLanding };
+    mountainFaceX, onDeck, constrainLand, resolveBoat, islandLanding, inShape };
 };
