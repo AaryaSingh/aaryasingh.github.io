@@ -673,60 +673,365 @@
     return canvas;
   }
 
-  // Crisp 48×48 pixel dialogue portrait busts (crew, cat, & Dead Air Bureau trio!)
-  function portrait(id) {
-    const { canvas, rect, oval } = painter(48, 48, 777);
-    const isBureau = id === "vale" || id === "siren" || id === "mute";
-    const bg = isBureau ? "#1e1e26" : id === "scoobert" ? "#3b2c2a" : "#1c1830";
-    const frame = id === "mute" ? "#d8dce6" : id === "vale" ? "#ffbd59" : id === "siren" ? "#a9c5ff" : id === "dj" ? "#ff85bc" : id === "hornblower" ? "#ffd166" : id === "scoobert" ? "#f5b17c" : "#8ee6a8";
-    rect(0, 0, 48, 48, ink);
-    rect(2, 2, 44, 44, bg);
-    // Subtle backdrop scanline bars for Bureau busts
-    if (isBureau) {
-      for (let y = 4; y < 44; y += 6) rect(3, y, 42, 2, "#2a2a36");
-    } else {
-      oval(24, 30, 18, 16, frame + "26");
-    }
-    if (id === "scoobert") {
-      oval(24, 29, 13, 12, ink); oval(24, 28, 11, 10, "#fff1c9");
-      rect(13, 12, 6, 9, ink); rect(14, 14, 4, 6, "#fff1c9"); rect(15, 16, 2, 3, "#ff9db0");
-      rect(29, 12, 6, 9, ink); rect(30, 14, 4, 6, "#fff1c9"); rect(31, 16, 2, 3, "#ff9db0");
-      rect(18, 25, 3, 4, ink); rect(27, 25, 3, 4, ink);
-      rect(22, 30, 4, 2, "#ff9db0"); rect(23, 32, 2, 2, ink);
-      rect(8, 28, 7, 1, "#c89b7c"); rect(33, 28, 7, 1, "#c89b7c");
-    } else {
-      const coat = isBureau ? "#30303d" : id === "dj" ? "#422b5c" : id === "hornblower" ? "#5c4223" : "#2f404d";
-      const hair = id === "mute" ? "#11121a" : id === "vale" ? "#3b3530" : id === "siren" ? "#263145" : id === "dj" ? "#1f1533" : "#2b1d24";
-      // Trenchcoat shoulders
-      rect(6, 33, 36, 14, ink); rect(8, 34, 32, 12, coat);
-      rect(18, 34, 12, 12, isBureau ? "#444557" : frame);
-      rect(20, 36, 8, 10, isBureau ? "#22232d" : "#f9f0db");
-      // Head
-      rect(14, 11, 20, 22, ink);
-      rect(16, 13, 16, 18, isBureau ? "#d6c8be" : "#ffd6b0");
-      // Hair / hat
-      rect(12, 6, 24, 10, ink);
-      rect(14, 8, 20, 7, hair);
-      if (isBureau) {
-        // Sharp Bureau cap brim & glowing visor!
-        rect(10, 12, 28, 3, ink); rect(11, 13, 26, 2, frame);
-        rect(15, 19, 18, 6, ink);
-        rect(16, 20, 16, 4, id === "mute" ? "#f0f4ff" : frame);
-        rect(18, 21, 5, 1, "#ffffff");
-        // Stern mouth
-        rect(20, 28, 8, 2, ink);
-      } else {
-        // Crew headphones & bright expressive eyes!
-        rect(11, 15, 4, 10, frame); rect(33, 15, 4, 10, frame);
-        rect(13, 9, 22, 3, frame);
-        rect(18, 20, 3, 4, ink); rect(27, 20, 3, 4, ink);
-        rect(19, 21, 1, 1, cream); rect(28, 21, 1, 1, cream);
-        rect(21, 27, 6, 2, "#b86b66");
+  // True hand-pixeled 32×32 transparent-background dialogue portraits (zero downsampling, zero backdrop!)
+  function plotGrid(rows, pal) {
+    const c = document.createElement("canvas");
+    c.width = 32; c.height = 32;
+    const g = c.getContext("2d");
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch === "." || ch === " ") continue;
+        const col = pal[ch];
+        if (!col) continue;
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
       }
     }
-    rect(2, 2, 44, 2, frame);
-    rect(2, 44, 44, 2, frame);
-    return canvas;
+    return c;
+  }
+
+  function portrait(id, accent) {
+    const K = "#191229", W = "#fffaf0", C = "#f6e3c2", G = "#ffd166", T = "#5ce1d6", t = "#1d5d6e", R = "#ff6b81";
+    const A = accent || (
+      id === "mute" ? "#e2e6f0" : id === "vale" ? "#ffbd59" : id === "siren" ? "#8ec5ff" :
+      id === "dj" ? "#ff85bc" : id === "hornblower" ? "#ffd166" : id === "fizz" ? "#5ce1d6" :
+      id === "scoobert" ? "#f5b17c" : id === "archive" ? "#81ded8" : "#8ee6a8"
+    );
+    const a = id === "dj" ? "#c94c87" : "#446e5e";
+
+    if (id === "archive") {
+      return plotGrid([
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "....KKKKKKKKKKKKKKKKKKKKKKKK....",
+        "...KJJJJJJJJJJJJJJJJJJJJJJJJK...",
+        "..KJWWWWWWWWWWWWWWWWWWWWWWWWJK..",
+        "..KJWWRRRRRRRRRRRRRRRRRRRRWWJK..",
+        "..KJWWRRRRRRRRRRRRRRRRRRRRWWJK..",
+        "..KJWWTTTTTTTTTTTTTTTTTTTTWWJK..",
+        "..KJWWWWWWWWWWWWWWWWWWWWWWWWJK..",
+        "..KJWWWWKKKKKKKKKKKKKKKKWWWWJK..",
+        "..KJWWWKWKCCKWWWWWWKCCKWKWWWJK..",
+        "..KJWWWKWCWWKCWWWWKCWWKCKWWWJK..",
+        "..KJWWWKWCWKKCWWWWCKKWKCKWWWJK..",
+        "..KJWWWKWCWWKCWWWWKCWWKCKWWWJK..",
+        "..KJWWWKWKCCKWWWWWWKCCKWKWWWJK..",
+        "..KJWWWWKKKKKKKKKKKKKKKKWWWWJK..",
+        "..KJjjjjjjjjjjjjjjjjjjjjjjjjJK..",
+        "..KJjjjKKKKKjjjjjjjjKKKKKjjjJK..",
+        "..KJjjKuuKuuKjjjjjjKuuKuuKjjJK..",
+        "..KjjjjKKKKKKKKKKKKKKKKKKKKjjK..",
+        "...KJJJJJJJJJJJJJJJJJJJJJJJJK...",
+        "....KKKKKKKKKKKKKKKKKKKKKKKK....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ], { K, W, C, R: "#ff85bc", T: "#79d8f0", J: "#392e54", j: "#251d3a", u: "#130f22" });
+    }
+
+    if (id === "scoobert") {
+      return plotGrid([
+        "................................",
+        "................................",
+        ".....KKK................KKK.....",
+        "....KCCCK..............KCCCK....",
+        "....KCPCKK............KKCPCK....",
+        "...KCCPPCCKKKKKKKKKKKKCCPPCCK...",
+        "...KCCPPCCCppCCCCCCppCCCPPCCK...",
+        "...KCCPPCCCCppCCCCppCCCCPPCCK...",
+        "...KCCCCCCCCCCpCCpCCCCCCCCCCK...",
+        "...KCCCCCCCCCCppppCCCCCCCCCCK...",
+        "...KCCCCCCCCCCCCCCCCCCCCCCCCK...",
+        "..KCCCCCCCCCCCCCCCCCCCCCCCCCCK..",
+        "..KCCCCCCCCCCCCCCCCCCCCCCCCCCK..",
+        "..KCCCCCCKKKCCCCCCCCKKKCCCCCCK..",
+        "..KCCCCCKWWKKCCCCCCKKWWKCCCCCK..",
+        "..KCCCCCKKKWKCCCCCCKWKKKCCCCCK..",
+        "..KCCCCCKKKKKCCCCCCKKKKKCCCCCK..",
+        "..KCCBBCCCCCCCCppCCCCCCCCBBCCK..",
+        "..KCCCCCCCCCCCPPPPCCCCCCCCCCCK..",
+        "..KCCCCCCCCCCCCPPCCCCCCCCCCCCK..",
+        "..KCCssCCCCCKKCKKCKKCCCCCssCCK..",
+        "...KCCCCCCCCCCCCCCCKCCCCCCCCK...",
+        "....KCCCCCCCCCCCCCCCCCCCCCCK....",
+        ".....KKKCCCCCCCCCCCCCCCCKKK.....",
+        ".......KRRRRRRRRRRRRRRRRK.......",
+        "......KRRRRRRKKGGKKRRRRRRK......",
+        ".....KCCCCCKKGGWWGGKKCCCCCK.....",
+        "....KCCCCCCKGGKKKKGGKCCCCCCK....",
+        "....KCCCCCCCKGGGGGGKCCCCCCCK....",
+        "....KCCCCCCCCKKKKKKCCCCCCCCK....",
+        "................................",
+        "................................",
+      ], { K, W, C: "#fff1d0", p: "#f2a16b", P: "#ff9db0", B: "#ffb4bd", s: "#a8826e", R: "#e0566b", G });
+    }
+
+    if (id === "siren") {
+      return plotGrid([
+        "................................",
+        "................................",
+        ".......KKK............KKK.......",
+        "......KAAAK..........KAAAK......",
+        ".......KKK............KKK.......",
+        "........Ku............uK........",
+        ".........Ku..KKKKKK..uK.........",
+        "..........KKuuuuuuuuKK..........",
+        "........KKuuUUUUUUUUuuKK........",
+        ".......KuUWWWWWWWWWWUUuK........",
+        "......KuUUUuuuuuuuuuuUUuK.......",
+        "......KuUuuKKKKKKKKKKuuUK.......",
+        ".....KKuUKKTTTTTTTTTTKKuKK......",
+        "....KuuUKKTWWWWWWTTTTTKUuuK.....",
+        "....KuuUKKTWWTTTTTTTTTKUuuK.....",
+        "....KuuUKKTTTTTttttTTTKuuuK.....",
+        "....KuuUKKTTTTTTTTTTTTKUuuK.....",
+        ".....KKuUKKttttttttttKKuKK......",
+        "......KuUuuKKKKKKKKKKuuUK.......",
+        "......KuUUUUuuuuuuuuUUUuK.......",
+        ".......KuUUuKuKuKuKuUUuK........",
+        "........KKuUuKuKuKuKuKK.........",
+        "..........KKuuuuuuuuKK..........",
+        "........KKKKUUUUUUUUKKKK........",
+        "......KKuuuUUUUUUUUUUuuuKK......",
+        "....KKuuuuuGGGGGGGGGGuuuuuKK....",
+        "...KuuuuuuuGKKGKKGKKGuuuuuuuK...",
+        "...KuuuuuuuGGGGGGGGGGuuuuuuuK...",
+        "...KuuuuuuuuuuuuuuuuuuuuuuuuK...",
+        "...KuuuuuuuuuuuuuuuuuuuuuuuuK...",
+        "................................",
+        "................................",
+      ], { K, W, A: "#8ec5ff", U: "#7b89a1", u: "#343c4f", T: "#6eb6ff", t: "#376fb0", G: "#ffbd59" });
+    }
+
+    if (id === "vale") {
+      return plotGrid([
+        "................................",
+        "................................",
+        "..........KKKKKKKKKKKK..........",
+        "........KKJJJJJJJJJJJJKK........",
+        ".......KJJJJJJJJJJJJJJJJK.......",
+        "......KJJJJJJJJJJJJJJJJJJK......",
+        "......KJJJJJJJJJJJJJJJJJJK......",
+        "......KGGGGGGGGGGGGGGGGGGK......",
+        "....KKKKKKKKKKKKKKKKKKKKKKKK....",
+        "...KuuuuuuuuuuuuuuuuuuuuuuuuK...",
+        "....KKKKKKKSSSSSSSSSSKKKKKKK....",
+        "......KSSKKKKKKKKKKKKKKSSK......",
+        "......KSKGGGGWWGGGGGGGGKSK......",
+        "......KSKGGGGWGGGGGGGGGKSK......",
+        "......KSKggggggGGGGGGGGKSK......",
+        "......KSKKKKKKKKKKKKKKKKSK......",
+        "......KSSSSSSSSSSSSSSSSSSK......",
+        "......KSSsssssSSSSsssssSSK......",
+        "......KSSSSSSSSSSSSSSSSSSK......",
+        ".......KSSSSKKKKKKKKSSSSK.......",
+        ".......KSSSKSssssssSKSSSK.......",
+        "........KSSSSSSSSSSSSSSK........",
+        ".........KKKssssssssKKK.........",
+        "......KKJJJJKWWGGWWKJJJJKK......",
+        "....KKJJJJjjKWWGGWWKjjJJJJKK....",
+        "...KJJJJJjjjKWWGGWWKjjjJJJJJK...",
+        "...KJJJJjjjjKWWGGWWKjjjjJJJJK...",
+        "...KJJGJKjjjKWWGGWWKjjjKJJJJK...",
+        "...KJJJJjKKjKWWGGWWKjKKjJJJJK...",
+        "...KJJJJjjjjKWWGGWWKjjjjJJJJK...",
+        "................................",
+        "................................",
+      ], { K, W, S: "#dfd0c8", s: "#bdaaa2", J: "#393947", j: "#262632", u: "#181822", G: "#ffbd59", g: "#d9922b" });
+    }
+
+    if (id === "mute") {
+      return plotGrid([
+        "................................",
+        "..........KKKKKKKKKKKK..........",
+        ".........KJJJJJJJJJJJJK.........",
+        "........KJJJJJJJJJJJJJJK........",
+        ".......KJJJJJJJJJJJJJJJJK.......",
+        ".......KJJJJJJJJJJJJJJJJK.......",
+        ".......KCCCCCCCCCCCCCCCCK.......",
+        "...KKKKKKKKKKKKKKKKKKKKKKKKKK...",
+        "..KuuuuuuuuuuuuuuuuuuuuuuuuuuK..",
+        "...KKKKKKKKKKKKKKKKKKKKKKKKKK...",
+        "......KuuSSSSSSSSSSSSSSuuK......",
+        "......KSKKKKKKKKKKKKKKKKSK......",
+        "......KSKWWWWWCCCCWWWWWKSSK.....",
+        "......KSKWWWWCCCCCCWWWWKSSK.....",
+        "......KSKKKKKKKKKKKKKKKKSK......",
+        "......KSSSSSSSSSSSSSSSSSSK......",
+        "......KSSsssssSSSSsssssSSK......",
+        "......KSSSSSSSSSSSSSSSSSSK......",
+        ".......KSSSSKKKKKKKKSSSSK.......",
+        ".......KSSSSSSSSSSSSSSSSK.......",
+        "........KSSSSSSSSSSSSSSK........",
+        ".........KKKssssssssKKK.........",
+        "......KKJJJJKWWuuWWKJJJJKK......",
+        "....KKJJjjjjKWWuuWWKjjjjJJKK....",
+        "...KJJjjjjjjKWWuuWWKjjjjjjJJK...",
+        "...KJJjjjKjjKWWuuWWKjjKjjjJJK...",
+        "...KJJGjjKjjKWWuuWWKjjKjjJJJK...",
+        "...KJJjjjKjjKWWuuWWKjjKjjjJJK...",
+        "...KJJjjjjjjKWWuuWWKjjjjjjJJK...",
+        "...KJJjjjjjjKWWuuWWKjjjjjjJJK...",
+        "................................",
+        "................................",
+      ], { K, W, C: "#cfd5e2", S: "#d9cecb", s: "#b3a5a4", J: "#242636", j: "#171926", u: "#4d5366", G: "#ffd166" });
+    }
+
+    if (id === "hornblower") {
+      return plotGrid([
+        "................................",
+        ".............KKKKKK.............",
+        "............KWWWWWWK............",
+        "............KWWWWWWK............",
+        "..........KKKGGGGGGKKK..........",
+        "........KKGGGGGGGGGGGGKK........",
+        ".......KGGGGGggggggggGGGK.......",
+        "......KGGGGggggggggggggGGK......",
+        ".....KKGGGGGGGGGGGGGGGGGGKK.....",
+        ".....KGGGggggGGGGggggGGGGGK.....",
+        ".....KGGGGGGGGGGGGGGGGGGGGK.....",
+        "......KKKKKKKKKKKKKKKKKKKK......",
+        "......KSSCSSSSSSSSSSSSCSSK......",
+        "......KSSsKKSSSSSSSSKKsSSK......",
+        "......KSSKWKSSSSSSSSKWKSSK......",
+        "......KSSKKKSSSSSSSSKKKSSK......",
+        ".....KCCCBBBBSSssSSBBBBCCCK.....",
+        ".....KCCCCCCCCCCCCCCCCCCCCK.....",
+        ".....KCCCCCCCWWWWWWCCCCCCCK.....",
+        ".....KCCCCCCCKKKKKKCCCCCCCK.....",
+        "......KCCCCCCCCCCCCCCCCCCK......",
+        ".......KCCCCCCCCCCCCCCCCK.......",
+        "........KKCCCCCCCCCCCCKK........",
+        "......KKJKKCCCCCCCCCCKKJKK..KKK.",
+        "....KKJJJJKRRRRRRRRRRKJJJJKGGGGK",
+        "...KJJJJJJKRRRRRRRRRRKJJJJKGWWGK",
+        "...KJJJJJJJKKKKKKKKKKJJJJJKKGGK.",
+        "...KJJJJJJJJJJJJJJJJJJJJJKKGGK..",
+        "...KJJJJjjjjJJJJJJJJjjjjKGGKK...",
+        "...KJJJJjjjjJJJJJJJJjjjjGGK.....",
+        "................................",
+        "................................",
+      ], { K, W, C: "#f0d49e", S: "#eab088", s: "#cf8f69", B: "#e88b98", G: "#ffd166", g: "#d99d3b", J: "#2d4c66", j: "#1d354a", R: "#e05b5b" });
+    }
+
+    if (id === "fizz") {
+      return plotGrid([
+        "................................",
+        "................................",
+        "..........KKKKKKKKKKKK..........",
+        "........KKWWWWWWWWWWWWKK........",
+        ".......KWWWWWWGGGGWWWWWWK.......",
+        "......KWWWWWWGWWWWGWWWWWWK......",
+        "......KWWWWWWGGGGGGWWWWWWK......",
+        ".....KKttttttttttttttttttKK.....",
+        ".....KttttttttttttttttttttK.....",
+        "....KKKKKKKKKKKKKKKKKKKKKKKK....",
+        "...KuuuuuuuuuuuuuuuuuuuuuuuuK...",
+        "....KKKHHHKKKKKKKKKKKKHHHKKK....",
+        ".....KHHSSSSSSSSSSSSSSSSHHK.....",
+        ".....KHSSSSSSSSSSSSSSSSSSHK.....",
+        ".....KKTTTTTTKKKKKKTTTTTTKK.....",
+        "....KttTWWTttKSSSSKttTWWTttK....",
+        "....KttTTTTttKKKKKKttTTTTttK....",
+        "....KttTTTTttKSSSSKttTTTTttK....",
+        ".....KKttttKKSSSSSSKKttttKK.....",
+        ".....KSSBBSSSSssssSSSSBBSSK.....",
+        "......KSSSSSSSSSSSSSSSSSSK......",
+        ".......KSSSSKKCCCCKKSSSSK.......",
+        "........KSSSSKKKKKKSSSSK........",
+        ".........KKKssssssssKKK.........",
+        "......KKTTGGGGKWWKGGGGTTKK......",
+        "....KKTTTTTGGGKWWKGGGTTTTTKK....",
+        "...KTTTTTTTGGKWWWWKGTTTTTTTK....",
+        "...KTTTTTTTtGKWWWWKGtTTTTTTK....",
+        "...KTTTTTTttKWWWWWWKttTTTTTK....",
+        "...KTTTTTTttKWWWWWWKttTTTTTK....",
+        "................................",
+        "................................",
+      ], { K, W, C: "#fff5de", S: "#f1be96", s: "#d69d75", B: "#ff90a6", H: "#6e4631", G: "#ffd166", T: "#2fc0b8", t: "#1d5d6e", u: "#13293d" });
+    }
+
+    if (id === "dj") {
+      return plotGrid([
+        "................................",
+        "................................",
+        "..........KKKKKKKKKKKK..........",
+        "........KKAAAAAAAAAAAAKK........",
+        ".......KAAKKKKKKKKKKKKAAK.......",
+        "......KAKKHHHHHHHHHHHHKKAK......",
+        ".....KAKHHAAHHHHHHHHHHHHHKAK....",
+        ".....KAKHAAAHHHHHHHHHHHHHKAK....",
+        "....KAKKHHHHHHHHHHHHHHHHHHKKAK..",
+        "...KAAKHHHSSHHSSSSHHSSHHHHKAAK..",
+        "...KAAKHSSSSSSSSSSSSSSSSSSHKAAK.",
+        "..KAWAKHSSSSSSSSSSSSSSSSSSHKAWAK",
+        "..KAAAKHSSKKSSSSSSSSKKSSSHKAAAK.",
+        "..KAAAKHSSKWKSSSSSSKWKSSSHKAAAK.",
+        "..KAAAKHSSKKKSSSSSSKKKSSSHKAAAK.",
+        "..KAAAKHSSBBSSSSSSSSBBSSSHKAAAK.",
+        "..KaaAKHSSSSSSSSSSSSSSSSSSHKaaAK",
+        "...KKKHSSSSSKKKKKKKKSSSSSSSHKKK.",
+        "....KKHSSSSSKRRRRRRKSSSSSSSHKK..",
+        ".....KKHSSSSKKKKKKKKSSSSSSHKK...",
+        "....KK.KHSSSSSSSSSSSSSSSSHK.....",
+        "....KAAKKKSSssssssssSSSSKK......",
+        ".....KKJJJKKAAAAAAAAAKKJJJKK....",
+        "...KKJJJJJJJKCCCCCCCKJJJJJJJKK..",
+        "..KJJJJJJjjjKCCCCCCCKjjjJJJJJJK.",
+        "..KJJJJJjjjjKCCCCCCCKjjjjJJJJJK.",
+        "..KJJJJjjjjjKCCCCCCCKjjjjjJJJJK.",
+        "..KJJJjjjjjjKCCCCCCCKjjjjjjJJJK.",
+        "..KJJJjjjjjjKCCCCCCCKjjjjjjJJJK.",
+        "................................",
+        "................................",
+        "................................",
+      ], { K, W, C: "#fbf0d9", S: "#ffd8b8", s: "#eba98a", B: "#ff8fa8", R: "#d84f6f", H: "#2a1b42", A: "#ff85bc", a: "#c94c87", J: "#4b2d68", j: "#2f1b45" });
+    }
+
+    // Default friendly `crew` portrait dynamically tinted with NPC's accent color!
+    return plotGrid([
+      "................................",
+      "................................",
+      "..........KKKKKKKKKKKK..........",
+      "........KKAAAAAAAAAAAAKK........",
+      ".......KAAKKKKKKKKKKKKAAK.......",
+      "......KAKKHHHHHHHHHHHHKKAK......",
+      ".....KAKHHHHHHHHHHHHHHHHHKAK....",
+      ".....KAKHHHHHHHHHHHHHHHHHKAK....",
+      "....KAKKHHHHHHHHHHHHHHHHHHKKAK..",
+      "...KAAKHHHSSHHSSSSHHSSHHHHKAAK..",
+      "...KAAKHSSSSSSSSSSSSSSSSSSHKAAK.",
+      "..KAWAKHSSSSSSSSSSSSSSSSSSHKAWAK",
+      "..KAAAKHSSKKSSSSSSSSKKSSSHKAAAK.",
+      "..KAAAKHSSKWKSSSSSSKWKSSSHKAAAK.",
+      "..KAAAKHSSKKKSSSSSSKKKSSSHKAAAK.",
+      "..KAAAKHSSBBSSSSSSSSBBSSSHKAAAK.",
+      "..KaaAKHSSSSSSSSSSSSSSSSSSHKaaAK",
+      "...KKKHSSSSSSKKKKKKSSSSSSSSHKKK.",
+      "....KKHSSSSSSSSSSSSSSSSSSSSHKK..",
+      ".....KKHSSSSSSSSSSSSSSSSSSHKK...",
+      "......KKHSSssssssssssssSSHKK....",
+      ".......KKKAAAAAAAAAAAAAAKKK.....",
+      "......KKJJKKAAAAAAAAAAAAKKJJKK..",
+      "....KKJJJJJJKAAAAAAAAAKJJJJJJJK.",
+      "...KJJJJJJjjKWWWWWWWWWKjjJJJJJK.",
+      "...KJJJJJjjjKWWWWWWWWWKjjjJJJJK.",
+      "...KJJJJjjjjKWWWWWWWWWKjjjjJJJK.",
+      "...KJJJjjjjjKWWWWWWWWWKjjjjjJJK.",
+      "...KJJJjjjjjKWWWWWWWWWKjjjjjJJK.",
+      "................................",
+      "................................",
+      "................................",
+    ], { K, W, S: "#ffd8b8", s: "#eba98a", B: "#ff9ab0", H: "#3b242c", A, a, J: "#32445c", j: "#202c3d" });
   }
 
   const sprites = new Map();
@@ -736,7 +1041,7 @@
   }
   window.CityArt = {
     skyline, stone, building,
-    portrait: (id) => cached("port:" + id, () => portrait(id)),
+    portrait: (id, accent) => cached("px32:" + id + ":" + (accent || ""), () => portrait(id, accent)),
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
     landmark:(kind, color) => cached(kind+color, () => landmark(kind, color)),
     receiver:color => cached("radio"+color,()=>receiver(color)),

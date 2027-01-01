@@ -52,9 +52,9 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 
 ## Pirate Radio City
 
-`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 14,100 × 8,200 map includes ten interiors, eight islands, 12 subway stations and six ferry stops.
+`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 16,600 × 9,700 map includes 11 interiors, eight harbor islands, 14 subway stations and six ferry stops, bordered by the `Ironcrag Peaks` mountains to the west, `Mirror Lake` in the northwest, a `North Shore` coastline and the open `Northeast Ocean`.
 
-- `city-expansion.js` adds the east districts, the west district expansion (`Saltglass Wharf` and sandy `Driftwood Cove` with `Shell Arcade`), islands, ferry stops and field records.
+- `city-expansion.js` adds the east districts, the west district expansion (`Saltglass Wharf` and sandy `Driftwood Cove` with `Shell Arcade`), `Mirror Lake` (with `Lake Boathouse`), `Ironcrag Foothills`, `North Shore`, islands, ferry stops and field records.
 - `city-map.js` draws the local map and the atlas from the same map data.
 - `city-challenges.js` defines the night bus route and the buoy gates.
 - `city-bureau.js` adds Dead Air Bureau Act 1: roaming patrol units (`CLERK VALE`, `SIREN-4`) distracted by the horn (`H`), nine taggable `QUIET HOURS` posters raising the live listener readout, the Atlas Clue Board tab, and the `INSPECTOR MUTE` call-and-response Signal Clash finale.

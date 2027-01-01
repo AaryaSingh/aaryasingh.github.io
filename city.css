@@ -102,6 +102,33 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   text-overflow: ellipsis;
 }
 
+.back-chip {
+  padding: 5px 11px;
+  font-size: 13px;
+  line-height: 1;
+}
+#fps-chip { margin-right: 222px; }
+.minimap-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.minimap-actions .chip {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 4px 6px;
+  font-size: 9.5px;
+}
+.help-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.help-stats .chip {
+  font-size: 9.5px;
+  padding: 4px 8px;
+}
 .link-chip:hover, .btn-chip:hover {
   border-color: var(--pink);
 }
@@ -276,11 +303,10 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   width: 64px;
   height: 64px;
   align-self: center;
-  padding: 2px;
-  background: #0d0a1a;
-  border: 2px solid var(--dlg-c);
-  border-radius: 12px;
-  box-shadow: 0 0 14px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: transparent;
+  border: none;
+  padding: 0;
+  filter: drop-shadow(0 3px 0 rgba(10, 6, 22, 0.72));
 }
 .dialogue-portrait {
   display: block;
@@ -288,7 +314,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  background: #17142a;
+  background: transparent;
 }
 .dialogue-live-dot {
   position: absolute;
@@ -302,13 +328,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   box-shadow: 0 0 6px var(--dlg-c);
 }
 .tuner-portrait {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  border: 1px solid rgba(249, 240, 219, 0.35);
-  background: #17142a;
+  background: transparent;
+  filter: drop-shadow(0 2px 0 rgba(10, 6, 22, 0.75));
 }
 .dialogue-body {
   min-width: 0;
@@ -472,7 +498,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 /* Status toast */
 .toast {
   position: fixed;
-  top: 50px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   max-width: min(380px, calc(100% - 24px));
@@ -493,7 +519,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 /* Minimap */
 .minimap-wrap {
   position: fixed;
-  top: 56px;
+  top: 12px;
   right: 12px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1050,10 +1076,11 @@ h2 {
 
 /* Responsive */
 @media (max-width: 1060px) {
-  .topbar, .topbar-left, .topbar-right { flex-wrap: wrap; }
-  .quest-chip, .minimap-wrap, .help-pop { top: 88px; }
-  .quest-chip { max-width: min(275px, calc(100vw - 24px)); }
-  .toast { top: 90px; }
+  .topbar, .topbar-left, .topbar-right { flex-wrap: nowrap; }
+  .quest-chip { top: 48px; max-width: min(295px, calc(100vw - 24px)); }
+  .minimap-wrap { top: 12px; }
+  .help-pop { top: 52px; }
+  .toast { top: 48px; }
 }
 @media (max-width: 680px) {
   .deck-brand { display: none; }
@@ -1086,7 +1113,7 @@ h2 {
   .prompt { left: 118px; right: 90px; transform: none; text-align: center; }
   .prompt-btn { max-width: 100%; font-size: 10px; padding: 7px; gap: 4px; }
   .dialogue { bottom: 185px; padding: 10px 12px 11px; gap: 10px; }
-  .dialogue-portrait-wrap { flex: 0 0 50px; width: 50px; height: 50px; }
+  .dialogue-portrait-wrap { flex: 0 0 64px; width: 64px; height: 64px; }
   .dialogue p { font-size: 13px; }
   .dialogue-hint { display: none; }
 }

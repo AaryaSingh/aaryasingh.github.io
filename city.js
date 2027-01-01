@@ -378,21 +378,23 @@
     if (s.includes("MUTE")) return "mute";
     if (s.includes("STATIC")) return "dj";
     if (s.includes("HORNBLOWER")) return "hornblower";
+    if (s.includes("FIZZ")) return "fizz";
     if (s.includes("SCOOBERT")) return "scoobert";
+    if (s.includes("ARCHIVE") || s.includes("WORKROOM") || s.includes("DISPATCH") || s.includes("EXCHANGE") || s.includes("LEDGER") || s.includes("GROOVE") || s.includes("PRESS") || s.includes("ARCADE") || s.includes("WHARF") || s.includes("STAGE") || s.includes("ARCH") || s.includes("GATE") || s.includes("BEACON") || s.includes("STEPS") || s.includes("GLASSHOUSE") || s.includes("GARDEN") || s.includes("COURT") || s.includes("LOOKOUT")) return "archive";
     return "crew";
   }
   function dialogueMeta(speaker, pid) {
     const s = String(speaker || "").toUpperCase();
-    if (pid === "mute")       return { color: "#d8dce6", role: "INSPECTOR · BUREAU HQ" };
+    if (pid === "mute")       return { color: "#e2e6f0", role: "INSPECTOR · BUREAU HQ" };
     if (pid === "vale")       return { color: "#ffbd59", role: "ENFORCEMENT · BUREAU" };
-    if (pid === "siren")      return { color: "#a9c5ff", role: "HARBOR SWEEP · BUREAU" };
+    if (pid === "siren")      return { color: "#8ec5ff", role: "HARBOR SWEEP · BUREAU" };
     if (pid === "dj")         return { color: "#ff85bc", role: "00.00 FM · HOST" };
     if (pid === "hornblower") return { color: "#ffd166", role: "BELL ISLE · KEEPER" };
+    if (pid === "fizz")       return { color: "#5ce1d6", role: "DRIFTWOOD · CAPTAIN" };
     if (pid === "scoobert")   return { color: "#f5b17c", role: "PLAZA · MASCOT" };
-    if (s.includes("ARCHIVE") || s.includes("WORKROOM") || s.includes("DISPATCH") || s.includes("EXCHANGE") || s.includes("LEDGER") || s.includes("VINYL") || s.includes("GROOVE")) {
-      return { color: "#81ded8", role: "FIELD ARCHIVE" };
-    }
-    return { color: "#8ee6a8", role: "CITY SIGNAL" };
+    if (pid === "archive")    return { color: "#81ded8", role: "FIELD ARCHIVE" };
+    const npc = NPCS.find((n) => n.name.toUpperCase() === s);
+    return { color: npc?.color || "#8ee6a8", role: "CITY SIGNAL" };
   }
   function dismissDialogue() {
     dialogueTimer = 0;
@@ -407,8 +409,8 @@
     el.classList.toggle("bureau-voice", isBureau);
     el.style.setProperty("--dlg-c", meta.color);
     if (dialoguePortraitCtx && window.CityArt?.portrait) {
-      dialoguePortraitCtx.clearRect(0, 0, 48, 48);
-      dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid), 0, 0);
+      dialoguePortraitCtx.clearRect(0, 0, 32, 32);
+      dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid, meta.color), 0, 0, 32, 32);
     }
     $("dialogue-speaker").textContent = speaker;
     $("dialogue-role").textContent = meta.role;
@@ -735,8 +737,8 @@
     const card = document.querySelector(".tuner-card");
     if (card) { card.classList.add("clash-mode"); card.classList.remove("enemy-turn"); }
     if (tunerPortraitCtx && window.CityArt?.portrait) {
-      tunerPortraitCtx.clearRect(0, 0, 48, 48);
-      tunerPortraitCtx.drawImage(window.CityArt.portrait("mute"), 0, 0);
+      tunerPortraitCtx.clearRect(0, 0, 32, 32);
+      tunerPortraitCtx.drawImage(window.CityArt.portrait("mute"), 0, 0, 32, 32);
     }
     $("tuner-portrait").hidden = false;
     $("prompt").hidden = true; $("dialogue").hidden = true; $("tuner-overlay").hidden = false;
@@ -1600,8 +1602,10 @@
         audio.fx("horn");
       }
       c.x += c.dir * effSpeed * dt;
-      if (c.dir > 0 && c.x > WORLD.w + 150) c.x = -150;
-      if (c.dir < 0 && c.x < -150) c.x = WORLD.w + 150;
+      const minCarX = c.y < 1640 ? -120 : (WORLD.MOUNTAIN_X || -1760) + 60;
+      const maxCarX = c.y < (WORLD.NE_OCEAN_Y || 720) ? (WORLD.NE_OCEAN_X || 9520) - 24 : WORLD.w + 150;
+      if (c.dir > 0 && c.x > maxCarX) c.x = minCarX;
+      if (c.dir < 0 && c.x < minCarX) c.x = maxCarX;
 
       // Bumper collision knockback (pushes safely perpendicular out of lane!)
       if (!activeInterior && inMotion && vehicle !== "boat" && player.bumpCooldown <= 0 &&
@@ -1797,7 +1801,7 @@
       playerBoat.x += Math.cos(playerBoat.angle) * playerBoat.speed * dt;
       playerBoat.y += Math.sin(playerBoat.angle) * playerBoat.speed * dt;
       // Keep boat strictly inside navigable harbor water (glides under all 5 bridges!)
-      playerBoat.x = Math.max(48, Math.min(WORLD.w - 48, playerBoat.x));
+      playerBoat.x = Math.max((WORLD.minX || 0) + 48, Math.min(WORLD.w - 48, playerBoat.x));
       playerBoat.y = Math.max(CANAL_Y + 26, Math.min(WORLD.h - 32, playerBoat.y));
       const dockBoxes = [
         { x: PIER.x - 16, y: PIER.y, w: PIER.w + 32, h: PIER.h + 14 },
@@ -1978,10 +1982,11 @@
       const zoom = cameraZoom();
       const halfW = vw / (2*zoom), halfH = vh / (2*zoom);
       const lead = vehicle ? 0 : Math.min(64,halfH*.18);
-      const tx = Math.max(halfW-35, Math.min(WORLD.w-halfW+35, player.x+lookX));
-      const ty = Math.max(halfH-66, Math.min(WORLD.h-halfH+80, player.y+lookY-lead));
-      cam.x += ((WORLD.w < halfW*2 ? WORLD.w*.5 : tx)-cam.x)*Math.min(1,dt*7);
-      cam.y += ((WORLD.h < halfH*2 ? WORLD.h*.5 : ty)-cam.y)*Math.min(1,dt*7);
+      const minWX = WORLD.minX || 0, minWY = WORLD.minY || 0;
+      const tx = Math.max(minWX + halfW - 35, Math.min(WORLD.w - halfW + 35, player.x + lookX));
+      const ty = Math.max(minWY + halfH - 66, Math.min(WORLD.h - halfH + 80, player.y + lookY - lead));
+      cam.x += (((WORLD.w - minWX) < halfW * 2 ? (minWX + WORLD.w) * 0.5 : tx) - cam.x) * Math.min(1, dt * 7);
+      cam.y += (((WORLD.h - minWY) < halfH * 2 ? (minWY + WORLD.h) * 0.5 : ty) - cam.y) * Math.min(1, dt * 7);
     }
 
     for (const ref of stemSlotRefs) {
@@ -2060,10 +2065,10 @@
     ctx.translate(-cam.x, -cam.y);
     const challengeBounds = challenge ? { minX, maxX, minY, maxY } : null;
 
-    // BAND 1: LRU chunk-cached ground tiles with +1px overlap bleed (zero hairline seams!)
-    const cx0 = Math.max(0, Math.floor(minX / CHUNK));
+    // BAND 1: LRU chunk-cached ground tiles (supports negative minX/minY!)
+    const cx0 = Math.max(Math.floor((WORLD.minX || 0) / CHUNK), Math.floor(minX / CHUNK));
     const cx1 = Math.min(Math.floor((WORLD.w - 1) / CHUNK), Math.floor(maxX / CHUNK));
-    const cy0 = Math.max(0, Math.floor(minY / CHUNK));
+    const cy0 = Math.max(Math.floor((WORLD.minY || 0) / CHUNK), Math.floor(minY / CHUNK));
     const cy1 = Math.min(Math.floor((WORLD.h - 1) / CHUNK), Math.floor(maxY / CHUNK));
     let bakesLeft = 2;
     for (let cy = cy0; cy <= cy1; cy++) {
@@ -2262,12 +2267,46 @@
       ctx.strokeStyle = gfx.rgba(rp.color, rp.alpha * (1 - rp.r / rp.maxR)); ctx.lineWidth = 1.8; ctx.stroke();
     }
 
+    // Charming HD-2D Metro / Subway station entrances (arched neon canopy, M emblem, descending tiled steps, iron rails & globe lamps!)
     for (const p of SUBWAY_PORTALS) {
-      if (p.x + 50 < minX || p.x - 50 > maxX || p.y + 50 < minY || p.y - 50 > maxY) continue;
-      ctx.fillStyle = "#0b0e18"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = p.color; ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-      ctx.textAlign = "center"; ctx.fillText("METRO", p.x, p.y + 3);
+      if (p.x + 64 < minX || p.x - 64 > maxX || p.y + 64 < minY || p.y - 68 > maxY) continue;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      // Contact shadow + concrete apron surround
+      ctx.fillStyle = "rgba(8,6,18,0.52)"; ctx.fillRect(-30, -24, 62, 54);
+      ctx.fillStyle = "#3f3b54"; ctx.fillRect(-28, -22, 56, 48);
+      ctx.fillStyle = "#5a5572"; ctx.fillRect(-28, -22, 56, 3);
+      // Dark stairwell recess + descending concrete step treads!
+      ctx.fillStyle = "#090b14"; ctx.fillRect(-20, -14, 40, 36);
+      for (let s = 0; s < 5; s++) {
+        const sy = -12 + s * 6;
+        ctx.fillStyle = s === 0 ? "#383e56" : s === 1 ? "#2b3044" : s === 2 ? "#1e2234" : "#131624";
+        ctx.fillRect(-18, sy, 36, 4);
+      }
+      // Subtle glow radiating upward out of the underground platform
+      ctx.fillStyle = gfx.rgba(p.color, 0.16 + kick * 0.08);
+      ctx.fillRect(-16, -12, 32, 16);
+      // Flanking wrought-iron stair railings
+      ctx.fillStyle = "#8a92a8";
+      ctx.fillRect(-22, -16, 4, 38); ctx.fillRect(18, -16, 4, 38);
+      ctx.fillStyle = "#d8dce8";
+      ctx.fillRect(-22, -16, 4, 2); ctx.fillRect(18, -16, 4, 2);
+      // Tall arched canopy signboard above the stairwell entrance!
+      ctx.fillStyle = "#161326"; ctx.fillRect(-26, -42, 52, 24);
+      ctx.fillStyle = "#26213d"; ctx.fillRect(-24, -40, 48, 20);
+      ctx.fillStyle = p.color; ctx.fillRect(-26, -43, 52, 3);
+      // Support posts & twin warm globe entrance lamps
+      ctx.fillStyle = "#1c182c"; ctx.fillRect(-25, -20, 4, 18); ctx.fillRect(21, -20, 4, 18);
+      ctx.fillStyle = "#ffe6a6"; ctx.beginPath(); ctx.arc(-23, -18, 3.5, 0, Math.PI * 2); ctx.arc(23, -18, 3.5, 0, Math.PI * 2); ctx.fill();
+      // Rounded M emblem disc + crisp METRO marquee
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(-13, -30, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#141022";
+      ctx.font = "700 9px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.textAlign = "center"; ctx.fillText("M", -13, -27);
+      ctx.fillStyle = "#fff5de";
+      ctx.font = "700 7.5px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.fillText("METRO", 9, -27.5);
+      ctx.restore();
     }
 
     for (const d of STEM_DISTRICTS) {
@@ -3068,12 +3107,12 @@
   }
 
   function renderCanalWater(now, kick, minX, maxX, minY, maxY) {
-    const wx0 = Math.max(0, minX), wx1 = Math.min(WORLD.w, maxX);
+    const wx0 = Math.max(WORLD.minX || 0, minX), wx1 = Math.min(WORLD.w, maxX);
     ctx.fillStyle = "rgba(121, 216, 240, 0.14)";
     ctx.fillRect(wx0, CANAL_Y + 4, wx1 - wx0, 3 + Math.sin(now * 2) * 1.5);
     ctx.fillStyle = "rgba(121, 216, 240, 0.06)";
     ctx.fillRect(wx0, CANAL_Y + 12, wx1 - wx0, 4 + Math.cos(now * 1.6) * 2);
-    const xStart = Math.max(0, Math.floor(minX / 96) * 96), xEnd = Math.min(WORLD.w, maxX + 96);
+    const xStart = Math.max(WORLD.minX || 0, Math.floor(minX / 96) * 96), xEnd = Math.min(WORLD.w, maxX + 96);
     const colors = ["#ff85bc", "#79d8f0", "#f5b17c", "#91adff", "#d4ee91"];
     const firstStripe = Math.max(0, Math.ceil((minY - CANAL_Y - 34) / 140));
     const lastStripe = Math.min(Math.floor((WORLD.h - CANAL_Y - 48) / 140),
@@ -3387,7 +3426,7 @@
 
   function renderAtlas() {
     const selected = atlasMarkers.find((marker) => marker.id === atlasDestination.value);
-    const width = atlasZoom ? WORLD.w / 1.75 : WORLD.w;
+    const width = atlasZoom ? (WORLD.w - (WORLD.minX || 0)) / 1.75 : (WORLD.w - (WORLD.minX || 0));
     const view = cityMap.view(atlasCanvas, selected || player, width);
     atlasHits = cityMap.draw(atlasCanvas, view, {
       player, waypoint, markers: atlasMarkers, atlas: true, filter: $("atlas-layer").value,

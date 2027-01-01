@@ -7,31 +7,23 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="city.css?v=20270101a">
+<link rel="stylesheet" href="city.css?v=20270101g">
 </head>
 <body>
 <div class="app" id="app">
   <canvas id="world" aria-label="Pirate Radio City open world map"></canvas>
 
-  <!-- Minimal top bar -->
+  <!-- Ultra-clean minimal top row: back arrow + current location -->
   <header class="topbar" id="topbar" hidden>
     <div class="topbar-left">
-      <a class="chip link-chip" href="mixtape.html" title="Back to Midnight Mixtape">← 00.00 FM</a>
+      <a class="chip link-chip back-chip" href="mixtape.html" title="Back to Midnight Mixtape" aria-label="Back to Midnight Mixtape">←</a>
       <span class="chip district-chip" id="district-label">
         <i class="dot" id="district-dot"></i>
         <span id="district-name">00.00 FM Plaza</span>
       </span>
-      <span class="chip mono-chip" id="tape-chip" title="Tower-linked overdub tapes">0/6 TAPES</span>
-      <span class="chip mono-chip" id="listener-chip" title="Active listeners tuning into 00.00 FM">120 LIVE</span>
     </div>
     <div class="topbar-right">
       <span class="chip mono-chip" id="fps-chip" hidden>60 FPS</span>
-      <span class="chip mono-chip" id="clock-chip">120 BPM · 0/6</span>
-      <button type="button" class="chip btn-chip" id="victory-btn" hidden title="Toggle Victory Gate brass-anthem arrangement">VICTORY</button>
-      <button type="button" class="chip btn-chip" id="chord-btn" hidden title="Toggle Side C harmonic shimmer">SIDE C</button>
-      <button type="button" class="chip btn-chip" id="map-btn" aria-haspopup="dialog" title="Open the atlas (M)">Map</button>
-      <button type="button" class="chip btn-chip" id="mute-btn" aria-pressed="false" title="Mute audio (V)">Sound on</button>
-      <button type="button" class="chip btn-chip" id="help-btn" aria-expanded="false" title="Controls & performance">?</button>
     </div>
   </header>
 
@@ -66,11 +58,10 @@
     </button>
   </div>
 
-  <!-- NPC speech card with crisp beveled radio frame & pixel portrait bust -->
+  <!-- NPC speech card with crisp beveled radio frame & transparent 32x32 pixel portrait -->
   <div class="dialogue" id="dialogue" hidden aria-live="polite" role="button" tabindex="-1" title="Click or press Esc to dismiss">
     <div class="dialogue-portrait-wrap">
-      <canvas id="dialogue-portrait" class="dialogue-portrait" width="48" height="48" aria-hidden="true"></canvas>
-      <span class="dialogue-live-dot" aria-hidden="true"></span>
+      <canvas id="dialogue-portrait" class="dialogue-portrait" width="32" height="32" aria-hidden="true"></canvas>
     </div>
     <div class="dialogue-body">
       <div class="dialogue-head">
@@ -98,6 +89,11 @@
       <span class="minimap-label"><span>↑ N</span><span id="radar-destination">Open map</span></span>
     </button>
     <p class="minimap-cap"><span id="minimap-count">0/6</span> relays · <span id="minimap-tapes">0/6</span> tapes</p>
+    <div class="minimap-actions">
+      <button type="button" class="chip btn-chip" id="map-btn" aria-haspopup="dialog" title="Open the atlas (M)">Map</button>
+      <button type="button" class="chip btn-chip" id="mute-btn" aria-pressed="false" title="Mute audio (V)">Sound on</button>
+      <button type="button" class="chip btn-chip" id="help-btn" aria-expanded="false" title="Controls, stats & settings">?</button>
+    </div>
   </aside>
 
   <dialog class="city-dialog atlas" id="atlas" aria-labelledby="atlas-title">
@@ -171,8 +167,17 @@
   <!-- Help & settings popover -->
   <aside class="help-pop" id="help-pop" hidden aria-label="Controls and settings">
     <div class="help-head">
-      <strong>Controls and graphics</strong>
+      <strong>Controls and stats</strong>
       <button type="button" class="mini-close" id="help-close" aria-label="Close help">×</button>
+    </div>
+    <div class="help-stats">
+      <span class="chip mono-chip" id="clock-chip">120 BPM · 0/6</span>
+      <span class="chip mono-chip" id="tape-chip" title="Tower-linked overdub tapes">0/6 TAPES</span>
+      <span class="chip mono-chip" id="listener-chip" title="Active listeners tuning into 00.00 FM">120 LIVE</span>
+    </div>
+    <div class="help-actions">
+      <button type="button" id="victory-btn" hidden title="Toggle Victory Gate brass-anthem arrangement">VICTORY</button>
+      <button type="button" id="chord-btn" hidden title="Toggle Side C harmonic shimmer">SIDE C</button>
     </div>
     <ul class="help-list touch-guide">
       <li>Use the joystick to move or steer.</li>
@@ -243,7 +248,7 @@
     <div class="tuner-card">
       <div class="tuner-head">
         <div class="tuner-title-row">
-          <canvas id="tuner-portrait" class="tuner-portrait" width="48" height="48" hidden aria-hidden="true"></canvas>
+          <canvas id="tuner-portrait" class="tuner-portrait" width="32" height="32" hidden aria-hidden="true"></canvas>
           <div>
             <p class="eyebrow" id="tuner-district">SIGNAL RELAY</p>
             <h2 id="tuner-title">Tuning…</h2>
@@ -289,14 +294,14 @@
   </section>
 </div>
 
-<script src="city-audio.js?v=20270101a" defer></script>
-<script src="city-expansion.js?v=20270101a" defer></script>
-<script src="city-world.js?v=20270101a" defer></script>
-<script src="city-art.js?v=20270101a" defer></script>
-<script src="city-graphics.js?v=20270101a" defer></script>
-<script src="city-map.js?v=20270101a" defer></script>
-<script src="city-challenges.js?v=20270101a" defer></script>
-<script src="city-bureau.js?v=20270101a" defer></script>
-<script src="city.js?v=20270101a" defer></script>
+<script src="city-audio.js?v=20270101g" defer></script>
+<script src="city-expansion.js?v=20270101g" defer></script>
+<script src="city-world.js?v=20270101g" defer></script>
+<script src="city-art.js?v=20270101g" defer></script>
+<script src="city-graphics.js?v=20270101g" defer></script>
+<script src="city-map.js?v=20270101g" defer></script>
+<script src="city-challenges.js?v=20270101g" defer></script>
+<script src="city-bureau.js?v=20270101g" defer></script>
+<script src="city.js?v=20270101g" defer></script>
 </body>
 </html>

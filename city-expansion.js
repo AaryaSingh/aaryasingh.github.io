@@ -6,19 +6,50 @@ window.expandPirateCity = function expandPirateCity(world) {
     BUILDINGS, TREES, LAMPS, BENCHES, STRING_LIGHTS, PROPS, NPCS, LANDMARKS, ISLANDS,
     SUBWAY_PORTALS, BOATS, INTERIORS } = world;
   const oldWidth = WORLD.w;
+  WORLD.minX = -2500;
+  WORLD.minY = -1500;
   WORLD.w = 14100;
   WORLD.h = 8200;
 
-  // Eastbound streets continue across the former edge of the map.
+  // Regional geography constants shared across collisions, chunks, and map renderer
+  const NORTH_SHORE_Y = -360;
+  const NE_OCEAN_X = 9520;
+  const NE_OCEAN_Y = 720;
+  const MOUNTAIN_X = -1760;
+  const LAKE = {
+    x: -1580, y: 260, w: 1380, h: 1200,
+    islet: { x: -1040, y: 740, w: 300, h: 240 },
+    bridgeY: 825, bridgeH: 76,
+  };
+  world.NORTH_SHORE_Y = NORTH_SHORE_Y;
+  world.NE_OCEAN_X = NE_OCEAN_X;
+  world.NE_OCEAN_Y = NE_OCEAN_Y;
+  world.MOUNTAIN_X = MOUNTAIN_X;
+  world.LAKE = LAKE;
+
+  // Eastbound streets continue east; northernmost avenue clips before NE Ocean!
   for (const road of ROADS) {
-    if (road.orient === "h" && road.x === 0 && road.w === oldWidth) road.w = WORLD.w;
+    if (road.orient === "h" && road.x === 0 && road.w === oldWidth) {
+      if (road.y === 580) {
+        road.x = -140; road.w = NE_OCEAN_X + 140; // ends cleanly at NE Ocean shoreline!
+      } else if (road.y >= 1640) {
+        road.x = MOUNTAIN_X + 40; road.w = WORLD.w - (MOUNTAIN_X + 40);
+      } else {
+        road.w = WORLD.w;
+      }
+    }
   }
   const boardwalk = PLAZAS.find((p) => p.style === "promenade");
   boardwalk.w = WORLD.w - 480;
-  for (const x of [9330, 11510, 13790]) {
-    ROADS.push({ x, y: 0, w: 116, h: CANAL_Y, orient: "v", name: "EAST LINK" });
-    STAIRS.push({ x, y: RIDGE_Y - 12, w: 116, h: RIDGE_H + 24 });
-  }
+  // Link avenues cleanly without running into the Northeast Ocean
+  ROADS.push({ x: 9330, y: NORTH_SHORE_Y + 80, w: 116, h: CANAL_Y - (NORTH_SHORE_Y + 80), orient: "v", name: "EAST LINK" });
+  STAIRS.push({ x: 9330, y: RIDGE_Y - 12, w: 116, h: RIDGE_H + 24 });
+  ROADS.push({ x: 11510, y: NE_OCEAN_Y + 20, w: 116, h: CANAL_Y - (NE_OCEAN_Y + 20), orient: "v", name: "EAST LINK" });
+  STAIRS.push({ x: 11510, y: RIDGE_Y - 12, w: 116, h: RIDGE_H + 24 });
+  ROADS.push({ x: 13790, y: RIDGE_Y, w: 116, h: CANAL_Y - RIDGE_Y, orient: "v", name: "QUAY LINK" });
+  // West Foothills & Lakefront scenic vertical avenue connecting North Shore -> Lake -> Foothills -> Harbor
+  ROADS.push({ x: -140, y: NORTH_SHORE_Y + 90, w: 104, h: CANAL_Y - (NORTH_SHORE_Y + 90), orient: "v", name: "LAKEFRONT DR" });
+  STAIRS.push({ x: -140, y: RIDGE_Y - 12, w: 104, h: RIDGE_H + 24 });
 
   function district(id, name, x, y, w, h, color, ground, style) {
     const area = { x, y, w, h, style, color: ground, border: color };
@@ -81,7 +112,6 @@ window.expandPirateCity = function expandPirateCity(world) {
     "From the ridge you can see the new ferry lamps across the harbor.", "scope");
   person("Weather Keeper", 10260, 1270, grove, "Follow the lamps east to Prism Ward. Take the stairs south to the market.");
   station("sub-rookery", "Rookery Heights", 9700, 1330, grove);
-  pocketPark(9600, 110, 1780, 390, "#b9d29c", "pine");
 
   const prism = "#a5abff";
   district("prism", "Prism Ward", 11690, 760, 1980, 820, prism, "#30364f", "court");
@@ -96,7 +126,6 @@ window.expandPirateCity = function expandPirateCity(world) {
     "Mirrors reflect the signal lamps. The court once linked the east stations.", "scope");
   person("Iona", 12625, 1290, prism, "The weather station sends us a test signal each night. The first missed test was three nights ago.");
   station("sub-prism", "Prism Ward", 12080, 1440, prism);
-  pocketPark(11830, 186, 1530, 320, "#a29fce", "sakura");
 
   const market = "#ffc284";
   district("night-market", "Copper Night Market", 9490, 2200, 1960, 1080, market, "#513743", "market");
@@ -223,6 +252,55 @@ window.expandPirateCity = function expandPirateCity(world) {
   site("bamboo-bell", "Cloudbell Gate", 1280, 690, "#f7a8c4",
     "Struck once per hour in mossy silence — until the pirates wired a cowbell microphone inside.", "bell");
 
+  // --- NORTHWEST LAKE DISTRICT (`Mirror Lake`) ---
+  const lakeCol = "#6bd4e8";
+  const lakeDistrict = district("mirror-lake", "Mirror Lake", -1740, -140, 1600, 1780, lakeCol, "#284c47", "lake");
+  const boathouse = building(-1080, -10, 260, 150, "vinyl", lakeCol, "LAKE HOUSE", 58);
+  building(-1540, -10, 240, 146, "bodega", "#a5d995", "PINE LODGE", 54);
+  for (const [x, y, r, kind] of [
+    [-1650, 420, 30, "pine"], [-1640, 1140, 28, "pine"], [-1620, 1380, 26, "gold"],
+    [-930, 815, 24, "pine"], [-855, 815, 22, "sakura"], [-360, 1500, 26, "teal"], [-1280, 1510, 24, "pine"],
+  ]) TREES.push({ x, y, r, kind });
+  LAMPS.push({ x: -1200, y: 825, c: lakeCol }, { x: -640, y: 825, c: lakeCol }, { x: -890, y: 196, c: "#ffe5a3" });
+  site("lake-dock", "Mirror Dock", -890, 200, lakeCol,
+    "Fresh snowmelt pours off Ironcrag Peaks right into Mirror Lake — the calmest mirror in the city.", "beacon");
+  site("lake-islet", "Echo Pine Islet", -890, 915, "#8ee6a8",
+    "Drop a whisper off the footbridge and the mountain cliffs echo it back in 120 BPM.", "chimes");
+  person("Oarsman Lin", -620, 196, lakeCol,
+    "North Shore brings ocean spray, while Mirror Lake stays still as glass. Walk straight across the footbridge!");
+  station("sub-lake", "Mirror Lake", -430, 1560, lakeCol);
+
+  // --- WEST FOOTHILLS (below ridge, bordered by Ironcrag Peaks mountain wall!) ---
+  const pineCol = "#89b88e";
+  district("west-foothills", "Ironcrag Foothills", -1740, 1890, 1600, 2340, pineCol, "#2c3d35", "foothills");
+  building(-1360, 2240, 280, 156, "bodega", "#e8a87c", "TIMBERLINE", 58);
+  building(-940, 2880, 260, 146, "ramen", "#ffd166", "PINE CABIN", 52);
+  building(-1460, 3510, 270, 152, "tower", pineCol, "RANGER POST", 76);
+  for (const [x, y, r, kind] of [
+    [-1620, 2180, 32, "pine"], [-1580, 2540, 28, "pine"], [-1600, 2940, 34, "pine"],
+    [-1560, 3360, 30, "gold"], [-1610, 3840, 32, "pine"], [-720, 2400, 28, "pine"],
+    [-540, 3140, 26, "pine"], [-680, 3780, 28, "pine"], [-1160, 3120, 24, "gold"],
+  ]) TREES.push({ x, y, r, kind });
+  site("mountain-lookout", "Ironcrag Lookout", -1480, 2960, pineCol,
+    "Sheer granite peaks seal the west valley — only radio waves climb above the snowline.", "scope");
+  person("Ranger Pike", -1220, 2940, pineCol,
+    "Watch your step by the cliff face! Those waterfalls feed straight into Mirror Lake and the West Harbor.");
+
+  // --- NORTH SHORE (bluff promenade & pebble beach spanning x=-1760..9520!) ---
+  const shoreCol = "#9edcf2";
+  district("north-shore", "North Shore", -1680, -350, 11140, 440, shoreCol, "#4a5d62", "shore");
+  for (let x = 220; x <= 9000; x += 620) {
+    LAMPS.push({ x, y: -195, c: "#ffe5a3" });
+    TREES.push({ x: x + 220, y: -115, r: 24, kind: x % 1240 === 220 ? "pine" : "teal" });
+    if (x % 1240 === 220) BENCHES.push({ x: x + 110, y: -225, orient: "h" });
+  }
+  STRING_LIGHTS.push({ x1: 3800, y1: -230, x2: 5400, y2: -230, c: shoreCol });
+  site("north-pier", "North Shore Bluff", 4600, -210, shoreCol,
+    "The northern ocean stretches cold and wide past the bluff. Eastward lies pure open sea past Rookery Heights.", "beacon");
+  person("Surfer Bea", 4380, -210, shoreCol,
+    "Hear that wind? Northeast past Prism Ward is nothing but ocean waves and seagulls!");
+  station("sub-north", "North Shore", 4920, -195, shoreCol);
+
   function room(id, name, door, color, props, exhibit) {
     INTERIORS[id] = {
       id, name, color, w: 660, h: 420, wall: "#271a32",
@@ -256,6 +334,12 @@ window.expandPirateCity = function expandPirateCity(world) {
       { kind: "crate", x: 392, y: 122, w: 182, h: 52, c: "#3ea4a8", label: "BEACH BOOTLEGS" },
       { kind: "bench", x: 220, y: 236, w: 220, h: 32, c: "#c9965c" },
     ], { x: 330, y: 286, label: "Check the beach bootleg", note: "Sticker on the sleeve: 'Recorded during low tide with a seagull backup choir. Play loud enough to annoy Clerk Vale.'" }),
+    room("lake-boathouse", "Lake Boathouse", boathouse, lakeCol, [
+      { kind: "board", x: 196, y: 22, w: 268, h: 28, c: lakeCol, label: "MIRROR LAKE DOCK LOG" },
+      { kind: "crate", x: 92, y: 126, w: 182, h: 50, c: "#3e6468", label: "OARS & REELS" },
+      { kind: "turntable", x: 386, y: 128, w: 160, h: 44, c: lakeCol },
+      { kind: "bench", x: 210, y: 238, w: 240, h: 32, c: "#675142" },
+    ], { x: 330, y: 286, label: "Read the lake log", note: "Snowmelt from Ironcrag Peaks stays quiet at dawn, carrying bass notes cleanly across the entire basin." }),
   ];
 
   const ferryStops = [
@@ -271,6 +355,10 @@ window.expandPirateCity = function expandPirateCity(world) {
   const outerHarbor = { id: "outer-harbor", name: "Outer Harbor", color: "#81ded8" };
   function edgeDistrict(x, y) {
     if (y >= 6200) return outerHarbor;
+    if (x >= NE_OCEAN_X && y < NE_OCEAN_Y) return { id: "ne-ocean", name: "Northeast Ocean", color: "#79d8f0" };
+    if (y < NORTH_SHORE_Y) return { id: "north-ocean", name: "North Shore", color: "#9edcf2" };
+    if (x < -1700) return { id: "ironcrag", name: "Ironcrag Peaks", color: "#b7c9d9" };
+    if (x < 0) return districtById.get(y < RIDGE_Y ? "mirror-lake" : "west-foothills");
     if (x < oldWidth || y >= CANAL_Y) return null;
     const east = x >= 11568;
     const id = y < RIDGE_Y ? (east ? "prism" : "rookery") : (east ? "breakwater" : "night-market");

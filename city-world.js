@@ -1356,6 +1356,17 @@
 
   const OUT_RIDGE_Y = newRIDGE_Y;
   const OUT_CANAL_Y = newCANAL_Y;
+  const MOUNTAIN_X_VAL = -1760;
+  const LAKE_BOX = {
+    x: -1580, y: 260, w: 1380, h: 1200,
+    islet: { x: -1040, y: 740, w: 300, h: 240 },
+    bridgeY: 825, bridgeH: 76,
+  };
+  WORLD.NORTH_SHORE_Y = -360;
+  WORLD.NE_OCEAN_X = 9520;
+  WORLD.NE_OCEAN_Y = 720;
+  WORLD.MOUNTAIN_X = MOUNTAIN_X_VAL;
+  WORLD.LAKE = LAKE_BOX;
 
   function pointOnDeckExpanded(x, y) {
     if (y >= OUT_CANAL_Y) {
@@ -1373,8 +1384,36 @@
   }
 
   function resolveCircleCollisionsExpanded(entity, radius) {
-    entity.x = Math.max(radius + 20, Math.min(WORLD.w - radius - 20, entity.x));
-    entity.y = Math.max(radius + 20, Math.min(WORLD.h - radius - 20, entity.y));
+    const minWorldX = WORLD.minX || 0;
+    const minWorldY = WORLD.minY || 0;
+    const northY = typeof WORLD.NORTH_SHORE_Y === "number" ? WORLD.NORTH_SHORE_Y : minWorldY;
+    entity.x = Math.max(minWorldX + radius + 20, Math.min(WORLD.w - radius - 20, entity.x));
+    entity.y = Math.max(minWorldY + radius + 20, Math.min(WORLD.h - radius - 20, entity.y));
+    // Natural western mountain border (`Ironcrag Peaks`) on land, North Shore cliff edge, and NE Ocean shoreline!
+    if (entity.y < OUT_CANAL_Y) {
+      if (typeof MOUNTAIN_X_VAL !== "undefined" && entity.x - radius < MOUNTAIN_X_VAL) entity.x = MOUNTAIN_X_VAL + radius;
+      if (entity.y - radius < northY + 24) entity.y = northY + 24 + radius;
+      if (entity.x > 9520 && entity.y - radius < 735) entity.y = 735 + radius;
+      if (entity.x + radius > 13720 && entity.y < OUT_RIDGE_Y) entity.x = 13720 - radius;
+    }
+    // Northwest `Mirror Lake` containment (keep players dry outside the arched footbridge & Echo Pine Islet!)
+    if (LAKE_BOX && entity.x + radius > LAKE_BOX.x && entity.x - radius < LAKE_BOX.x + LAKE_BOX.w &&
+        entity.y + radius > LAKE_BOX.y && entity.y - radius < LAKE_BOX.y + LAKE_BOX.h) {
+      const onBridge = entity.y >= LAKE_BOX.bridgeY + radius * 0.3 && entity.y <= LAKE_BOX.bridgeY + LAKE_BOX.bridgeH - radius * 0.3;
+      const isl = LAKE_BOX.islet;
+      const onIslet = entity.x >= isl.x && entity.x <= isl.x + isl.w && entity.y >= isl.y && entity.y <= isl.y + isl.h;
+      if (!onBridge && !onIslet) {
+        const l = Math.abs((entity.x + radius) - LAKE_BOX.x);
+        const r = Math.abs((LAKE_BOX.x + LAKE_BOX.w) - (entity.x - radius));
+        const t = Math.abs((entity.y + radius) - LAKE_BOX.y);
+        const bt = Math.abs((LAKE_BOX.y + LAKE_BOX.h) - (entity.y - radius));
+        const m = Math.min(l, r, t, bt);
+        if (m === l) entity.x = LAKE_BOX.x - radius;
+        else if (m === r) entity.x = LAKE_BOX.x + LAKE_BOX.w + radius;
+        else if (m === t) entity.y = LAKE_BOX.y - radius;
+        else entity.y = LAKE_BOX.y + LAKE_BOX.h + radius;
+      }
+    }
 
     const cliffTop = OUT_RIDGE_Y, cliffBot = OUT_RIDGE_Y + RIDGE_H;
     if (entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
