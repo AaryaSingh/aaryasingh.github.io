@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
-<link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="city.css?v=20270101g">
+<link rel="icon" href="assets/site/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/city/city.css?v=20270101n">
 </head>
 <body>
 <div class="app" id="app">
@@ -133,6 +133,7 @@
         <select id="atlas-destination"></select>
         <p id="atlas-detail" class="atlas-detail"></p>
         <div class="atlas-actions">
+          <button type="button" class="chip btn-chip atlas-travel-btn" id="atlas-travel" hidden>Fast travel</button>
           <button type="button" class="chip btn-chip" id="atlas-pin">Set waypoint</button>
           <button type="button" class="chip btn-chip" id="atlas-clear">Clear</button>
           <button type="button" class="chip btn-chip" id="atlas-zoom" aria-pressed="false">Zoom in</button>
@@ -191,6 +192,7 @@
       <li><kbd>WASD</kbd> or <kbd>Arrows</kbd> Move or steer.</li>
       <li><kbd>Shift</kbd> Dash or accelerate. Press on the beat for more speed.</li>
       <li><kbd>E</kbd> Use the action on the screen.</li>
+      <li><kbd>Space</kbd> Jump over the north wall (with Spring Boots).</li>
       <li><kbd>H</kbd> Sound the horn.</li>
       <li><kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> Press the key when the note reaches the line.</li>
       <li><kbd>1</kbd>–<kbd>6</kbd> Switch a track on or off.</li>
@@ -208,6 +210,7 @@
     <div class="help-actions">
       <button type="button" id="fps-toggle-btn">Show FPS</button>
       <button type="button" id="sleeve-open-btn">Postcard sleeve</button>
+      <button type="button" id="replay-intro-btn">Replay intro</button>
     </div>
     <div class="help-actions">
       <button type="button" id="reset-btn">Reset city</button>
@@ -294,14 +297,16 @@
   </section>
 </div>
 
-<script src="city-audio.js?v=20270101g" defer></script>
-<script src="city-expansion.js?v=20270101g" defer></script>
-<script src="city-world.js?v=20270101g" defer></script>
-<script src="city-art.js?v=20270101g" defer></script>
-<script src="city-graphics.js?v=20270101g" defer></script>
-<script src="city-map.js?v=20270101g" defer></script>
-<script src="city-challenges.js?v=20270101g" defer></script>
-<script src="city-bureau.js?v=20270101g" defer></script>
-<script src="city.js?v=20270101g" defer></script>
+<script src="assets/city/city-audio.js?v=20270101j" defer></script>
+<script src="assets/city/city-expansion.js?v=20270101j" defer></script>
+<script src="assets/city/city-world.js?v=20270101n" defer></script>
+<script src="assets/city/city-art.js?v=20270101k" defer></script>
+<script src="assets/city/city-graphics.js?v=20270101l" defer></script>
+<script src="assets/city/city-map.js?v=20270101i" defer></script>
+<script src="assets/city/city-challenges.js?v=20270101m" defer></script>
+<script src="assets/city/city-bureau.js?v=20270101j" defer></script>
+<script src="assets/city/city-save.js?v=20270101o" defer></script>
+<script src="assets/city/city-tuner.js?v=20270101o" defer></script>
+<script src="assets/city/city.js?v=20270101o" defer></script>
 </body>
 </html>

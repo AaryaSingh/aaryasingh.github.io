@@ -1,0 +1,349 @@
+/* Routes and rules for challenges that run in the city view. */
+"use strict";
+
+window.CityChallenges = (() => {
+  const BUS_SPEED = 230;
+  const BUS_RADIUS = 116;
+  const LOCK_SECONDS = 0.9;
+  const GATE_WIDTH = 220;
+  const BUOY_COLOR = "#91e9ed";
+  const BUS_COLOR = "#ffbd80";
+  const CAR_RACE_COLOR = "#ff85bc";
+  const BOAT_RACE_COLOR = "#ffd166";
+  const RIVAL_AMBER = "#ffbd59";
+  const CAR_GATE_WIDTH = 190;
+  const BOAT_RACE_GATE_WIDTH = 210;
+  const RIVAL_CAR_SPEED = 335;
+  const RIVAL_BOAT_SPEED = 215;
+
+  const carLaunch = { x: 2950, y: 4043, angle: 0 };
+  const carGatePositions = [
+    { x: 3820, y: 4043 }, { x: 4600, y: 4043 }, { x: 5642, y: 4043 },
+    { x: 5642, y: 3371 }, { x: 4600, y: 3371 }, { x: 3650, y: 3371 },
+    { x: 2894, y: 3371 }, { x: 2894, y: 3920 },
+  ];
+  const boatRaceLaunch = { x: 960, y: 4580, angle: Math.PI / 2 };
+  const boatRacePositions = [
+    { x: 850, y: 4790 }, { x: 640, y: 5080 }, { x: 600, y: 5430 },
+    { x: 660, y: 5790 }, { x: 960, y: 5960 }, { x: 1380, y: 5960 },
+    { x: 1660, y: 5700 },
+  ];
+
+  function buildGates(positions, startPoint) {
+    return positions.map((point, index) => {
+      const previous = positions[index - 1] || startPoint;
+      const length = Math.hypot(point.x - previous.x, point.y - previous.y) || 1;
+      return { ...point, dx: (point.x - previous.x) / length, dy: (point.y - previous.y) / length };
+    });
+  }
+
+  function buildSchedule(path, speed) {
+    const legs = [];
+    let total = 0;
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1];
+      const seconds = Math.hypot(b.x - a.x, b.y - a.y) / speed;
+      legs.push({ begin: total, a, b, seconds, angle: Math.atan2(b.y - a.y, b.x - a.x) });
+      total += seconds;
+    }
+    return { legs, total };
+  }
+
+  function sampleSchedule(schedule, t) {
+    const clamped = Math.max(0, Math.min(schedule.total, t));
+    const leg = schedule.legs.find((entry) => clamped <= entry.begin + entry.seconds)
+      || schedule.legs[schedule.legs.length - 1];
+    const u = Math.min(1, (clamped - leg.begin) / (leg.seconds || 1));
+    return {
+      x: leg.a.x + (leg.b.x - leg.a.x) * u,
+      y: leg.a.y + (leg.b.y - leg.a.y) * u,
+      angle: leg.angle,
+      progress: clamped / (schedule.total || 1),
+      done: t >= schedule.total,
+    };
+  }
+
+  const busRoute = [
+    { x: 9980, y: 2740 },
+    { x: 10060, y: 2740, stop: "Noodle Row" },
+    { x: 11230, y: 2740 },
+    { x: 11230, y: 3020, stop: "Tape Row" },
+    { x: 11230, y: 3370 },
+    { x: 10030, y: 3370, stop: "Station Street" },
+    { x: 9980, y: 3370 },
+  ];
+  const stops = busRoute.filter((point) => point.stop);
+  const busSchedule = [];
+  let lapSeconds = 0;
+  for (const [index, point] of busRoute.entries()) {
+    if (point.stop) {
+      busSchedule.push({ begin: lapSeconds, point, to: point, seconds: 5.5, stop: point.stop });
+      lapSeconds += 5.5;
+    }
+    const to = busRoute[(index + 1) % busRoute.length];
+    const seconds = Math.hypot(to.x - point.x, to.y - point.y) / BUS_SPEED;
+    busSchedule.push({ begin: lapSeconds, point, to, seconds });
+    lapSeconds += seconds;
+  }
+
+  const launch = { x: 4290, y: 4370, angle: Math.PI / 2 };
+  const gatePositions = [
+    { x: 4300, y: 4495 }, { x: 4230, y: 4680 }, { x: 4020, y: 4900 },
+    { x: 3910, y: 5140 }, { x: 4130, y: 5210 }, { x: 4240, y: 5035 },
+    { x: 4260, y: 4840 },
+  ];
+  const gates = buildGates(gatePositions, launch);
+  const carGates = buildGates(carGatePositions, carLaunch);
+  const boatRaceGates = buildGates(boatRacePositions, boatRaceLaunch);
+  const carRivalSchedule = buildSchedule([carLaunch, ...carGatePositions], RIVAL_CAR_SPEED);
+  const boatRivalSchedule = buildSchedule([boatRaceLaunch, ...boatRacePositions], RIVAL_BOAT_SPEED);
+
+  function busAt(time) {
+    const lapTime = time % lapSeconds;
+    const leg = busSchedule.find((entry) => lapTime < entry.begin + entry.seconds);
+    if (leg.stop) {
+      const index = busRoute.indexOf(leg.point);
+      const previous = busRoute[(index + busRoute.length - 1) % busRoute.length];
+      return { ...leg.point, angle: Math.atan2(leg.point.y - previous.y, leg.point.x - previous.x) };
+    }
+    const fraction = (lapTime - leg.begin) / leg.seconds;
+    return {
+      x: leg.point.x + (leg.to.x - leg.point.x) * fraction,
+      y: leg.point.y + (leg.to.y - leg.point.y) * fraction,
+      angle: Math.atan2(leg.to.y - leg.point.y, leg.to.x - leg.point.x),
+    };
+  }
+
+  function start(kind) {
+    if (kind === "bus") return { kind, elapsed: 0, bus: busAt(0), recorded: new Set(), lock: 0 };
+    if (kind === "car-race") {
+      return {
+        kind, elapsed: 0, crossed: 0, onBeat: 0, previous: { ...carLaunch },
+        rival: { ...sampleSchedule(carRivalSchedule, 0), name: "CLERK VALE", sprite: "jammer" },
+      };
+    }
+    if (kind === "boat-race") {
+      return {
+        kind, elapsed: 0, crossed: 0, onBeat: 0, previous: { ...boatRaceLaunch },
+        rival: { ...sampleSchedule(boatRivalSchedule, 0), name: "SIREN-4", sprite: "sweep" },
+      };
+    }
+    return { kind, elapsed: 0, crossed: 0, onBeat: 0, previous: { ...launch } };
+  }
+
+  function lockProgress(run) {
+    return Math.min(1, run.lock / LOCK_SECONDS);
+  }
+
+  function gatesFor(kind) {
+    if (kind === "car-race") return carGates;
+    if (kind === "boat-race") return boatRaceGates;
+    return gates;
+  }
+
+  function gateWidthFor(kind) {
+    if (kind === "car-race") return CAR_GATE_WIDTH;
+    if (kind === "boat-race") return BOAT_RACE_GATE_WIDTH;
+    return GATE_WIDTH;
+  }
+
+  function target(run) {
+    if (run.kind === "bus") return stops.find((stop) => !run.recorded.has(stop.stop));
+    return gatesFor(run.kind)[run.crossed];
+  }
+
+  // Check where the vehicle's path crosses the gate line. A fast vehicle can cross
+  // the line between two rendered frames.
+  function gateCrossing(gate, previous, current, width = GATE_WIDTH) {
+    const before = (previous.x - gate.x) * gate.dx + (previous.y - gate.y) * gate.dy;
+    const after = (current.x - gate.x) * gate.dx + (current.y - gate.y) * gate.dy;
+    if (before >= 0 || after < 0) return null;
+    const fraction = before / (before - after);
+    const x = previous.x + (current.x - previous.x) * fraction;
+    const y = previous.y + (current.y - previous.y) * fraction;
+    const offset = -(x - gate.x) * gate.dy + (y - gate.y) * gate.dx;
+    return Math.abs(offset) <= width / 2 ? fraction : null;
+  }
+
+  function update(run, dt, player, beat, beatSeconds) {
+    run.elapsed += dt;
+    if (run.kind === "bus") {
+      run.bus = busAt(run.elapsed);
+      const stop = run.bus.stop;
+      const inRange = stop && !run.recorded.has(stop) &&
+        Math.hypot(player.x - run.bus.x, player.y - run.bus.y) <= BUS_RADIUS;
+      run.lock = inRange ? run.lock + dt : 0;
+      if (run.lock < LOCK_SECONDS) return null;
+      run.recorded.add(stop);
+      run.lock = 0;
+      return { x: run.bus.x, y: run.bus.y, complete: run.recorded.size === stops.length };
+    }
+
+    const isRace = run.kind === "car-race" || run.kind === "boat-race";
+    if (isRace) {
+      const sched = run.kind === "car-race" ? carRivalSchedule : boatRivalSchedule;
+      // Gentle 0.8s launch grace so the player can get off the line cleanly.
+      const rTime = Math.max(0, run.elapsed - 0.8);
+      const pos = sampleSchedule(sched, rTime);
+      Object.assign(run.rival, pos);
+    }
+
+    const activeGates = gatesFor(run.kind);
+    const width = gateWidthFor(run.kind);
+    const gate = activeGates[run.crossed];
+    let fraction = gateCrossing(gate, run.previous, player, width);
+    if (fraction === null && isRace && Math.hypot(player.x - gate.x, player.y - gate.y) <= 72) {
+      fraction = 1;
+    }
+    run.previous.x = player.x;
+    run.previous.y = player.y;
+
+    if (fraction !== null) {
+      const crossingBeat = beat - (1 - fraction) * dt / beatSeconds;
+      const onBeat = Math.abs(crossingBeat - Math.round(crossingBeat)) <= 0.23 + 1e-9;
+      run.crossed++;
+      if (onBeat) run.onBeat++;
+      return { x: gate.x, y: gate.y, onBeat, complete: run.crossed === activeGates.length };
+    }
+    if (isRace && run.rival.done) {
+      return { failed: true, rivalName: run.rival.name, x: run.rival.x, y: run.rival.y };
+    }
+    return null;
+  }
+
+  function drawBuoys(ctx, run, bounds, beatPhase) {
+    const activeGates = gatesFor(run.kind);
+    const width = gateWidthFor(run.kind);
+    const baseColor = run.kind === "car-race" ? CAR_RACE_COLOR : run.kind === "boat-race" ? BOAT_RACE_COLOR : BUOY_COLOR;
+    const isCar = run.kind === "car-race";
+    const from = Math.max(0, run.crossed - 1);
+    const to = Math.min(activeGates.length, run.crossed + 3);
+    for (let i = from; i < to; i++) {
+      const gate = activeGates[i];
+      if (!visible(gate, bounds, width)) continue;
+      const active = i === run.crossed;
+      const isFinish = i === activeGates.length - 1;
+      const pulse = active && (beatPhase < 0.23 || beatPhase > 0.77);
+      const light = i < run.crossed ? "#87cda8" : pulse ? "#fff4a6" : isFinish ? "#ffbd59" : baseColor;
+      const leftX = gate.x - gate.dy * width / 2, leftY = gate.y + gate.dx * width / 2;
+      const rightX = gate.x + gate.dy * width / 2, rightY = gate.y - gate.dx * width / 2;
+      ctx.save();
+      ctx.strokeStyle = light;
+      ctx.globalAlpha = pulse ? 1 : active ? 0.85 : 0.36;
+      ctx.lineWidth = active ? (isFinish ? 5 : 3) : 2;
+      ctx.setLineDash(isFinish ? [6, 6] : [9, 6]);
+      ctx.beginPath(); ctx.moveTo(leftX, leftY); ctx.lineTo(rightX, rightY); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      if (isCar) {
+        paintPylon(ctx, leftX, leftY, light);
+        paintPylon(ctx, rightX, rightY, light);
+      } else {
+        paintBuoy(ctx, leftX, leftY, light);
+        paintBuoy(ctx, rightX, rightY, light);
+      }
+      if (active) {
+        ctx.fillStyle = "#18243a";
+        ctx.fillRect(gate.x - 16, gate.y - 17, 32, 21);
+        ctx.strokeStyle = light;
+        ctx.strokeRect(gate.x - 16, gate.y - 17, 32, 21);
+        ctx.fillStyle = pulse ? "#fff4a6" : "#eadbc8";
+        ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+        ctx.fillText(isFinish ? "FIN" : String(i + 1), gate.x, gate.y - 3);
+      }
+      ctx.restore();
+    }
+  }
+
+  function paintPylon(ctx, x, y, color) {
+    ctx.fillStyle = "#1b1428"; ctx.fillRect(x - 10, y - 4, 20, 10);
+    ctx.fillStyle = "#2f2442"; ctx.fillRect(x - 6, y - 16, 12, 16);
+    ctx.fillStyle = color; ctx.fillRect(x - 5, y - 15, 10, 8);
+    ctx.fillStyle = "#fff8df"; ctx.fillRect(x - 3, y - 19, 6, 4);
+  }
+
+  function drawRival(ctx, run, bounds, now) {
+    const r = run?.rival;
+    if (!r || !visible(r, bounds, 260)) return;
+    ctx.save();
+    ctx.translate(r.x, r.y + (run.kind === "boat-race" ? Math.sin(now * 2.2) * 2 : 0));
+    ctx.rotate(r.angle);
+    // Amber Bureau headlight/searchlight cone
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.arc(14, 0, 145, -0.34, 0.34);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255, 189, 89, 0.22)";
+    ctx.fill();
+    if (window.CityArt?.vehicle) {
+      ctx.drawImage(CityArt.vehicle(r.sprite, RIVAL_AMBER), -34, -20, 68, 40);
+    } else {
+      ctx.fillStyle = "#262530"; ctx.fillRect(-26, -13, 52, 26);
+      ctx.strokeStyle = RIVAL_AMBER; ctx.lineWidth = 2; ctx.strokeRect(-26, -13, 52, 26);
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillStyle = "#191224"; ctx.fillRect(r.x - 38, r.y - 38, 76, 15);
+    ctx.strokeStyle = RIVAL_AMBER; ctx.strokeRect(r.x - 38, r.y - 38, 76, 15);
+    ctx.fillStyle = RIVAL_AMBER; ctx.fillText(r.name, r.x, r.y - 27);
+    ctx.restore();
+  }
+
+  function paintBuoy(ctx, x, y, color) {
+    ctx.fillStyle = "#102b40"; ctx.fillRect(x - 12, y - 3, 24, 9);
+    ctx.fillStyle = "#221b32"; ctx.fillRect(x - 8, y - 11, 16, 12);
+    ctx.fillStyle = color; ctx.fillRect(x - 7, y - 10, 14, 8);
+    ctx.fillStyle = "#fcf1d7"; ctx.fillRect(x - 4, y - 17, 8, 7);
+    ctx.fillStyle = "#613c4d"; ctx.fillRect(x - 7, y - 4, 14, 2);
+  }
+
+  function visible(point, bounds, padding) {
+    return point.x + padding >= bounds.minX && point.x - padding <= bounds.maxX
+      && point.y + padding >= bounds.minY && point.y - padding <= bounds.maxY;
+  }
+
+  function drawBusGround(ctx, run, bounds) {
+    const point = target(run);
+    if (visible(point, bounds, 48)) {
+      ctx.save();
+      ctx.strokeStyle = BUS_COLOR;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(point.x - 44, point.y - 23, 88, 46);
+      ctx.font = "bold 10px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#21182f";
+      ctx.fillRect(point.x - 48, point.y + 24, 96, 18);
+      ctx.fillStyle = BUS_COLOR;
+      ctx.fillText(point.stop, point.x, point.y + 36);
+      ctx.restore();
+    }
+    const { bus } = run;
+    if (!bus.stop || run.recorded.has(bus.stop) || !visible(bus, bounds, BUS_RADIUS)) return;
+    ctx.save();
+    ctx.fillStyle = "#ffbd801b";
+    ctx.strokeStyle = BUS_COLOR;
+    ctx.setLineDash([6, 9]);
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bus.x, bus.y, BUS_RADIUS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    if (run.lock > 0) {
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(bus.x, bus.y, BUS_RADIUS, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * run.lock / LOCK_SECONDS); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBus(ctx, bus) {
+    ctx.save();
+    ctx.translate(bus.x, bus.y);
+    ctx.rotate(bus.angle);
+    ctx.drawImage(CityArt.vehicle("bus", BUS_COLOR), -46, -23, 92, 46);
+    ctx.restore();
+  }
+
+  return { start, update, target, lockProgress, drawBuoys, drawRival, drawBusGround, drawBus,
+    launch, carLaunch, boatRaceLaunch, gatesFor,
+    busColor: BUS_COLOR, buoyColor: BUOY_COLOR, carRaceColor: CAR_RACE_COLOR, boatRaceColor: BOAT_RACE_COLOR,
+    stopCount: stops.length, gateCount: gates.length, carGateCount: carGates.length, boatRaceGateCount: boatRaceGates.length };
+})();

@@ -1,0 +1,97 @@
+/* Pirate Radio City save format and legacy compatibility. */
+"use strict";
+
+window.CitySave = (() => {
+  const SAVE_KEY = "pirate_radio_city_v3";
+  const { STEM_DISTRICTS, QUESTS } = window.PIRATE_WORLD;
+
+  function defaultState() {
+    return {
+      captured: {},
+      mutedStems: {},
+      ranks: {},
+      tapes: {},
+      landmarks: {},
+      posters: {},
+      exhibits: {},
+      visitedStops: {},
+      hasJumpBoots: false,
+      carTier: 0,
+      boatTier: 0,
+      muteDefeated: false,
+      bureauTickets: 0,
+      waypoint: null,
+      challengeBest: {},
+      quests: {}, // { drums: "idle" | "active" | "hasItem" | "powered" }
+      questProgress: {}, // { drums: 0..3 } multi-stage simultaneous quest step index
+      secretFound: false,
+      shimmer: false,
+      victory: false,
+      broadcasted: false,
+      prologueSeen: false,
+      eco: false,
+      showFps: false,
+      look: "peach",
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = JSON.parse(
+        localStorage.getItem(SAVE_KEY) ||
+        localStorage.getItem("pirate_radio_city_v2") ||
+        localStorage.getItem("pirate_radio_city_v1") ||
+        "null"
+      );
+      if (!raw || typeof raw !== "object") return defaultState();
+      const merged = { ...defaultState(), ...raw };
+      if (!merged.challengeBest || typeof merged.challengeBest !== "object") merged.challengeBest = {};
+      if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
+      if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
+      if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
+      if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
+      if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;
+      if (typeof merged.carTier !== "number") merged.carTier = 0;
+      if (typeof merged.boatTier !== "number") merged.boatTier = 0;
+      if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;
+      if (typeof merged.bureauTickets !== "number") merged.bureauTickets = 0;
+      if (typeof merged.waypoint !== "string") merged.waypoint = null;
+      if (typeof merged.prologueSeen !== "boolean") {
+        merged.prologueSeen = Object.keys(merged.captured || {}).length > 0 || !!merged.broadcasted;
+      }
+      if (!merged.quests || typeof merged.quests !== "object") merged.quests = {};
+      if (!merged.questProgress || typeof merged.questProgress !== "object") merged.questProgress = {};
+      // Backwards-compat: any relay already captured in older saves is already powered ON!
+      for (const d of STEM_DISTRICTS) {
+        const q = QUESTS.find((qq) => qq.stem === d.stem);
+        const lastIdx = q ? q.steps.length - 1 : 0;
+        if (merged.captured[d.stem] && merged.quests[d.stem] !== "powered") {
+          merged.quests[d.stem] = "powered";
+          merged.questProgress[d.stem] = lastIdx;
+        } else if (!merged.quests[d.stem]) {
+          merged.quests[d.stem] = "idle";
+          merged.questProgress[d.stem] = 0;
+        } else if (merged.quests[d.stem] === "hasItem") {
+          merged.questProgress[d.stem] = lastIdx;
+        } else if (typeof merged.questProgress[d.stem] !== "number") {
+          merged.questProgress[d.stem] = 0;
+        } else {
+          merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, merged.questProgress[d.stem]));
+        }
+      }
+      return merged;
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function writeState(state) {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch {
+      // The game can keep running with in-memory progress when storage is unavailable.
+    }
+  }
+
+  return { defaultState, loadState, writeState };
+})();

@@ -993,6 +993,14 @@
         o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.08);
         return;
       }
+      if (kind === "jump") {
+        const o = this.ctx.createOscillator(); o.type = "triangle";
+        o.frequency.setValueAtTime(210, t);
+        o.frequency.exponentialRampToValueAtTime(580, t + 0.14);
+        const g = this.env(t, 0.18, 0.11, 0.004, 0.12);
+        o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.2);
+        return;
+      }
       if (kind === "unlock" || kind === "broadcast") {
         const ch = this.currentChord();
         const notes = [...ch, ch[0] + 12, ch[2] + 12];

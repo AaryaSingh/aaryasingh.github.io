@@ -4,11 +4,11 @@
 (() => {
   const W = window.PIRATE_WORLD;
   const { WORLD, SPAWN, RIDGE_Y, CANAL_Y, BRIDGES, PIER, WEST_PIER, ISLAND, ISLANDS, LIGHTHOUSE, DISTRICTS, STEM_DISTRICTS,
-    FOUNTAIN, SHRINE_ARCHES, OBSERVATORY_SCOPE, SUBWAY_PORTALS, TRAIN_TRACKS, BUILDINGS,
+    FOUNTAIN, PARK_COURT, SHRINE_ARCHES, OBSERVATORY_SCOPE, SUBWAY_PORTALS, TRAIN_TRACKS, BUILDINGS,
     TOWER, SECRET_CASSETTE, FIELD_TAPES, CAT, LAMPS, TREES, BENCHES, PROPS, VENDING,
     CABLES, CANOPY_ZONES, LIGHT_SHAFTS, PUDDLES, STRING_LIGHTS, BOATS, NPCS, PEDESTRIANS,
     CARS, QUESTS, INTERIORS, KOI_POND, DANCEFLOOR, LANDMARKS, FERRY_STOPS, DOORS,
-    PLAYER_CAR_START, PLAYER_BOAT_START, resolveCircleCollisions, currentDistrict } = W;
+    PLAYER_CAR_START, PLAYER_BOAT_START, pointOnDeck, resolveCircleCollisions, currentDistrict } = W;
   const { BPM, BEAT } = window.PIRATE_CONSTS;
   const CHUNK = window.PIRATE_CHUNK;
   const challenges = window.CityChallenges;
@@ -16,9 +16,7 @@
   const WIDEST_ZOOM = 0.72;
   const MARGIN_X = 70, MARGIN_Y = 90;
 
-  const SAVE_KEY = "pirate_radio_city_v3";
-  const SYMS = ["◆", "●", "✦", "■"];
-  const LANE_COLORS = ["#d4ee91", "#ff85bc", "#91adff", "#f5b17c"];
+  const { defaultState, loadState, writeState } = window.CitySave;
   const LANE_KEYS = { d: 0, f: 1, j: 2, k: 3 };
   const $ = (id) => document.getElementById(id);
 
@@ -29,87 +27,24 @@
   const atlasCanvas = $("atlas-canvas");
   const atlasDestination = $("atlas-destination");
   const cityMap = new window.CityMap(W);
-  const tunerCanvas = $("tuner-canvas");
-  const tctx = tunerCanvas.getContext("2d");
 
   const audio = new window.PirateAudio();
   const gfx = new window.PirateGraphics(W);
+  const tuner = window.createCityTuner({
+    audio,
+    rgba: (color, alpha) => gfx.rgba(color, alpha),
+    onFinish: finishTuning,
+  });
   const grainPattern = ctx.createPattern(gfx.getGrain(), "repeat");
   const canopyPattern = ctx.createPattern(gfx.getCanopyMask(), "repeat");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
-  function defaultState() {
-    return {
-      captured: {},
-      mutedStems: {},
-      ranks: {},
-      tapes: {},
-      landmarks: {},
-      posters: {},
-      exhibits: {},
-      muteDefeated: false,
-      bureauTickets: 0,
-      waypoint: null,
-      challengeBest: {},
-      quests: {}, // { drums: "idle" | "active" | "hasItem" | "powered" }
-      questProgress: {}, // { drums: 0..3 } multi-stage simultaneous quest step index
-      secretFound: false,
-      shimmer: false,
-      victory: false,
-      broadcasted: false,
-      eco: false,
-      showFps: false,
-      look: "peach",
-    };
-  }
-  function loadState() {
-    try {
-      const raw = JSON.parse(
-        localStorage.getItem(SAVE_KEY) ||
-        localStorage.getItem("pirate_radio_city_v2") ||
-        localStorage.getItem("pirate_radio_city_v1") ||
-        "null"
-      );
-      if (!raw || typeof raw !== "object") return defaultState();
-      const merged = { ...defaultState(), ...raw };
-      if (!merged.challengeBest || typeof merged.challengeBest !== "object") merged.challengeBest = {};
-      if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
-      if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
-      if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
-      if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;
-      if (typeof merged.bureauTickets !== "number") merged.bureauTickets = 0;
-      if (typeof merged.waypoint !== "string") merged.waypoint = null;
-      if (!merged.quests || typeof merged.quests !== "object") merged.quests = {};
-      if (!merged.questProgress || typeof merged.questProgress !== "object") merged.questProgress = {};
-      // Backwards-compat: any relay already captured in older saves is already powered ON!
-      for (const d of STEM_DISTRICTS) {
-        const q = QUESTS.find((qq) => qq.stem === d.stem);
-        const lastIdx = q ? q.steps.length - 1 : 0;
-        if (merged.captured[d.stem] && merged.quests[d.stem] !== "powered") {
-          merged.quests[d.stem] = "powered";
-          merged.questProgress[d.stem] = lastIdx;
-        } else if (!merged.quests[d.stem]) {
-          merged.quests[d.stem] = "idle";
-          merged.questProgress[d.stem] = 0;
-        } else if (merged.quests[d.stem] === "hasItem") {
-          merged.questProgress[d.stem] = lastIdx;
-        } else if (typeof merged.questProgress[d.stem] !== "number") {
-          merged.questProgress[d.stem] = 0;
-        } else {
-          merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, merged.questProgress[d.stem]));
-        }
-      }
-      return merged;
-    } catch {
-      return defaultState();
-    }
-  }
   let state = loadState();
   function saveState() {
     mapDirty = true;
     updateWaypoint();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+    writeState(state);
   }
   const questForStem = (stem) => QUESTS.find((q) => q.stem === stem);
   const questForNpc = (name) => QUESTS.find((q) => q.npc === name);
@@ -183,6 +118,84 @@
 
   const capturedCount = () => STEM_DISTRICTS.filter((d) => state.captured[d.stem]).length;
   const tapeCount = () => FIELD_TAPES.filter((t) => state.tapes[t.id]).length;
+  const posterCount = () => bureau.POSTERS.filter((p) => !!state.posters[p.id]).length;
+
+  let prologueIdx = -1;
+  let prologueTarget = null;
+  const PROLOGUE_BEATS = [
+    {
+      speaker: "DJ STATIC", portrait: "dj", fx: null,
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 70 }),
+      text: "Midnight check—welcome to Pirate Radio City! Six districts, six live stems, one very loud little Spire.",
+    },
+    {
+      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam",
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 10 }),
+      text: "Attention, illegal groovers. The Dead Air Bureau has declared QUIET HOURS. All six relays are now locked to hold music.",
+    },
+    {
+      speaker: "CLERK VALE", portrait: "vale", fx: "horn",
+      cam: () => ({ x: 4720, y: 3420 }),
+      text: "Want your vintage tubes, bells, or frequencies back? Come catch our vans and cutters first. Good luck, headphones.",
+    },
+    {
+      speaker: "DJ STATIC", portrait: "dj", fx: "toggle",
+      cam: () => ({ x: TOWER.x, y: TOWER.y + 40 }),
+      text: "Ugh, bureaucrats. Their posters and patrols are everywhere, and our six crews need backup. Tear down their junk and outrun their rigs!",
+    },
+    {
+      speaker: "DJ STATIC", portrait: "dj", fx: "unlock",
+      cam: () => ({ x: SPAWN.x, y: SPAWN.y - 40 }),
+      text: "Take back the dial, kid. Start at Subway Grate northwest of the plaza—or pick any crew on the map. Let's get loud!",
+    },
+  ];
+  function showPrologueBeat() {
+    const beat = PROLOGUE_BEATS[prologueIdx];
+    if (!beat) { endPrologue(); return; }
+    prologueTarget = beat.cam();
+    if (beat.fx) audio.fx(beat.fx);
+    if (beat.fx === "jam") ripples.push({ x: TOWER.x, y: TOWER.y, r: 24, maxR: 420, speed: 320, color: "#ffbd59", alpha: 0.7 });
+    showDialogue(beat.speaker, beat.text, beat.portrait);
+    dialogueTimer = 9999; // manual advance during prologue
+    const hint = document.querySelector(".dialogue-hint");
+    if (hint) hint.textContent = "SPACE / E / CLICK · NEXT  ·  ESC · SKIP";
+  }
+  function startPrologue() {
+    if (challenge || activeInterior) return;
+    toggleHelp(false);
+    mode = "prologue";
+    prologueIdx = 0;
+    keys.clear();
+    $("topbar").hidden = true;
+    $("deck-bar").hidden = true;
+    $("minimap-wrap").hidden = true;
+    $("quest-chip").hidden = true;
+    $("prompt").hidden = true;
+    $("app").classList.add("prologue-active");
+    showPrologueBeat();
+  }
+  function advancePrologue() {
+    prologueIdx++;
+    if (prologueIdx >= PROLOGUE_BEATS.length) endPrologue();
+    else showPrologueBeat();
+  }
+  function endPrologue() {
+    prologueIdx = -1;
+    prologueTarget = null;
+    state.prologueSeen = true;
+    saveState();
+    mode = "roam";
+    $("app").classList.remove("prologue-active");
+    const hint = document.querySelector(".dialogue-hint");
+    if (hint) hint.textContent = "ESC / CLICK · DISMISS";
+    dismissDialogue();
+    $("topbar").hidden = false;
+    $("deck-bar").hidden = false;
+    updateRadarVisibility();
+    if (isTouch) { $("touch-pad").hidden = false; $("touch-dash").hidden = false; }
+    syncDeckUI();
+    showToast("Start at Subway Grate (NW) or open the map (M) to pick any relay.", 4.2);
+  }
 
   function pickDialogue(actor) {
     if (state.broadcasted && actor.finaleLine) return actor.finaleLine;
@@ -203,10 +216,9 @@
   let started = false;
   let mode = "title";
   let vw = window.innerWidth, vh = window.innerHeight, dpr = 1;
-  let tw = 420, th = 270;
 
   const player = {
-    x: SPAWN.x, y: SPAWN.y, vx: 0, vy: 0, facing: -Math.PI / 2, r: 14,
+    x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, vx: 0, vy: 0, facing: -Math.PI / 2, r: 14,
     stepTimer: 0, walkPhase: 0, dashTime: 0, dashCooldown: 0, syncDash: false,
     bumpVx: 0, bumpVy: 0, bumpCooldown: 0, bumpHits: 0,
   };
@@ -263,16 +275,11 @@
   let clueHits = [];
   let selectedClueId = "copper-exchange";
   const dialoguePortraitCtx = $("dialogue-portrait")?.getContext("2d") || null;
-  const tunerPortraitCtx = $("tuner-portrait")?.getContext("2d") || null;
   if (dialoguePortraitCtx) dialoguePortraitCtx.imageSmoothingEnabled = false;
-  if (tunerPortraitCtx) tunerPortraitCtx.imageSmoothingEnabled = false;
 
   let stemSlotRefs = [];
   let lastSignalText = "";
   let lastDistrictId = "";
-  let lastTunerAccText = "";
-  let lastTunerComboText = "";
-  let lastTunerBarPct = -1;
   let lastClockChipText = "";
   let fpsFrames = 0, fpsAcc = 0, fpsValue = 60;
   let nearby = null;
@@ -287,12 +294,12 @@
   let dialogOpener = null;
   let helpOpen = false;
   let lastFrame = performance.now();
-  let tune = null;
   let finalePulse = 0;
   let finaleShow = null; // { startTime, dropTime, endTime, dropped }
   let warpBusy = false;
   let challenge = null;
   let previousBoat = null;
+  let previousCar = null;
 
   audio.onStep((step, absStep) => {
     if (step % 4 === 0) {
@@ -348,12 +355,7 @@
     ctx.imageSmoothingEnabled = false;
     if (mode === "title") CityArt.skyline(ctx, vw, vh);
 
-    const tr = tunerCanvas.getBoundingClientRect();
-    tw = Math.max(300, Math.round(tr.width || 420));
-    th = Math.max(200, Math.round(tr.height || 270));
-    tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
-    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    tctx.imageSmoothingEnabled = false;
+    tuner.resize(dpr);
   }
   window.addEventListener("resize", resize);
   resize();
@@ -397,6 +399,7 @@
     return { color: npc?.color || "#8ee6a8", role: "CITY SIGNAL" };
   }
   function dismissDialogue() {
+    if (mode === "prologue") { advancePrologue(); return; }
     dialogueTimer = 0;
     $("dialogue").hidden = true;
   }
@@ -461,14 +464,17 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = `${started ? 1 : 0}|` + activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
+    const qKey = `${started ? 1 : 0}|${posterCount()}|` + activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
       const chip = $("quest-chip");
       if (started && activeList.length) {
-        chip.innerHTML = activeList.map(({ q, a }) =>
-          `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${a.step.hint}</span></span>`
-        ).join("");
+        chip.innerHTML = activeList.map(({ q, a }) => {
+          const hint = a.step.type === "posters"
+            ? `${a.step.hint} (${Math.min(a.step.count, posterCount())}/${a.step.count})`
+            : a.step.hint;
+          return `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${hint}</span></span>`;
+        }).join("");
         chip.hidden = false;
       } else {
         chip.innerHTML = "";
@@ -532,14 +538,17 @@
   }
 
   function openTransit(origin, service) {
+    if (!state.visitedStops[origin.id]) { state.visitedStops[origin.id] = true; saveState(); }
     const dialog = $("transit-dialog");
-    const stops = service === "ferry" ? FERRY_STOPS : SUBWAY_PORTALS;
+    const allStops = service === "ferry" ? FERRY_STOPS : SUBWAY_PORTALS;
+    const stops = allStops.filter((stop) => stop.id !== origin.id && !!state.visitedStops[stop.id]);
     $("transit-title").textContent = service === "ferry" ? "Harbor ferry" : "Subway";
-    $("transit-location").textContent = `From ${origin.name}. Select a stop.`;
+    $("transit-location").textContent = stops.length
+      ? `From ${origin.name}. Select a visited stop.`
+      : `From ${origin.name}. No other stops discovered yet — explore to unlock fast travel!`;
     const list = $("transit-stops");
     list.replaceChildren();
     for (const stop of stops) {
-      if (stop.id === origin.id) continue;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "chip btn-chip";
@@ -557,6 +566,8 @@
   function updateSpatialAudio() {
     if (!audio.running) return;
     let closestLockedDist = Infinity, signalLabel = "NO LOCK";
+    const tuningStem = mode === "tune" ? tuner.stem : undefined;
+    const clarity = tuner.clarity;
 
     for (const d of STEM_DISTRICTS) {
       const dx = d.booth.x - player.x, dy = d.booth.y - player.y;
@@ -567,9 +578,9 @@
       const powered = isRelayPowered(d.stem);
       let targetGain = 0, cutoff = 500, pan = Math.max(-0.65, Math.min(0.65, dx / 620));
 
-      if (mode === "tune" && tune && tune.district.stem === d.stem) {
-        targetGain = 0.45 + 0.58 * tune.clarity; cutoff = 750 + 13000 * tune.clarity; pan = 0;
-      } else if (mode === "tune" && tune) {
+      if (tuningStem === d.stem) {
+        targetGain = 0.45 + 0.58 * clarity; cutoff = 750 + 13000 * clarity; pan = 0;
+      } else if (tuningStem) {
         targetGain = isUnlocked && !isMuted ? 0.34 : (powered ? shaped * 0.14 : 0);
         cutoff = isUnlocked && !isMuted ? 3800 : 900; pan = 0;
       } else if (state.broadcasted && !isMuted) {
@@ -610,7 +621,7 @@
     const canalAmt = Math.max(0, 1 - canalDist / 480);
     audio.updateCanal(canalAmt * canalAmt * 0.04);
 
-    if (mode === "tune" && tune) audio.updateStatic(Math.max(0.002, (1 - tune.clarity) * 0.03));
+    if (tuningStem) audio.updateStatic(Math.max(0.002, (1 - clarity) * 0.03));
     else if (closestLockedDist < 480) audio.updateStatic((1 - closestLockedDist / 480) * 0.017);
     else audio.updateStatic(0.0014);
 
@@ -625,14 +636,14 @@
     if (mode !== "roam" || activeInterior || (challenge && helpOpen)) return;
     if (vehicle === "car") {
       if (playerCar.boost > 0.1) return;
-      playerCar.boost = 0.55;
+      playerCar.boost = 0.55 + Math.min(3, state.carTier || 0) * 0.1;
       audio.fx("syncdash");
       burstSparks(playerCar.x - Math.cos(playerCar.angle) * 26, playerCar.y - Math.sin(playerCar.angle) * 26, "#d4ee91", 10);
       return;
     }
     if (vehicle === "boat") {
       if (playerBoat.boost > 0.1) return;
-      playerBoat.boost = 0.65;
+      playerBoat.boost = 0.65 + Math.min(3, state.boatTier || 0) * 0.1;
       audio.fx("syncdash");
       wakes.push({ x: playerBoat.x, y: playerBoat.y, r: 12, life: 0.7, max: 0.7 });
       return;
@@ -650,6 +661,42 @@
     }
   }
 
+  function hasGlobalFastTravel() {
+    return capturedCount() === STEM_DISTRICTS.length;
+  }
+
+  function fastTravelToMarker(marker) {
+    if (!marker || !hasGlobalFastTravel() || warpBusy) return;
+    if (challenge) {
+      showToast("Finish or leave the active challenge before fast traveling.", 2.6);
+      return;
+    }
+    if (activeInterior) return;
+    if (atlas.open) atlas.close();
+    if (marker.id === "boat") {
+      vehicle = "boat";
+      player.x = playerBoat.x; player.y = playerBoat.y; player.facing = playerBoat.angle;
+      wakes.length = 0;
+      resetPlayerTrail(player.x, player.y);
+      cam.x = player.x; cam.y = player.y;
+      showToast("Fast travel · Harbor Launch", 2.0);
+      audio.fx("portal");
+      return;
+    }
+    vehicle = null;
+    wakes.length = 0;
+    const candidates = [
+      { x: marker.x, y: marker.y + 42 },
+      { x: marker.x, y: marker.y },
+      { x: marker.x, y: marker.y - 42 },
+      { x: marker.x + 48, y: marker.y },
+      { x: marker.x - 48, y: marker.y },
+      { x: marker.x, y: marker.y + 72 },
+    ];
+    let land = candidates.find((pt) => pointOnDeck(pt.x, pt.y)) || { x: SPAWN.x, y: SPAWN.y };
+    travelTo({ name: marker.label, x: land.x, y: land.y - 42, color: marker.color || "#d4ee91" }, "map");
+  }
+
   function travelTo(dest, service) {
     if (warpBusy) return;
     warpBusy = true;
@@ -662,271 +709,59 @@
       resetPlayerTrail(player.x, player.y);
       cam.x = player.x; cam.y = player.y;
       ripples.push({ x: dest.x, y: dest.y, r: 16, maxR: 160, speed: 260, color: dest.color, alpha: 0.72 });
-      showToast(`${service === "ferry" ? "Ferry" : "Subway"} · ${dest.name}`, 2.0);
+      const via = service === "ferry" ? "Ferry" : service === "map" ? "Fast travel" : "Subway";
+      showToast(`${via} · ${dest.name}`, 2.0);
       flash.classList.remove("active");
       setTimeout(() => { flash.hidden = true; warpBusy = false; }, 220);
     }, 200);
   }
 
-  // --- Signal Tuning Encounter (100% locked to the REAL stem audio & swing!) ---
-  function startTuning(district) {
-    mode = "tune"; keys.clear(); touchVec.active = false; touchVec.x = touchVec.y = 0;
-    // Always guarantee at least 1 full bar (2.0s) lead-in for clean 4-beat count-in!
-    const startTime = audio.nextBarTime(BEAT * 4 + 0.15);
-    const chart = audio.getStemChart(district.stem, startTime, 4);
-    tune = {
-      district, chart, boss: false, lastEnemyTurn: null,
-      hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
-      clarity: 0.35, feedback: "GET READY", done: false,
-      flash: [0, 0, 0, 0], bursts: [], lastCountBeat: -1,
-    };
-    const card = document.querySelector(".tuner-card");
-    if (card) card.classList.remove("clash-mode", "enemy-turn");
-    $("tuner-portrait").hidden = true;
-    $("prompt").hidden = true; $("dialogue").hidden = true; $("tuner-overlay").hidden = false;
-    $("tuner-district").textContent = `${district.boothName} · BAR ${chart.startBar + 1}/16`;
-    $("tuner-title").textContent = `${district.label} — ${district.name}`;
-    $("tuner-title").style.color = district.color;
-    $("tuner-status").textContent = `Press the key or pad when the note reaches the line.`;
-    $("tuner-goal").textContent = state.captured[district.stem]
-      ? `Best rank · ${state.ranks[district.stem] || "C"}`
-      : "Get at least 60% accuracy to add this track.";
-    $("tuner-bar").style.background = district.color;
-    lastTunerAccText = ""; lastTunerComboText = ""; lastTunerBarPct = -1;
-    const tr = tunerCanvas.getBoundingClientRect();
-    tw = Math.max(300, Math.round(tr.width || 420)); th = Math.max(200, Math.round(tr.height || 270));
-    tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
-    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function beginTuning() {
+    mode = "tune";
+    keys.clear();
+    touchVec.active = false;
+    touchVec.x = touchVec.y = 0;
   }
+
+  function startTuning(district) {
+    beginTuning();
+    const bestRank = state.captured[district.stem] ? state.ranks[district.stem] || "C" : null;
+    tuner.startRelay(district, bestRank);
+  }
+
   function startSignalClash() {
     if (mode !== "roam") return;
-    mode = "tune"; keys.clear(); touchVec.active = false; touchVec.x = touchVec.y = 0;
-    const startTime = audio.nextBarTime(BEAT * 4 + 0.15);
-    const barLen = BEAT * 4;
-    const notes = [];
-    const pushPattern = (barOffset, pattern, enemy) => {
-      for (const [beatOff, lane] of pattern) {
-        notes.push({ time: startTime + barOffset * barLen + beatOff * BEAT, lane, state: "pending", enemy });
-      }
-    };
-    const riffA = [[0, 0], [1, 1], [2, 2], [3, 1]];
-    const riffB = [[0, 2], [1, 3], [2, 1], [3, 0]];
-    const riffC = [[0, 3], [0.5, 2], [1, 1], [2, 0], [3, 2]];
-    const riffD = [[0, 1], [1, 2], [1.5, 3], [2, 1], [3, 0]];
-    // 8-bar Call & Response: bars 0-1 & 4-5 Bureau Call, bars 2-3 & 6-7 Pirate Answer!
-    pushPattern(0, riffA, true);  pushPattern(1, riffB, true);
-    pushPattern(2, riffA, false); pushPattern(3, riffB, false);
-    pushPattern(4, riffC, true);  pushPattern(5, riffD, true);
-    pushPattern(6, riffC, false); pushPattern(7, riffD, false);
-    const chart = {
-      startBar: 0,
-      startTime,
-      countInStart: startTime - barLen,
-      endTime: startTime + 8 * barLen + 0.55,
-      travel: BEAT * 3.4,
-      notes,
-      playerCount: notes.filter((n) => !n.enemy).length,
-    };
-    tune = {
-      district: { stem: "lead", label: "SIGNAL CLASH", name: "Inspector Mute", boothName: "00.00 FM SPIRE", color: "#ffbd59", booth: TOWER },
-      chart, boss: true, lastEnemyTurn: false,
-      hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
-      clarity: 0.5, feedback: "LISTEN TO MUTE", done: false,
-      flash: [0, 0, 0, 0], bursts: [], lastCountBeat: -1,
-    };
-    const card = document.querySelector(".tuner-card");
-    if (card) { card.classList.add("clash-mode"); card.classList.remove("enemy-turn"); }
-    if (tunerPortraitCtx && window.CityArt?.portrait) {
-      tunerPortraitCtx.clearRect(0, 0, 32, 32);
-      tunerPortraitCtx.drawImage(window.CityArt.portrait("mute"), 0, 0, 32, 32);
-    }
-    $("tuner-portrait").hidden = false;
-    $("prompt").hidden = true; $("dialogue").hidden = true; $("tuner-overlay").hidden = false;
-    $("tuner-district").textContent = "DEAD AIR BUREAU · CALL & RESPONSE";
-    $("tuner-title").textContent = "Inspector Mute";
-    $("tuner-title").style.color = "#ffbd59";
-    $("tuner-status").textContent = "Listen during amber Bureau bars, then echo back on Pirate bars.";
-    $("tuner-goal").textContent = "Score 55%+ on your answer bars to break the Spire jam.";
-    $("tuner-bar").style.background = "#ffbd59";
-    lastTunerAccText = ""; lastTunerComboText = ""; lastTunerBarPct = -1;
-    const tr = tunerCanvas.getBoundingClientRect();
-    tw = Math.max(300, Math.round(tr.width || 420)); th = Math.max(200, Math.round(tr.height || 270));
-    tunerCanvas.width = Math.round(tw * dpr); tunerCanvas.height = Math.round(th * dpr);
-    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    beginTuning();
+    tuner.startClash();
   }
-  function closeTuning() {
-    tune = null; $("tuner-overlay").hidden = true; mode = "roam";
-    const card = document.querySelector(".tuner-card");
-    if (card) card.classList.remove("clash-mode", "enemy-turn");
-    $("tuner-portrait").hidden = true;
-    for (const p of document.querySelectorAll("#tuner-pads button")) p.classList.remove("held");
-  }
-  function tuneAccuracy() {
-    const j = tune.hit + tune.good + tune.miss;
-    return j === 0 ? 1 : Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.15) / j));
-  }
-  function tuneFinalAccuracy() {
-    const denom = tune.boss ? tune.chart.playerCount : tune.chart.notes.length;
-    return Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.12) / Math.max(1, denom)));
-  }
-  function rankFromAcc(a) { return a >= 0.95 ? "S" : a >= 0.85 ? "A" : a >= 0.72 ? "B" : a >= 0.6 ? "C" : "D"; }
 
-  function pressTuneLane(lane) {
-    if (mode !== "tune" || !tune || tune.done) return;
-    const now = audio.currentTime;
-    const btn = document.querySelector(`#tuner-pads button[data-lane="${lane}"]`);
-    if (btn) btn.classList.add("held");
-    let target = null;
-    for (const n of tune.chart.notes) {
-      if (n.enemy || n.state !== "pending" || n.lane !== lane) continue;
-      const dt = Math.abs(n.time - now);
-      if (dt <= 0.18 && (!target || dt < Math.abs(target.time - now))) target = n;
-    }
-    if (!target) {
-      if (now >= tune.chart.startTime - 0.1) {
-        tune.ghost++; tune.combo = 0; tune.clarity = Math.max(0.18, tune.clarity - 0.08);
-        tune.feedback = "OFF BEAT"; audio.fx("miss");
+  function startSkirmish(entry) {
+    if (mode !== "roam") return;
+    beginTuning();
+    tuner.startSkirmish(entry);
+  }
+
+  function closeTuning() {
+    tuner.close();
+    mode = "roam";
+  }
+
+  function finishTuning({ district: d, boss: isBoss, skirmish, accuracy: acc, rank: r, passed }) {
+    mode = "roam";
+    const rankOrder = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+    if (skirmish) {
+      if (passed) {
+        audio.fx("unlock");
+        const isQuestStep = activeStep(skirmish.quest)?.idx === skirmish.index;
+        if (isQuestStep) advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y);
+        else showToast(`CLERK VALE routed · ${r} (${Math.round(acc * 100)}%)`, 3.2);
+        showDialogue("CLERK VALE", "Tch—too loud! Logging a temporary retreat… Inspector Mute won't forget this!", "vale");
+      } else {
+        audio.fx("jam");
+        showDialogue("CLERK VALE", `Only ${Math.round(acc * 100)}%? Copper Night Market stays on Quiet Hours until you echo back.`, "vale");
       }
-      tune.flash[lane] = Math.max(tune.flash[lane], 0.35);
       return;
     }
-    const diff = Math.abs(target.time - now);
-    target.state = "hit";
-    if (diff <= 0.072) { tune.hit++; tune.feedback = "LOCKED IN"; tune.clarity = Math.min(1, tune.clarity + 0.14); }
-    else { tune.good++; tune.feedback = "GOOD"; tune.clarity = Math.min(1, tune.clarity + 0.08); }
-    tune.combo++; tune.bestCombo = Math.max(tune.bestCombo, tune.combo); tune.flash[lane] = 1;
-    tune.bursts.push({ lane, life: 0.28, max: 0.28, perfect: diff <= 0.072 });
-    // Harmonically locked hit feedback matching current bar's exact chord!
-    audio.fx("hit", { stem: tune.district.stem, lane });
-  }
-  function releaseTuneLane(lane) {
-    const btn = document.querySelector(`#tuner-pads button[data-lane="${lane}"]`);
-    if (btn) btn.classList.remove("held");
-  }
-
-  function updateAndRenderTuning(dt) {
-    const now = audio.currentTime, { chart, district } = tune;
-
-    // 4-beat audible & visual count-in synced strictly to `chart.startTime`!
-    let bannerText = tune.feedback;
-    if (now < chart.startTime - 0.06) {
-      const remBeats = (chart.startTime - now) / BEAT;
-      if (remBeats <= 4.05) {
-        const beatNum = Math.ceil(remBeats); // 4, 3, 2, 1
-        const idx = 4 - beatNum;
-        if (idx >= 0 && idx < 4 && idx > tune.lastCountBeat) {
-          tune.lastCountBeat = idx;
-          audio.fx("count", idx);
-        }
-        bannerText = `COUNT IN · ${beatNum}`;
-      } else {
-        bannerText = "LOCKING CLOCK…";
-      }
-    }
-
-    let enemyTurn = false;
-    if (tune.boss && now >= chart.startTime - 0.15) {
-      const bIdx = Math.floor((now - chart.startTime) / (BEAT * 4));
-      enemyTurn = bIdx === 0 || bIdx === 1 || bIdx === 4 || bIdx === 5;
-      if (enemyTurn !== tune.lastEnemyTurn) {
-        tune.lastEnemyTurn = enemyTurn;
-        const card = document.querySelector(".tuner-card");
-        if (card) card.classList.toggle("enemy-turn", enemyTurn);
-        tune.feedback = enemyTurn ? "BUREAU CALL" : "YOUR ANSWER!";
-        $("tuner-status").textContent = enemyTurn ? "Listen closely — Inspector Mute is playing…" : "Echo the riff back on D / F / J / K!";
-      }
-    }
-
-    for (const n of chart.notes) {
-      if (n.enemy) {
-        if (n.state === "pending" && now >= n.time) {
-          n.state = "done";
-          tune.flash[n.lane] = 0.8;
-          audio.fx("clash_enemy", n.lane);
-        }
-        continue;
-      }
-      if (n.state === "pending" && now > n.time + 0.18) {
-        n.state = "miss"; tune.miss++; tune.combo = 0;
-        tune.clarity = Math.max(0.15, tune.clarity - 0.11); tune.feedback = "STATIC";
-        tune.flash[n.lane] = Math.max(tune.flash[n.lane], 0.3);
-      }
-    }
-    for (let i = 0; i < 4; i++) tune.flash[i] = Math.max(0, tune.flash[i] - dt * 4.5);
-    for (let i = tune.bursts.length - 1; i >= 0; i--) { if ((tune.bursts[i].life -= dt) <= 0) tune.bursts.splice(i, 1); }
-
-    tctx.fillStyle = "#0e0b1d"; tctx.fillRect(0, 0, tw, th);
-    const laneW = tw / 4, lineY = th * 0.85;
-
-    // Exact beat & bold bar gridlines aligned directly to `chart.startTime`!
-    const pxPerSec = lineY / chart.travel;
-    const minBeat = Math.floor((now - chart.startTime) / BEAT) - 1;
-    const maxBeat = Math.ceil((now + chart.travel - chart.startTime) / BEAT) + 1;
-    for (let b = minBeat; b <= maxBeat; b++) {
-      const bt = chart.startTime + b * BEAT;
-      const y = lineY - (bt - now) * pxPerSec;
-      if (y < -4 || y > th + 4) continue;
-      const isBar = ((b % 4) + 4) % 4 === 0;
-      tctx.strokeStyle = isBar ? gfx.rgba(district.color, 0.38) : "rgba(162,147,171,0.14)";
-      tctx.lineWidth = isBar ? 1.8 : 1;
-      tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(tw, y); tctx.stroke();
-    }
-    tctx.strokeStyle = "rgba(162,147,171,0.16)"; tctx.lineWidth = 1;
-    tctx.beginPath();
-    for (let i = 1; i < 4; i++) { tctx.moveTo(i * laneW, 0); tctx.lineTo(i * laneW, th); }
-    tctx.stroke();
-
-    // Gentle judgement line pulse on every quarter note!
-    const beatPulse = Math.max(0, 1 - (((now - chart.startTime) / BEAT % 1 + 1) % 1) * 4);
-    for (let i = 0; i < 4; i++) {
-      if (tune.flash[i] > 0.01) {
-        tctx.fillStyle = gfx.rgba(LANE_COLORS[i], tune.flash[i] * 0.3);
-        tctx.fillRect(i * laneW, lineY - 12, laneW, 24);
-      }
-    }
-    tctx.fillStyle = gfx.rgba(district.color, 0.65 + beatPulse * 0.35);
-    tctx.fillRect(0, lineY - 1.5, tw, 3);
-
-    for (const b of tune.bursts) {
-      const p = 1 - b.life / b.max, cx = (b.lane + 0.5) * laneW;
-      tctx.strokeStyle = gfx.rgba(LANE_COLORS[b.lane], (1 - p) * 0.9); tctx.lineWidth = b.perfect ? 3 : 2;
-      tctx.strokeRect(cx - 22 - p * 10, lineY - 10 - p * 6, 44 + p * 20, 20 + p * 12);
-    }
-    tctx.font = "12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
-    for (const n of chart.notes) {
-      if (n.state !== "pending") continue;
-      const remain = n.time - now; if (remain > chart.travel || remain < -0.22) continue;
-      const y = lineY - remain * pxPerSec, cx = (n.lane + 0.5) * laneW;
-      if (n.enemy) {
-        tctx.fillStyle = "#262530"; tctx.fillRect(cx - 20, y - 9, 40, 18);
-        tctx.strokeStyle = "#d8dce6"; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
-        tctx.fillStyle = "#ffbd59"; tctx.fillText("×", cx, y + 0.5);
-      } else {
-        const col = LANE_COLORS[n.lane];
-        tctx.fillStyle = "#17142a"; tctx.fillRect(cx - 20, y - 9, 40, 18);
-        tctx.strokeStyle = col; tctx.lineWidth = 2; tctx.strokeRect(cx - 20, y - 9, 40, 18);
-        tctx.fillStyle = col; tctx.fillText(SYMS[n.lane], cx, y + 0.5);
-      }
-    }
-    tctx.font = "700 12px 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; tctx.fillStyle = district.color;
-    tctx.fillText(bannerText, tw / 2, 22);
-
-    const accStr = `${Math.round(tuneAccuracy() * 100)}%`;
-    if (accStr !== lastTunerAccText) { lastTunerAccText = accStr; $("tuner-acc").textContent = accStr; }
-    const comboStr = `${tune.combo} COMBO`;
-    if (comboStr !== lastTunerComboText) { lastTunerComboText = comboStr; $("tuner-combo").textContent = comboStr; }
-    const totalSpan = chart.endTime - chart.countInStart;
-    const pct = Math.round(Math.max(0, Math.min(1, (now - chart.countInStart) / totalSpan)) * 100);
-    if (pct !== lastTunerBarPct) { lastTunerBarPct = pct; $("tuner-bar").style.width = `${pct}%`; }
-
-    if (now >= chart.endTime && !tune.done) { tune.done = true; finishTuning(); }
-  }
-
-  function finishTuning() {
-    const isBoss = !!tune.boss;
-    const acc = tuneFinalAccuracy(), r = rankFromAcc(acc), d = tune.district, passed = acc >= (isBoss ? 0.55 : 0.6);
-    const rankOrder = { D: 0, C: 1, B: 2, A: 3, S: 4 };
-    closeTuning();
     if (isBoss) {
       if (passed) {
         state.muteDefeated = true;
@@ -949,9 +784,9 @@
       ripples.push({ x: d.booth.x, y: d.booth.y, r: 30, maxR: 540, speed: 300, color: d.color, alpha: 0.8 });
       showToast(
         wasNew && capturedCount() === STEM_DISTRICTS.length
-          ? `All ${STEM_DISTRICTS.length} tracks are ready. Return to the 00.00 FM Spire.`
+          ? `All ${STEM_DISTRICTS.length} tracks are ready! Fast travel unlocked on the map — return to the 00.00 FM Spire.`
           : `${wasNew ? "CAPTURED" : "RANKED"} ${d.label} · ${r} (${Math.round(acc * 100)}%)`,
-        wasNew && capturedCount() === STEM_DISTRICTS.length ? 4.5 : 3.2
+        wasNew && capturedCount() === STEM_DISTRICTS.length ? 4.8 : 3.2
       );
     } else {
       audio.fx("miss"); showToast(`Signal lost (${Math.round(acc * 100)}%). Select the relay to try again.`, 3.0);
@@ -1106,11 +941,23 @@
       ripples.push({ x: playerBoat.x, y: playerBoat.y, r: 20, maxR: 210, speed: 240, color: "#79d8f0", alpha: 0.65 });
       const lured = !state.broadcasted && bureau.lure(bureauState, playerBoat.x, playerBoat.y, 760);
       if (lured) showToast(`Foghorn echoed · ${lured.name} diverted!`, 2.4);
+    } else if (!vehicle && !activeInterior && mode === "roam" && (playerCar.hornCd <= 0)) {
+      playerCar.hornCd = 0.7;
+      audio.fx("horn");
+      ripples.push({ x: player.x, y: player.y, r: 16, maxR: 150, speed: 280, color: "#d4ee91", alpha: 0.6 });
+      const lured = !state.broadcasted && bureau.lure(bureauState, player.x, player.y, 640);
+      if (lured) showToast(`Airhorn echoed · ${lured.name} distracted!`, 2.4);
     }
   }
 
+  function triggerJump() {
+    if (mode !== "roam" || vehicle || activeInterior || !state.hasJumpBoots || player.z > 0) return;
+    player.vz = 430;
+    audio.fx("jump");
+    burstSparks(player.x, player.y, "#d4ee91", 8);
+  }
   function resetPlayerTrail(x, y) {
-    player.vx = 0; player.vy = 0; player.bumpVx = 0; player.bumpVy = 0;
+    player.vx = 0; player.vy = 0; player.z = 0; player.vz = 0; player.bumpVx = 0; player.bumpVy = 0;
     afterimages.length = 0;
     for (let i = 0; i < scarf.length; i++) { scarf[i].x = x - Math.cos(player.facing) * i * 2; scarf[i].y = y - 13; }
   }
@@ -1136,37 +983,51 @@
 
   function startChallenge(entry) {
     if (mode !== "roam" || warpBusy || vehicle || activeInterior || challenge) return;
+    if (entry.step.kind === "skirmish") { startSkirmish(entry); return; }
     toggleHelp(false);
     const { step } = entry;
     challenge = challenges.start(step.kind);
     challenge.entry = entry;
-    challengeHud.style.setProperty("--challenge-color",
-      step.kind === "bus" ? challenges.busColor : challenges.buoyColor);
+    const accent = step.kind === "bus" ? challenges.busColor
+      : step.kind === "car-race" ? challenges.carRaceColor
+      : step.kind === "boat-race" ? challenges.boatRaceColor
+      : challenges.buoyColor;
+    challengeHud.style.setProperty("--challenge-color", accent);
     challengeHeading.textContent = step.label;
     const best = state.challengeBest[step.kind];
     $("challenge-best").textContent = Number.isFinite(best)
-      ? (step.kind === "bus" ? `Best · ${best} s` : `Best · ${best}/${challenges.gateCount} on beat`)
+      ? (step.kind === "harbor" ? `Best · ${best}/${challenges.gateCount} on beat` : `Best · ${best} s`)
       : "";
     challengeHud.hidden = false;
     $("app").classList.add("challenge-active");
     $("dialogue").hidden = true;
     $("toast").hidden = true;
 
-    if (step.kind === "harbor") {
+    if (step.kind === "harbor" || step.kind === "boat-race") {
       previousBoat = { ...playerBoat };
-      placeLoanBoat();
+      placeLoanBoat(step.kind === "boat-race" ? challenges.boatRaceLaunch : challenges.launch);
+    } else if (step.kind === "car-race") {
+      previousCar = { ...playerCar };
+      placeLoanCar(challenges.carLaunch);
     } else {
       placeChallengePlayer(step);
     }
     updateChallengeHud(0);
   }
 
-  function placeLoanBoat() {
-    Object.assign(playerBoat, challenges.launch, { speed: 0, boost: 0, hornCd: 0 });
+  function placeLoanBoat(launchPoint = challenges.launch) {
+    Object.assign(playerBoat, launchPoint, { speed: 0, boost: 0, hornCd: 0 });
     vehicle = "boat";
     player.facing = playerBoat.angle;
     wakes.length = 0;
     placeChallengePlayer(playerBoat);
+  }
+
+  function placeLoanCar(launchPoint = challenges.carLaunch) {
+    Object.assign(playerCar, launchPoint, { speed: 0, boost: 0, hornCd: 0 });
+    vehicle = "car";
+    player.facing = playerCar.angle;
+    placeChallengePlayer(playerCar);
   }
 
   function restartChallenge() {
@@ -1174,12 +1035,14 @@
     const { entry } = challenge;
     challenge = challenges.start(entry.step.kind);
     challenge.entry = entry;
-    if (challenge.kind === "harbor") placeLoanBoat();
+    if (challenge.kind === "harbor") placeLoanBoat(challenges.launch);
+    else if (challenge.kind === "boat-race") placeLoanBoat(challenges.boatRaceLaunch);
+    else if (challenge.kind === "car-race") placeLoanCar(challenges.carLaunch);
     else placeChallengePlayer(entry.step);
     updateChallengeHud(0);
   }
 
-  function finishChallenge(completed = false) {
+  function finishChallenge(completed = false, failedMsg = null) {
     if (!challenge) return;
     const run = challenge;
     challenge = null;
@@ -1187,29 +1050,35 @@
     $("app").classList.remove("challenge-active");
     const { quest, step, index } = run.entry;
     const isQuestStep = activeStep(quest)?.idx === index;
-    if (run.kind === "harbor") {
+    if (run.kind === "harbor" || run.kind === "boat-race") {
       Object.assign(playerBoat, previousBoat);
       previousBoat = null;
       vehicle = null;
       wakes.length = 0;
       if (completed && isQuestStep) {
-        placeChallengePlayer({ x: ISLAND.x + 58, y: ISLAND.y + 195 });
+        placeChallengePlayer(run.kind === "boat-race" ? { x: 1410, y: 5620 } : { x: ISLAND.x + 58, y: ISLAND.y + 195 });
       } else {
         placeChallengePlayer(step);
       }
+    } else if (run.kind === "car-race") {
+      Object.assign(playerCar, previousCar);
+      previousCar = null;
+      vehicle = null;
+      placeChallengePlayer(step);
     } else if (!completed) {
       placeChallengePlayer(step);
     }
     if (!completed) {
-      showToast("Run ended. Select the marker to try again.", 3.0);
+      showToast(failedMsg || "Run ended. Select the marker to try again.", 3.6);
       return;
     }
 
     const previous = state.challengeBest[run.kind];
-    const result = run.kind === "bus" ? `${Math.ceil(run.elapsed)} s`
+    const isTimed = run.kind !== "harbor";
+    const result = isTimed ? `${Math.ceil(run.elapsed)} s`
       : `${run.onBeat}/${challenges.gateCount} gates on beat`;
-    const score = run.kind === "bus" ? Math.ceil(run.elapsed) : run.onBeat;
-    const best = !Number.isFinite(previous) || (run.kind === "bus" ? score < previous : score > previous);
+    const score = isTimed ? Math.ceil(run.elapsed) : run.onBeat;
+    const best = !Number.isFinite(previous) || (isTimed ? score < previous : score > previous);
     if (best) state.challengeBest[run.kind] = score;
     if (isQuestStep) advanceQuest(quest, player.x, player.y);
     else {
@@ -1229,6 +1098,14 @@
       tip = run.lock > 0 ? "Recording. Stay inside the ring."
         : `Go to ${next.stop}. Stay near the bus when it stops.`;
       meter = Math.round(challenges.lockProgress(run) * 20) / 20;
+    } else if (run.kind === "car-race" || run.kind === "boat-race") {
+      const total = run.kind === "car-race" ? challenges.carGateCount : challenges.boatRaceGateCount;
+      const myProg = run.crossed / total;
+      const status = myProg >= (run.rival?.progress || 0) ? "AHEAD" : "BEHIND";
+      count = `${run.crossed}/${total} gates · ${status}`;
+      const pulse = beatPhase < 0.23 || beatPhase > 0.77;
+      tip = `Beat ${run.rival.name}! Cross on the beat for a turbo boost.`;
+      meter = pulse ? 1 : 0;
     } else {
       count = `${run.crossed}/${challenges.gateCount} gates · ${run.onBeat} on beat`;
       const pulse = beatPhase < 0.23 || beatPhase > 0.77;
@@ -1246,13 +1123,24 @@
   function updateChallenge(dt) {
     const beat = audio.clockInfo().beat;
     const event = challenges.update(challenge, dt, player, beat, BEAT);
+    if (event?.failed) {
+      audio.fx("miss");
+      finishChallenge(false, `${event.rivalName} beat you to the drop! Press E at the marker for a rematch.`);
+      return;
+    }
     if (event?.complete) {
       finishChallenge(true);
       return;
     }
     if (event) {
-      const color = event.onBeat ? "#fff4a6" : challenge.kind === "bus" ? challenges.busColor : challenges.buoyColor;
-      burstSparks(event.x, event.y, color, 14);
+      if (event.onBeat && challenge.kind === "car-race") playerCar.boost = Math.max(playerCar.boost, 0.48);
+      if (event.onBeat && challenge.kind === "boat-race") playerBoat.boost = Math.max(playerBoat.boost, 0.48);
+      const color = event.onBeat ? "#fff4a6"
+        : challenge.kind === "bus" ? challenges.busColor
+        : challenge.kind === "car-race" ? challenges.carRaceColor
+        : challenge.kind === "boat-race" ? challenges.boatRaceColor
+        : challenges.buoyColor;
+      burstSparks(event.x, event.y, color, event.onBeat ? 20 : 14);
       audio.fx("hit", { stem: challenge.entry.quest.stem, lane: event.onBeat ? 2 : 0 });
       mapDirty = true;
     }
@@ -1402,7 +1290,7 @@
             type: state.quests[d.stem] === "hasItem" ? "powerup" : "offline",
             target: q, key: "E",
             text: state.quests[d.stem] === "hasItem"
-              ? `Install ${q.itemName} to power ${d.label}`
+              ? (q.itemName ? `Install ${q.itemName} to power ${d.label}` : `Restore power to ${d.label}`)
               : (a ? `Offline · ${a.step.hint}` : `Offline · Talk to ${q.npc}`),
           };
         }
@@ -1496,10 +1384,57 @@
       burstSparks(p.x, p.y - 12, "#ff85bc", 20);
       ripples.push({ x: p.x, y: p.y, r: 12, maxR: 190, speed: 280, color: "#ff85bc", alpha: 0.72 });
       showToast(`Tagged ${p.label}! +${bureau.POSTER_LISTENERS.toLocaleString()} listeners tuned in.`, 3.0);
+      for (const q of QUESTS) {
+        const a = activeStep(q);
+        if (a?.step.type === "posters" && posterCount() >= a.step.count) {
+          advanceQuest(q, p.x, p.y);
+        }
+      }
     } else if (nearby.type === "door") enterInterior(nearby.target);
     else if (nearby.type === "exit") exitInterior();
     else if (nearby.type === "exhibit") {
       const id = activeInterior.id;
+      if (nearby.target.boots) {
+        const cap = capturedCount();
+        if (!state.hasJumpBoots && cap < STEM_DISTRICTS.length) {
+          audio.fx("toggle");
+          showDialogue(
+            activeInterior.name,
+            `Springstep Kicks are locked until the full broadcast is ready! Connect all ${STEM_DISTRICTS.length} relays (${cap}/${STEM_DISTRICTS.length}) to unlock the Spring Boots.`,
+            "archive"
+          );
+          return;
+        }
+        if (!state.hasJumpBoots) {
+          state.hasJumpBoots = true; saveState(); audio.fx("unlock");
+          burstSparks(inPlayer.x, inPlayer.y, "#d4ee91", 28);
+          showToast("SPRING BOOTS EQUIPPED! Press [Space] outside to jump over the north wall!", 4.5);
+        }
+        showDialogue(activeInterior.name, nearby.target.note, "archive");
+        return;
+      }
+      if (nearby.target.upgrade === "car" || nearby.target.upgrade === "boat") {
+        const kind = nearby.target.upgrade;
+        const tiers = kind === "car"
+          ? ["Stock Cruiser", "Street Tuner", "Turbo Exhaust", "Overdrive V8"]
+          : ["Stock Hull", "Twin Prop", "Hydrofoil Skim", "Jetstream Hull"];
+        const key = kind === "car" ? "carTier" : "boatTier";
+        const cap = capturedCount();
+        const avail = Math.min(3, Math.floor(cap / 2));
+        const cur = state[key] || 0;
+        if (avail > cur) {
+          state[key] = avail; saveState(); audio.fx("unlock");
+          burstSparks(inPlayer.x, inPlayer.y, kind === "car" ? "#ff85bc" : "#79d8f0", 28);
+          showToast(`${kind === "car" ? "CAR" : "BOAT"} UPGRADED · Tier ${avail}: ${tiers[avail]}!`, 3.8);
+          const nextGoal = avail < 3 ? ` Connect ${(avail + 1) * 2} relays for ${tiers[avail + 1]}.` : " Max tier reached!";
+          showDialogue(activeInterior.name, `Installed Tier ${avail}: ${tiers[avail]}! Faster top speed, acceleration, handling, and longer boost.${nextGoal}`, "archive");
+        } else {
+          audio.fx("toggle");
+          const nextGoal = cur < 3 ? `Next upgrade: ${tiers[cur + 1]} at ${(cur + 1) * 2} relays (${cap}/${(cur + 1) * 2}).` : "Already running max tier!";
+          showDialogue(activeInterior.name, `Currently installed: Tier ${cur} (${tiers[cur]}). ${nextGoal}`, "archive");
+        }
+        return;
+      }
       const isNew = !state.exhibits[id];
       if (isNew) { state.exhibits[id] = true; saveState(); }
       showDialogue(activeInterior.name, nearby.target.note);
@@ -1551,6 +1486,10 @@
         showDialogue(n.name, ownQ.startLine);
         state.quests[ownQ.stem] = "active";
         state.questProgress[ownQ.stem] = 0;
+        if (ownQ.steps[0]?.type === "posters" && posterCount() >= ownQ.steps[0].count) {
+          state.questProgress[ownQ.stem] = 1;
+          showToast(`Already tagged ${posterCount()} Bureau posters! Face CLERK VALE in Copper Night Market.`, 4.0);
+        }
         saveState(); syncDeckUI();
       } else {
         audio.fx("toggle");
@@ -1748,13 +1687,15 @@
       if (playerCar.boost > 0) playerCar.boost = Math.max(0, playerCar.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
       const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
-      const maxSpd = playerCar.boost > 0 ? 640 : 450;
-      if (Math.abs(accel) > 0.05) playerCar.speed += accel * 680 * dt;
+      const carT = Math.min(3, state.carTier || 0);
+      const carMul = 1 + carT * 0.17;
+      const maxSpd = (playerCar.boost > 0 ? 640 : 450) * carMul;
+      if (Math.abs(accel) > 0.05) playerCar.speed += accel * 680 * (1 + carT * 0.2) * dt;
       else playerCar.speed *= Math.exp(-dt * 4.2);
-      playerCar.speed = Math.max(-180, Math.min(maxSpd, playerCar.speed));
+      playerCar.speed = Math.max(-180 * carMul, Math.min(maxSpd, playerCar.speed));
       if (Math.abs(playerCar.speed) > 12) {
         const dirSign = playerCar.speed >= 0 ? 1 : -1;
-        playerCar.angle += steer * 3.1 * dirSign * Math.min(1, Math.abs(playerCar.speed) / 140) * dt;
+        playerCar.angle += steer * (3.1 + carT * 0.25) * dirSign * Math.min(1, Math.abs(playerCar.speed) / 140) * dt;
       }
       const prevX = playerCar.x, prevY = playerCar.y;
       playerCar.x += Math.cos(playerCar.angle) * playerCar.speed * dt;
@@ -1792,12 +1733,14 @@
       if (playerBoat.boost > 0) playerBoat.boost = Math.max(0, playerBoat.boost - dt);
       const accel = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + (touchVec.active ? -touchVec.y : 0);
       const steer = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0);
+      const boatT = Math.min(3, state.boatTier || 0);
+      const boatMul = 1 + boatT * 0.18;
       const maxSpd = challenge?.kind === "harbor" ? (playerBoat.boost > 0 ? 320 : 248)
-        : playerBoat.boost > 0 ? 440 : 300;
-      if (Math.abs(accel) > 0.05) playerBoat.speed += accel * 420 * dt;
+        : (playerBoat.boost > 0 ? 440 : 300) * boatMul;
+      if (Math.abs(accel) > 0.05) playerBoat.speed += accel * 420 * (1 + boatT * 0.2) * dt;
       else playerBoat.speed *= Math.exp(-dt * 2.1);
-      playerBoat.speed = Math.max(-130, Math.min(maxSpd, playerBoat.speed));
-      playerBoat.angle += steer * 2.5 * dt;
+      playerBoat.speed = Math.max(-130 * boatMul, Math.min(maxSpd, playerBoat.speed));
+      playerBoat.angle += steer * (2.5 + boatT * 0.22) * dt;
       playerBoat.x += Math.cos(playerBoat.angle) * playerBoat.speed * dt;
       playerBoat.y += Math.sin(playerBoat.angle) * playerBoat.speed * dt;
       // Keep boat strictly inside navigable harbor water (glides under all 5 bridges!)
@@ -1892,12 +1835,28 @@
         player.vx *= Math.exp(-dt * 14); player.vy *= Math.exp(-dt * 14);
       }
 
-      // Decay bumper knockback smoothly
+      // Decay bumper knockback smoothly + snappy Spring Boots jump arc
+      if (player.z > 0 || player.vz > 0) {
+        player.z += player.vz * dt;
+        player.vz -= 1080 * dt;
+        if (player.z <= 0) {
+          player.z = 0; player.vz = 0;
+          burstSparks(player.x, player.y, "#e8dcc4", 6);
+        }
+      }
       player.x += (player.vx + player.bumpVx) * dt;
       player.y += (player.vy + player.bumpVy) * dt;
       player.bumpVx *= Math.exp(-dt * 9);
       player.bumpVy *= Math.exp(-dt * 9);
       resolveCircleCollisions(player, player.r);
+
+      // Auto-mark subway stations & ferry stops visited when approaching them!
+      for (const s of [...SUBWAY_PORTALS, ...FERRY_STOPS]) {
+        if (!state.visitedStops[s.id] && Math.hypot(player.x - s.x, player.y - s.y) < 115) {
+          state.visitedStops[s.id] = true; saveState();
+          showToast(`Discovered stop · ${s.name}`, 2.6);
+        }
+      }
 
       for (const ft of FIELD_TAPES) {
         if (state.tapes[ft.id]) continue;
@@ -1939,7 +1898,7 @@
         $("prompt").hidden = true;
       }
     } else if (mode === "tune") {
-      updateAndRenderTuning(dt);
+      tuner.update(dt);
     }
 
     if (challenge && mode === "roam" && !helpOpen) updateChallenge(dt);
@@ -1976,7 +1935,10 @@
       }
     }
 
-    if (mode !== "title") {
+    if (mode === "prologue" && prologueTarget) {
+      cam.x += (prologueTarget.x - cam.x) * Math.min(1, dt * 3.2);
+      cam.y += (prologueTarget.y - cam.y) * Math.min(1, dt * 3.2);
+    } else if (mode !== "title") {
       const lookX = mode === "roam" ? player.vx * 0.18 : 0;
       const lookY = mode === "roam" ? player.vy * 0.18 : 0;
       const zoom = cameraZoom();
@@ -2124,7 +2086,10 @@
     // Draw boats first so that they pass under bridge decks.
     if (maxY > CANAL_Y - 12) {
       renderCanalWater(now, kick, minX, maxX, minY, maxY);
-      if (challenge?.kind === "harbor") challenges.drawBuoys(ctx, challenge, challengeBounds, beatPhase);
+      if (challenge?.kind === "harbor" || challenge?.kind === "boat-race") {
+        challenges.drawBuoys(ctx, challenge, challengeBounds, beatPhase);
+      }
+      if (challenge?.kind === "boat-race") challenges.drawRival(ctx, challenge, challengeBounds, now);
       for (const wk of wakes) {
         ctx.globalAlpha = (wk.life / wk.max) * 0.35;
         ctx.strokeStyle = "#b8f4ff"; ctx.lineWidth = 2;
@@ -2404,6 +2369,10 @@
     ctx.globalAlpha = 1;
 
     // Draw player's drivable Neon Cruiser car
+    if (challenge?.kind === "car-race") {
+      challenges.drawBuoys(ctx, challenge, challengeBounds, beatPhase);
+      challenges.drawRival(ctx, challenge, challengeBounds, now);
+    }
     if (playerCar.x + 80 > minX && playerCar.x - 80 < maxX && playerCar.y + 80 > minY && playerCar.y - 80 < maxY) {
       ctx.save(); ctx.translate(playerCar.x, playerCar.y); ctx.rotate(playerCar.angle);
       ctx.drawImage(CityArt.vehicle("cruiser",vehicle==="car"?"#a1bf68":"#e85678"),-30,-18,60,36);
@@ -2470,6 +2439,10 @@
     }
     if (OBSERVATORY_SCOPE.x + 80 > minX && OBSERVATORY_SCOPE.x - 80 < maxX && OBSERVATORY_SCOPE.y + 80 > minY && OBSERVATORY_SCOPE.y - 100 < maxY) {
       renderables.push({ type: "dome", y: OBSERVATORY_SCOPE.y + 10, obj: OBSERVATORY_SCOPE });
+    }
+    if (PARK_COURT.x + PARK_COURT.w + 40 > minX && PARK_COURT.x - 40 < maxX && PARK_COURT.y + PARK_COURT.h + 40 > minY && PARK_COURT.y - 80 < maxY) {
+      renderables.push({ type: "hoop", y: PARK_COURT.y + 12, obj: PARK_COURT });
+      renderables.push({ type: "bball", y: PARK_COURT.y + 108, obj: PARK_COURT });
     }
     for (const v of VENDING) {
       if (v.x + 26 < minX || v.x - 26 > maxX || v.y + 26 < minY || v.y - 26 > maxY) continue;
@@ -2558,6 +2531,43 @@
         ctx.fillStyle="#fffbd2";ctx.fillRect(-4,-49,7,12);
         ctx.fillStyle="#66394a";ctx.fillRect(-9,-43,18,1);ctx.fillRect(-6,-58,12,4);
         ctx.fillStyle=o.c;ctx.fillRect(-2,-61,4,3);ctx.restore();
+      } else if (item.type === "hoop") {
+        const hx = Math.round(o.x + o.w / 2), by = Math.round(o.y + 4);
+        const sway = reduceMotion ? 0 : Math.sin(now * 2.4) * 1.4;
+        // Grounded steel base pad & upright dark stanchion
+        ctx.fillStyle = "#18202c"; ctx.fillRect(hx - 6, by - 4, 12, 8);
+        ctx.fillStyle = "#39485a"; ctx.fillRect(hx - 3, by - 56, 6, 56);
+        ctx.fillStyle = "#6c7f94"; ctx.fillRect(hx - 2, by - 55, 2, 54);
+        // Forward overhang arm toward rim
+        ctx.fillStyle = "#263240"; ctx.fillRect(hx - 2, by - 52, 4, 14);
+        ctx.fillStyle = "#48596e"; ctx.fillRect(hx - 1, by - 42, 2, 6);
+        // Crisp glass backboard with dark trim & orange shooter's square
+        ctx.fillStyle = "#1b2432"; ctx.fillRect(hx - 18, by - 60, 36, 22);
+        ctx.fillStyle = "#e8f2f7"; ctx.fillRect(hx - 16, by - 58, 32, 18);
+        ctx.fillStyle = "rgba(121,216,240,0.22)"; ctx.fillRect(hx - 14, by - 56, 28, 7);
+        ctx.strokeStyle = "#e86a38"; ctx.lineWidth = 1.6; ctx.strokeRect(hx - 5, by - 48, 10, 7);
+        // Orange rim & diamond net gently swaying in the breeze
+        ctx.strokeStyle = "#f4efe2"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx - 6, by - 36); ctx.lineTo(hx - 4 + sway, by - 25);
+        ctx.moveTo(hx + 6, by - 36); ctx.lineTo(hx + 4 + sway, by - 25);
+        ctx.moveTo(hx - 2, by - 36); ctx.lineTo(hx - 1 + sway, by - 25);
+        ctx.moveTo(hx + 2, by - 36); ctx.lineTo(hx + 1 + sway, by - 25);
+        ctx.moveTo(hx - 5 + sway * 0.5, by - 31); ctx.lineTo(hx + 5 + sway * 0.5, by - 31);
+        ctx.moveTo(hx - 4 + sway, by - 26); ctx.lineTo(hx + 4 + sway, by - 26);
+        ctx.stroke();
+        ctx.strokeStyle = "#ff6f3c"; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(hx, by - 36, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (item.type === "bball") {
+        const bx = o.x + o.w / 2 + 28, by = o.y + 108;
+        ctx.drawImage(gfx.getBlobShadow(), bx - 8, by + 1, 16, 7);
+        ctx.fillStyle = "#e8772e";
+        ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffb168";
+        ctx.beginPath(); ctx.arc(bx - 1.5, by - 1.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#3a1e14"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(bx - 4.5, by); ctx.lineTo(bx + 4.5, by);
+        ctx.moveTo(bx, by - 4.5); ctx.lineTo(bx, by + 4.5); ctx.stroke();
       } else if (item.type === "tree") {
         drawLayeredTree(o, now, kick);
       } else if (item.type === "npc") {
@@ -2782,6 +2792,22 @@
       for (const u of bureauState.units) bureau.drawPatrol(ctx, u, pBounds, now, state.eco);
     }
 
+    // Live animated vertical waterfall streaks & mist rising from Ironcrag cascades (world space!)
+    if (!state.eco && !reduceMotion && minX < (WORLD.MOUNTAIN_X || -1760) + 120) {
+      const mx = WORLD.MOUNTAIN_X || -1760;
+      for (const wy of [845, 4210]) {
+        if (wy + 80 < minY || wy - 190 > maxY) continue;
+        ctx.fillStyle = "rgba(232,252,255,0.58)";
+        for (let i = 0; i < 6; i++) {
+          const t = (now * 1.45 + i * 0.17) % 1;
+          ctx.fillRect(mx - 122 + (i % 3) * 18, wy - 115 + t * 140, 5, 16);
+        }
+        const mistR = 24 + Math.sin(now * 2.8 + wy) * 6;
+        ctx.fillStyle = "rgba(220,248,255,0.2)";
+        ctx.beginPath(); ctx.arc(mx - 76, wy + 22, mistR, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     ctx.restore();
 
     // Foreground overhead parallax cables (1.08× scroll)
@@ -2867,18 +2893,28 @@
     const facingX = Math.cos(player.facing) >= 0 ? 1 : -1;
     const lean = moving ? Math.max(-0.1, Math.min(0.1, player.vx / 2600)) : 0;
 
+    // Ground shadow shrinks smoothly while airborne with Spring Boots!
+    const jumpLift = player.z || 0;
+    if (jumpLift > 0.5) {
+      const shS = Math.max(0.45, 1 - jumpLift / 135);
+      ctx.drawImage(gfx.getBlobShadow(), player.x - 16 * shS, player.y - 6 * shS, 32 * shS, 14 * shS);
+    }
     ctx.save();
-    ctx.translate(player.x, player.y);
+    ctx.translate(player.x, player.y - jumpLift);
     ctx.rotate(lean);
     drawStandingCharacter(0, 0, {
       coat: "#f9f0db",
-      accent: state.shimmer ? "#91e9ed" : "#ff85bc",
+      accent: state.hasJumpBoots && jumpLift > 0 ? "#d4ee91" : state.shimmer ? "#91e9ed" : "#ff85bc",
       hair: "#1a142d",
       headphones: true,
-      bob,
-      walk: moving ? player.walkPhase : 0,
-      dir: facingX, back: Math.sin(player.facing)<-0.6,
+      bob: jumpLift > 0 ? 0 : bob,
+      walk: moving && jumpLift <= 0 ? player.walkPhase : 0,
+      dir: facingX, back: Math.sin(player.facing) < -0.6,
     });
+    if (state.hasJumpBoots) {
+      ctx.fillStyle = "#d4ee91";
+      ctx.fillRect(-5, -3, 4, 3); ctx.fillRect(1, -3, 4, 3);
+    }
     ctx.restore();
   }
 
@@ -3304,7 +3340,11 @@
     const targets = [];
     const objective = challenge ? challenges.target(challenge) : null;
     if (objective) {
-      targets.push({ ...objective, c: challenge.kind === "bus" ? challenges.busColor : challenges.buoyColor });
+      const oc = challenge.kind === "bus" ? challenges.busColor
+        : challenge.kind === "car-race" ? challenges.carRaceColor
+        : challenge.kind === "boat-race" ? challenges.boatRaceColor
+        : challenges.buoyColor;
+      targets.push({ ...objective, c: oc });
     } else if (waypoint) {
       targets.push({ ...waypoint, c: "#fff2ab" });
     } else if (capturedCount() < STEM_DISTRICTS.length) {
@@ -3367,9 +3407,12 @@
       const { step } = active;
       const isChallenge = step.type === "challenge";
       const target = isChallenge && challenge?.entry.step === step ? challenges.target(challenge) : null;
-      const point = isChallenge || step.type === "outdoor" ? target || step : step.npc
-        ? NPCS.find((npc) => npc.name === step.npc)
-        : QUESTS.find((item) => item.interiorId === step.interiorId)?.door;
+      const point = isChallenge || step.type === "outdoor" ? target || step
+        : step.type === "posters"
+          ? bureau.POSTERS.filter((p) => !state.posters[p.id]).sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0]
+          : step.npc
+            ? NPCS.find((npc) => npc.name === step.npc)
+            : QUESTS.find((item) => item.interiorId === step.interiorId)?.door;
       if (point) add(`quest-${quest.stem}`, "quest", point, target?.stop || step.hint, quest.itemColor);
     }
     for (const entry of challengeEntries) {
@@ -3385,14 +3428,19 @@
       if (challenge.kind === "bus") {
         add("night-bus", "vehicle", challenge.bus, "Night bus", challenges.busColor, { pinnable: false });
       }
+      if (challenge.rival) {
+        add("race-rival", "vehicle", challenge.rival, challenge.rival.name, "#ffbd59", { pinnable: false });
+      }
     }
     for (const station of SUBWAY_PORTALS) {
-      add(station.id, "subway", station, station.name, "#a9c5ff",
-        { detail: "Visit the station to travel to another subway stop." });
+      const visited = !!state.visitedStops[station.id];
+      add(station.id, "subway", station, visited ? station.name : "Undiscovered stop", visited ? "#a9c5ff" : "#6c6e85",
+        { visited, detail: visited ? "Visited subway stop — available for fast travel." : "Visit this station to unlock fast travel." });
     }
     for (const stop of FERRY_STOPS) {
-      add(stop.id, "ferry", stop, stop.name + " ferry", "#81ded8",
-        { detail: "Visit the ferry board to choose an island or return to the city." });
+      const visited = !!state.visitedStops[stop.id];
+      add(stop.id, "ferry", stop, visited ? stop.name + " ferry" : "Undiscovered ferry", visited ? "#81ded8" : "#6c6e85",
+        { visited, detail: visited ? "Visited ferry dock — available for fast travel." : "Visit this dock to unlock fast travel." });
     }
     for (const tape of FIELD_TAPES) {
       add(tape.id, "tape", tape, tape.label, tape.color,
@@ -3419,7 +3467,7 @@
     const markers = getMapMarkers();
     updateWaypoint(markers);
     const caption = $("radar-destination");
-    const name = waypoint?.label || "Open map";
+    const name = waypoint?.label || (hasGlobalFastTravel() ? "Fast travel" : "Open map");
     if (caption.textContent !== name) caption.textContent = name;
     cityMap.draw(miniCanvas, cityMap.view(miniCanvas, player, vehicle ? 2800 : 2010), { player, markers, waypoint });
   }
@@ -3433,9 +3481,16 @@
     });
     $("atlas-pin").disabled = !selected || selected.pinnable === false;
     $("atlas-clear").disabled = !waypoint;
+    const travelBtn = $("atlas-travel");
+    const unlocked = hasGlobalFastTravel();
+    travelBtn.hidden = !unlocked;
+    travelBtn.disabled = !unlocked || !selected || !!challenge;
+    const travelNote = unlocked
+      ? (challenge ? " Leave active challenge to fast travel." : " Fast travel unlocked!")
+      : " Connect all 6 relays to unlock map fast travel.";
     $("atlas-detail").textContent = selected
-      ? `${selected.detail || markerGroups[selected.type]}${selected.id === waypoint?.id ? " Waypoint set." : ""}`
-      : "Select a marker or a destination. Set a waypoint to see its direction during travel.";
+      ? `${selected.detail || markerGroups[selected.type]}${selected.id === waypoint?.id ? " Waypoint set." : ""}${unlocked && !challenge ? " Ready to fast travel." : ""}`
+      : `Select a marker or a destination. Set a waypoint to see its direction during travel.${travelNote}`;
   }
 
   function openAtlas() {
@@ -3448,6 +3503,8 @@
       const group = document.createElement("optgroup");
       group.label = label;
       for (const marker of atlasMarkers.filter((item) => item.type === type)) {
+        // Only list visited subway/ferry destinations in the destination dropdown!
+        if ((type === "subway" || type === "ferry") && !marker.visited) continue;
         group.append(new Option(marker.label, marker.id));
       }
       if (group.children.length) atlasDestination.append(group);
@@ -3556,6 +3613,24 @@
     if (waypoint) showToast(`Waypoint · ${waypoint.label}`, 2.5);
     renderAtlas();
   });
+  $("atlas-travel").addEventListener("click", () => {
+    const selected = atlasMarkers.find((marker) => marker.id === atlasDestination.value);
+    if (selected) fastTravelToMarker(selected);
+  });
+  atlasCanvas.addEventListener("dblclick", (event) => {
+    if (!hasGlobalFastTravel()) return;
+    const bounds = atlasCanvas.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width * atlasCanvas.width;
+    const y = (event.clientY - bounds.top) / bounds.height * atlasCanvas.height;
+    const hitRadius = Math.max(14, 12 * atlasCanvas.width / bounds.width);
+    let closest = hitRadius;
+    let selection = null;
+    for (const hit of atlasHits) {
+      const distance = Math.hypot(hit.x - x, hit.y - y);
+      if (distance < closest) { closest = distance; selection = hit.marker; }
+    }
+    if (selection) fastTravelToMarker(selection);
+  });
   $("atlas-clear").addEventListener("click", () => {
     state.waypoint = null;
     saveState();
@@ -3592,7 +3667,12 @@
     started = true; mode = "roam";
     lastFrame = performance.now();
     requestAnimationFrame(frame);
-    $("title-overlay").hidden = true; $("topbar").hidden = false; $("deck-bar").hidden = false;
+    $("title-overlay").hidden = true;
+    if (!state.prologueSeen && capturedCount() === 0 && !state.broadcasted) {
+      startPrologue();
+      return;
+    }
+    $("topbar").hidden = false; $("deck-bar").hidden = false;
     updateRadarVisibility();
     if (isTouch) { $("touch-pad").hidden = false; $("touch-dash").hidden = false; }
     syncDeckUI();
@@ -3630,6 +3710,7 @@
   });
   $("vol-slider").addEventListener("input", (e) => audio.setVolume(Number(e.target.value) / 100));
   $("sleeve-open-btn").addEventListener("click", () => { toggleHelp(false); openSleeve(); });
+  $("replay-intro-btn").addEventListener("click", () => { toggleHelp(false); startPrologue(); });
   $("sleeve-close").addEventListener("click", closeSleeve);
   $("sleeve-drop").addEventListener("click", () => {
     closeSleeve();
@@ -3661,13 +3742,6 @@
   $("challenge-restart").addEventListener("click", restartChallenge);
   $("challenge-exit").addEventListener("click", () => finishChallenge());
 
-  for (const pad of document.querySelectorAll("#tuner-pads button")) {
-    const lane = Number(pad.dataset.lane);
-    pad.addEventListener("pointerdown", (e) => { e.preventDefault(); pressTuneLane(lane); });
-    pad.addEventListener("pointerup", () => releaseTuneLane(lane));
-    pad.addEventListener("pointercancel", () => releaseTuneLane(lane));
-    pad.addEventListener("pointerleave", () => releaseTuneLane(lane));
-  }
   $("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDash(); });
 
   const touchPad = $("touch-pad"), touchKnob = $("touch-knob");
@@ -3697,7 +3771,13 @@
     if (!started && ["BUTTON", "A"].includes(e.target?.tagName)) return;
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k) &&
         !e.target?.closest?.("button, a, input, select, summary")) e.preventDefault();
-    if (mode === "tune") { if (e.repeat) return; if (k === "escape") closeTuning(); else if (k in LANE_KEYS) pressTuneLane(LANE_KEYS[k]); return; }
+    if (mode === "prologue") {
+      if (e.repeat) return;
+      if (k === "escape") endPrologue();
+      else if (k === "e" || k === " " || k === "enter") advancePrologue();
+      return;
+    }
+    if (mode === "tune") { if (e.repeat) return; if (k === "escape") closeTuning(); else if (k in LANE_KEYS) tuner.pressLane(LANE_KEYS[k]); return; }
     if (mode === "sleeve") { if (k === "escape") closeSleeve(); return; }
     if (!started) { if (k === "enter" || k === " ") $("enter-btn").click(); return; }
     if ((k === "enter" || k === " ") && e.target?.closest?.("button, a, input, select, summary")) return;
@@ -3707,6 +3787,7 @@
     else if (k === "shift") triggerDash();
     else if (k === "h") honkHorn();
     else if (k === " " && vehicle) honkHorn();
+    else if (k === " " && state.hasJumpBoots && !activeInterior) triggerJump();
     else if (k === "e" || k === " " || k === "enter") interact();
     else if (k === "m") openAtlas();
     else if (k === "v") $("mute-btn").click();
@@ -3715,7 +3796,7 @@
   });
   window.addEventListener("keyup", (e) => {
     const k = e.key.toLowerCase(); keys.delete(k);
-    if (mode === "tune" && k in LANE_KEYS) releaseTuneLane(LANE_KEYS[k]);
+    if (mode === "tune" && k in LANE_KEYS) tuner.releaseLane(LANE_KEYS[k]);
   });
   window.addEventListener("blur", () => keys.clear());
 

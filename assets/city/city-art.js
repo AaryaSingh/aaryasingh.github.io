@@ -974,10 +974,10 @@
         "...KAAKHHHSSHHSSSSHHSSHHHHKAAK..",
         "...KAAKHSSSSSSSSSSSSSSSSSSHKAAK.",
         "..KAWAKHSSSSSSSSSSSSSSSSSSHKAWAK",
-        "..KAAAKHSSKKSSSSSSSSKKSSSHKAAAK.",
-        "..KAAAKHSSKWKSSSSSSKWKSSSHKAAAK.",
-        "..KAAAKHSSKKKSSSSSSKKKSSSHKAAAK.",
-        "..KAAAKHSSBBSSSSSSSSBBSSSHKAAAK.",
+        "..KAAAKHSSSssSSSSSSSssSSSHKAAAK.",
+        "..KAAAKHSSSWeESSSSSWeESSSHKAAAK.",
+        "..KAAAKHSSSeeESSSSSeeESSSHKAAAK.",
+        "..KAAAKHSSSBBSSSSSSSBBSSSHKAAAK.",
         "..KaaAKHSSSSSSSSSSSSSSSSSSHKaaAK",
         "...KKKHSSSSSKKKKKKKKSSSSSSSHKKK.",
         "....KKHSSSSSKRRRRRRKSSSSSSSHKK..",
@@ -994,7 +994,7 @@
         "................................",
         "................................",
         "................................",
-      ], { K, W, C: "#fbf0d9", S: "#ffd8b8", s: "#eba98a", B: "#ff8fa8", R: "#d84f6f", H: "#2a1b42", A: "#ff85bc", a: "#c94c87", J: "#4b2d68", j: "#2f1b45" });
+      ], { K, W, C: "#fbf0d9", S: "#ffd8b8", s: "#eba98a", B: "#ff8fa8", R: "#d84f6f", H: "#2a1b42", e: "#47303b", E: "#2a1b26", A: "#ff85bc", a: "#c94c87", J: "#4b2d68", j: "#2f1b45" });
     }
 
     // Default friendly `crew` portrait dynamically tinted with NPC's accent color!
@@ -1011,10 +1011,10 @@
       "...KAAKHHHSSHHSSSSHHSSHHHHKAAK..",
       "...KAAKHSSSSSSSSSSSSSSSSSSHKAAK.",
       "..KAWAKHSSSSSSSSSSSSSSSSSSHKAWAK",
-      "..KAAAKHSSKKSSSSSSSSKKSSSHKAAAK.",
-      "..KAAAKHSSKWKSSSSSSKWKSSSHKAAAK.",
-      "..KAAAKHSSKKKSSSSSSKKKSSSHKAAAK.",
-      "..KAAAKHSSBBSSSSSSSSBBSSSHKAAAK.",
+      "..KAAAKHSSSSSSSSSSSSSSSSSSHKAAAK",
+      "..KAAAKHSSSWeESSSSSWeESSSHKAAAK.",
+      "..KAAAKHSSSeeESSSSSeeESSSHKAAAK.",
+      "..KAAAKHSSSBBSSSSSSSBBSSSHKAAAK.",
       "..KaaAKHSSSSSSSSSSSSSSSSSSHKaaAK",
       "...KKKHSSSSSSKKKKKKSSSSSSSSHKKK.",
       "....KKHSSSSSSSSSSSSSSSSSSSSHKK..",
@@ -1031,7 +1031,7 @@
       "................................",
       "................................",
       "................................",
-    ], { K, W, S: "#ffd8b8", s: "#eba98a", B: "#ff9ab0", H: "#3b242c", A, a, J: "#32445c", j: "#202c3d" });
+    ], { K, W, S: "#ffd8b8", s: "#eba98a", B: "#ff9ab0", H: "#3b242c", e: "#47303b", E: "#2a1b26", A, a, J: "#32445c", j: "#202c3d" });
   }
 
   const sprites = new Map();

@@ -58,7 +58,7 @@ const player=$("soundtrack");
 const hitLine=new window.MidnightHitLine.HitLine($("hit-fx"));
 function status(s){$("audio-status").textContent=s;}
 function setVolume(){player.volume=Number($("volume").value)/100;player.muted=muted;}
-function source(i){return "audio/track-"+(i+1)+".wav?v=20261214b";}
+function source(i){return "assets/mixtape/audio/track-"+(i+1)+".wav?v=20261214b";}
 function loadTrack(i){const src=source(i);if(player.getAttribute("src")!==src){player.src=src;player.load();}setVolume();}
 function stopVoices(){audioToken++;player.pause();audioClock=false;}
 function stopPreview(){if(!previewTimer)return;clearInterval(previewTimer);previewTimer=0;stopVoices();$("preview").textContent="♫ Preview drop";$("preview").setAttribute("aria-pressed","false");status(muted?"Sound muted":"Sound ready · studio mix");}

@@ -574,62 +574,91 @@
           if (i%5===0) g.fillRect(x+8,y+4,8,2);
         }
       }
-      // North Shore coastal ocean & rocky pebble bluff + sweeping Northeast Ocean!
-      if (y0 < NORTH_SHORE_Y + 210 || (x0 + CHUNK > NE_OCEAN_X && y0 < NE_OCEAN_Y + 30) || (x0 + CHUNK > 13720 && y0 < RIDGE_Y)) {
-        // North Shore Bluff cedar promenade & pebble beach strip (y = NORTH_SHORE_Y .. +110)
-        if (x0 < NE_OCEAN_X && y0 < 120 && y0 + CHUNK > NORTH_SHORE_Y) {
-          g.fillStyle = "#52666b"; g.fillRect(x0, NORTH_SHORE_Y, CHUNK, 120 - NORTH_SHORE_Y);
-          g.fillStyle = "#918c7d"; g.fillRect(x0, NORTH_SHORE_Y, CHUNK, 96);
-          g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#6b5044";
-          g.fillRect(x0, NORTH_SHORE_Y + 96, CHUNK, 90);
-          g.strokeStyle = "#f2dfb8"; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(x0, NORTH_SHORE_Y + 96); g.lineTo(x0 + CHUNK, NORTH_SHORE_Y + 96); g.stroke();
-          // Soft scalloped white surf foam along the north shoreline
-          for (let fx = x0; fx < x0 + CHUNK; fx += 28) {
-            const wy = NORTH_SHORE_Y + 6 + Math.sin(fx * 0.04) * 5;
-            g.fillStyle = "rgba(218,248,255,0.68)"; g.fillRect(fx, wy, 20, 6);
+      // Organic winding North Shore coastline, rocky pebble bluff & sweeping Northeast Ocean!
+      const { coastWaveY, organicIslandPoly, organicEllipsePoly, tracePoly } = this.W;
+      if (y0 < NORTH_SHORE_Y + 260 || (x0 + CHUNK > NE_OCEAN_X - 90 && y0 < NE_OCEAN_Y + 90) || (x0 + CHUNK > 13640 && y0 < RIDGE_Y + 40)) {
+        // Organic North Shore Bluff cedar promenade & scalloped pebble coves!
+        if (x0 < NE_OCEAN_X + 40 && y0 < 140 && y0 + CHUNK > NORTH_SHORE_Y - 80) {
+          g.save();
+          g.beginPath();
+          g.moveTo(x0 - 20, 140);
+          for (let fx = x0 - 20; fx <= x0 + CHUNK + 20; fx += 32) {
+            g.lineTo(fx, coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46));
           }
+          g.lineTo(x0 + CHUNK + 20, 140); g.closePath();
+          g.fillStyle = "#918c7d"; g.fill();
+          g.clip();
+          g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#6b5044";
+          g.fillRect(x0 - 20, NORTH_SHORE_Y + 122, CHUNK + 40, 96);
+          g.strokeStyle = "#f2dfb8"; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(x0 - 20, NORTH_SHORE_Y + 122); g.lineTo(x0 + CHUNK + 20, NORTH_SHORE_Y + 122); g.stroke();
+          g.restore();
+          // Scalloped sea-foam hugging the organic curve!
+          g.strokeStyle = "rgba(220,248,255,0.68)"; g.lineWidth = 8;
+          g.beginPath();
+          for (let fx = x0 - 20; fx <= x0 + CHUNK + 20; fx += 24) {
+            const sy = coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46) - 4;
+            if (fx === x0 - 20) g.moveTo(fx, sy); else g.lineTo(fx, sy);
+          }
+          g.stroke();
         }
-        // Deep North Shore Ocean (y < NORTH_SHORE_Y)
-        if (y0 < NORTH_SHORE_Y) {
-          const oh = Math.min(y0 + CHUNK, NORTH_SHORE_Y) - y0;
-          const ng = g.createLinearGradient(0, -1500, 0, NORTH_SHORE_Y);
+        // Deep North Shore Ocean curving smoothly into the pebble shore
+        if (y0 < NORTH_SHORE_Y + 70) {
+          g.save();
+          g.beginPath();
+          g.moveTo(x0 - 20, y0 - 20);
+          g.lineTo(x0 + CHUNK + 20, y0 - 20);
+          for (let fx = x0 + CHUNK + 20; fx >= x0 - 20; fx -= 32) {
+            g.lineTo(fx, coastWaveY(fx, NORTH_SHORE_Y, 2.3, 46));
+          }
+          g.closePath();
+          const ng = g.createLinearGradient(0, -1500, 0, NORTH_SHORE_Y + 40);
           ng.addColorStop(0, "#0c2038"); ng.addColorStop(0.7, "#133a57"); ng.addColorStop(1, "#1e6178");
-          g.fillStyle = ng; g.fillRect(x0, y0, CHUNK, oh);
+          g.fillStyle = ng; g.fill();
+          g.clip();
           for (let i = 0; i < 200; i++) {
             const wx = x0 + Math.floor(hash(i * 41 + x0) * 240) * 2;
             const wy = y0 + Math.floor(hash(i * 23 + y0) * 250) * 2;
-            if (wy >= NORTH_SHORE_Y - 6) continue;
             g.fillStyle = i % 3 === 0 ? "rgba(182,235,248,0.28)" : "rgba(10,24,44,0.35)";
             g.fillRect(wx, wy, 14 + (i % 8) * 3, 2.5);
           }
+          g.restore();
         }
-        // Sweeping Northeast Ocean (x >= NE_OCEAN_X && y < NE_OCEAN_Y, plus east flank of Prism Ward!)
-        if (x0 + CHUNK > NE_OCEAN_X && y0 < NE_OCEAN_Y) {
-          const ox = Math.max(NE_OCEAN_X, x0), ow = (x0 + CHUNK) - ox;
-          const oy = y0, oh = Math.min(NE_OCEAN_Y, y0 + CHUNK) - oy;
+        // Sweeping curved Northeast Ocean cape!
+        if (x0 + CHUNK > NE_OCEAN_X - 70 && y0 < NE_OCEAN_Y + 80) {
+          g.save();
+          g.beginPath();
+          g.moveTo(NE_OCEAN_X - 60, y0 - 20);
+          g.lineTo(x0 + CHUNK + 20, y0 - 20);
+          g.lineTo(x0 + CHUNK + 20, NE_OCEAN_Y + 60);
+          for (let fx = x0 + CHUNK + 20; fx >= NE_OCEAN_X - 60; fx -= 48) {
+            g.lineTo(fx, coastWaveY(fx, NE_OCEAN_Y - 12, 4.7, 34));
+          }
+          g.closePath();
           const eg = g.createLinearGradient(NE_OCEAN_X, -1500, NE_OCEAN_X, NE_OCEAN_Y);
           eg.addColorStop(0, "#0c2038"); eg.addColorStop(0.6, "#143c59"); eg.addColorStop(1, "#1e647a");
-          g.fillStyle = eg; g.fillRect(ox, oy, ow, oh);
-          g.fillStyle = "rgba(218,248,255,0.6)";
-          g.fillRect(ox, NE_OCEAN_Y - 8, ow, 8);
+          g.fillStyle = eg; g.fill();
+          g.strokeStyle = "rgba(220,248,255,0.62)"; g.lineWidth = 8; g.stroke();
+          g.clip();
           for (let i = 0; i < 160; i++) {
-            const wx = ox + Math.floor(hash(i * 37 + ox) * ow);
-            const wy = oy + Math.floor(hash(i * 53 + oy) * oh);
-            if (wy < NE_OCEAN_Y - 12) {
-              g.fillStyle = i % 3 === 0 ? "rgba(182,235,248,0.26)" : "rgba(10,24,44,0.34)";
-              g.fillRect(wx, wy, 16, 2.5);
-            }
+            const wx = NE_OCEAN_X - 40 + Math.floor(hash(i * 37 + x0) * (CHUNK + 120));
+            const wy = y0 + Math.floor(hash(i * 53 + y0) * CHUNK);
+            g.fillStyle = i % 3 === 0 ? "rgba(182,235,248,0.26)" : "rgba(10,24,44,0.34)";
+            g.fillRect(wx, wy, 16, 2.5);
           }
-          // Seawall edge along Rookery / Prism northern cliff
-          if (y0 + CHUNK >= NE_OCEAN_Y - 2 && y0 <= NE_OCEAN_Y + 24) {
-            g.fillStyle = "#5f5e74"; g.fillRect(ox, NE_OCEAN_Y, ow, 16);
-          }
+          g.restore();
         }
-        if (x0 + CHUNK > 13720 && y0 < RIDGE_Y) {
-          const ox = Math.max(13720, x0), ow = (x0 + CHUNK) - ox;
-          g.fillStyle = "#15425e"; g.fillRect(ox, y0, ow, Math.min(RIDGE_Y, y0 + CHUNK) - y0);
-          g.fillStyle = "rgba(218,248,255,0.55)"; g.fillRect(13720, y0, 8, Math.min(RIDGE_Y, y0 + CHUNK) - y0);
+        if (x0 + CHUNK > 13640 && y0 < RIDGE_Y + 20) {
+          g.save();
+          g.beginPath();
+          g.moveTo(x0 + CHUNK + 20, y0 - 20); g.lineTo(x0 + CHUNK + 20, RIDGE_Y + 20);
+          for (let fy = RIDGE_Y + 20; fy >= y0 - 20; fy -= 44) {
+            g.lineTo(13720 + Math.sin(fy * 0.008) * 28, fy);
+          }
+          g.closePath();
+          g.fillStyle = "#15425e"; g.fill();
+          g.strokeStyle = "rgba(218,248,255,0.58)"; g.lineWidth = 7; g.stroke();
+          g.restore();
         }
       }
 
@@ -786,13 +815,17 @@
         g.strokeRect(area.x + 7, area.y + 7, area.w - 14, area.h - 14);
       }
 
-      // Northwest `Mirror Lake` alpine water basin + `Echo Pine Islet` + wooden arched bridge!
-      if (LAKE && x0 + CHUNK > LAKE.x - 40 && x0 < LAKE.x + LAKE.w + 40 && y0 + CHUNK > LAKE.y - 40 && y0 < LAKE.y + LAKE.h + 40) {
-        g.fillStyle = "#c9bfa8"; g.fillRect(LAKE.x - 24, LAKE.y - 24, LAKE.w + 48, LAKE.h + 48);
-        g.fillStyle = "#5baec0"; g.fillRect(LAKE.x, LAKE.y, LAKE.w, LAKE.h);
-        g.fillStyle = "#1c6c84"; g.fillRect(LAKE.x + 28, LAKE.y + 28, LAKE.w - 56, LAKE.h - 56);
-        g.fillStyle = "#174b68"; g.fillRect(LAKE.x + 90, LAKE.y + 90, LAKE.w - 180, LAKE.h - 180);
-        // Gentle specular ripples & lily pads
+      // Organic Northwest `Mirror Lake` alpine water basin + rounded `Echo Pine Islet` + wooden arched bridge!
+      if (LAKE && x0 + CHUNK > LAKE.x - 80 && x0 < LAKE.x + LAKE.w + 80 && y0 + CHUNK > LAKE.y - 80 && y0 < LAKE.y + LAKE.h + 80) {
+        const lcx = LAKE.x + LAKE.w / 2, lcy = LAKE.y + LAKE.h / 2;
+        const shorePoly = organicEllipsePoly(lcx, lcy, LAKE.w * 0.52, LAKE.h * 0.52, 2.1, 0.09, 56);
+        const rimPoly = organicEllipsePoly(lcx, lcy, LAKE.w * 0.5 + 24, LAKE.h * 0.5 + 24, 2.1, 0.09, 56);
+        const deepPoly = organicEllipsePoly(lcx, lcy, LAKE.w * 0.42, LAKE.h * 0.42, 2.1, 0.08, 48);
+        tracePoly(g, rimPoly); g.fillStyle = "#c9bfa8"; g.fill();
+        tracePoly(g, shorePoly); g.fillStyle = "#4fb4ca"; g.fill();
+        g.save(); g.clip();
+        g.fillStyle = "#1d6e87"; g.fillRect(LAKE.x - 80, LAKE.y - 80, LAKE.w + 160, LAKE.h + 160);
+        tracePoly(g, deepPoly); g.fillStyle = "#164966"; g.fill();
         for (let i = 0; i < 160; i++) {
           const lx = LAKE.x + 30 + Math.floor(hash(i * 19 + 7) * (LAKE.w - 60));
           const ly = LAKE.y + 30 + Math.floor(hash(i * 29 + 11) * (LAKE.h - 60));
@@ -805,13 +838,16 @@
             }
           }
         }
-        // Echo Pine Islet centered in Mirror Lake
+        g.restore();
+        // Rounded Echo Pine Islet centered in Mirror Lake
         const isl = LAKE.islet;
-        g.fillStyle = "#d9c89f"; g.fillRect(isl.x - 10, isl.y - 10, isl.w + 20, isl.h + 20);
-        g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#2e5c4e";
-        g.fillRect(isl.x, isl.y, isl.w, isl.h);
-        g.strokeStyle = "#8ee6a8"; g.lineWidth = 3; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
-        // Wooden arched footbridge spanning straight across Mirror Lake & Echo Pine Islet!
+        const icx = isl.x + isl.w / 2, icy = isl.y + isl.h / 2;
+        tracePoly(g, organicEllipsePoly(icx, icy, isl.w * 0.52 + 10, isl.h * 0.52 + 10, 5.4, 0.08, 32));
+        g.fillStyle = "#d9c89f"; g.fill();
+        tracePoly(g, organicEllipsePoly(icx, icy, isl.w * 0.52, isl.h * 0.52, 5.4, 0.08, 32));
+        g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#2e5c4e"; g.fill();
+        g.strokeStyle = "#8ee6a8"; g.lineWidth = 3; g.stroke();
+        // Wooden arched footbridge spanning cleanly across Mirror Lake & Echo Pine Islet
         g.fillStyle = "rgba(10,14,24,0.4)"; g.fillRect(LAKE.x - 16, LAKE.bridgeY + 8, LAKE.w + 32, LAKE.bridgeH);
         g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#6b4735";
         g.fillRect(LAKE.x - 16, LAKE.bridgeY, LAKE.w + 32, LAKE.bridgeH);
@@ -819,44 +855,64 @@
         g.strokeRect(LAKE.x - 16, LAKE.bridgeY, LAKE.w + 32, LAKE.bridgeH);
       }
 
-      // Dramatic Western `Ironcrag Peaks` Mountain Range Natural Border (x = -2500 .. -1760)!
-      if (x0 < MOUNTAIN_X + 60 && y0 < CANAL_Y + 40) {
-        g.fillStyle = "#2b2f3f";
+      // Dramatic Western `Ironcrag Peaks` Mountain Range Natural Border + Carved Gorge Waterfalls!
+      if (x0 < MOUNTAIN_X + 120 && y0 < CANAL_Y + 80) {
+        g.fillStyle = "#262b3b";
         g.fillRect(x0, y0, Math.min(MOUNTAIN_X + 24, x0 + CHUNK) - x0, Math.min(CANAL_Y, y0 + CHUNK) - y0);
-        // Layered jagged granite & snow-capped peaks!
         for (let py = Math.floor(Math.max(-1400, y0 - 240) / 210) * 210; py < Math.min(CANAL_Y + 60, y0 + CHUNK + 260); py += 210) {
           const px = MOUNTAIN_X - 240 - Math.floor(hash(py * 13 + 7) * 220);
           const w = 310 + Math.floor(hash(py * 31) * 140), h = 230 + Math.floor(hash(py * 17) * 90);
-          // Shadow slope (east side) & sunlit slate slope (west side)
           g.fillStyle = "#3c4359"; g.beginPath(); g.moveTo(px - w, py + h); g.lineTo(px, py - h * 0.45); g.lineTo(px + w * 0.86, py + h); g.closePath(); g.fill();
           g.fillStyle = "#545d78"; g.beginPath(); g.moveTo(px - w, py + h); g.lineTo(px, py - h * 0.45); g.lineTo(px - 24, py + h); g.closePath(); g.fill();
-          // Crisp snow cap ridge!
           g.fillStyle = "#e6eef8"; g.beginPath(); g.moveTo(px - w * 0.34, py + h * 0.08); g.lineTo(px, py - h * 0.45); g.lineTo(px + w * 0.28, py + h * 0.06); g.lineTo(px + 20, py - 10); g.lineTo(px - 32, py + 24); g.closePath(); g.fill();
           g.fillStyle = "#b9cee6"; g.beginPath(); g.moveTo(px, py - h * 0.45); g.lineTo(px + w * 0.28, py + h * 0.06); g.lineTo(px + 12, py - 16); g.closePath(); g.fill();
         }
-        // Craggy rocky cliff border along collision wall `MOUNTAIN_X` (replaces straight ruler line!)
-        for (let cy = Math.floor(y0 / 48) * 48; cy < Math.min(CANAL_Y, y0 + CHUNK + 48); cy += 48) {
-          const jag = Math.floor(hash(cy * 17 + 3) * 18);
-          g.fillStyle = "#5c647b"; g.fillRect(MOUNTAIN_X - 24 - jag, cy, 24 + jag, 50);
-          g.fillStyle = "#7a849c"; g.fillRect(MOUNTAIN_X - 18 - jag, cy + 4, 14, 24);
-          g.fillStyle = "#1d202e"; g.fillRect(MOUNTAIN_X - 4, cy + 2, 10, 48);
+        // Winding rocky cliff edge along `MOUNTAIN_X`
+        for (let cy = Math.floor(y0 / 44) * 44; cy < Math.min(CANAL_Y, y0 + CHUNK + 44); cy += 44) {
+          const sway = Math.round(Math.sin(cy * 0.011) * 14 + Math.cos(cy * 0.027) * 9);
+          g.fillStyle = "#586077"; g.beginPath(); g.ellipse(MOUNTAIN_X - 18 + sway, cy + 20, 26, 28, 0.2, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#7a849c"; g.beginPath(); g.ellipse(MOUNTAIN_X - 24 + sway, cy + 12, 12, 14, -0.1, 0, Math.PI * 2); g.fill();
         }
-        // Two shimmering waterfalls cascading cleanly OVER the craggy cliff edge into Mirror Lake (y=845) & West Harbor (y=4210)!
+        // Authentic alpine waterfalls carved DOWN THROUGH a mountain gorge ravine!
         for (const wy of [845, 4210]) {
-          if (wy + 120 > y0 && wy - 80 < y0 + CHUNK) {
-            g.fillStyle = "#3ba9c4"; g.fillRect(MOUNTAIN_X - 110, wy, 290, 46);
-            g.fillStyle = "#73d8ed"; g.fillRect(MOUNTAIN_X - 110, wy + 5, 290, 36);
-            g.fillStyle = "rgba(236,252,255,0.82)";
-            for (let s = 0; s < 6; s++) g.fillRect(MOUNTAIN_X - 88 + s * 44, wy + 8 + (s % 2) * 16, 26, 6);
-            // White splash foam right where the cascade strikes the cliff/lake!
-            g.fillStyle = "rgba(240,252,255,0.9)";
-            for (let f = -6; f < 50; f += 10) g.fillRect(MOUNTAIN_X - 2 + (f % 6), wy + f, 12, 8);
-            // Plunge-pool concentric foam ripples inside Mirror Lake (`wy === 845`)!
+          if (wy + 130 > y0 && wy - 240 < y0 + CHUNK) {
+            // Deep shaded granite canyon notch descending from high snowfields
+            g.fillStyle = "#191c2a";
+            g.beginPath();
+            g.moveTo(MOUNTAIN_X - 380, wy - 210); g.lineTo(MOUNTAIN_X - 230, wy - 210);
+            g.lineTo(MOUNTAIN_X - 35, wy - 10); g.lineTo(MOUNTAIN_X - 25, wy + 72);
+            g.lineTo(MOUNTAIN_X - 185, wy + 68); g.lineTo(MOUNTAIN_X - 320, wy - 110);
+            g.closePath(); g.fill();
+            // Upper snowmelt stream curving down into the vertical gorge curtain
+            g.strokeStyle = "#3ba9c4"; g.lineWidth = 42; g.lineCap = "round";
+            g.beginPath(); g.moveTo(MOUNTAIN_X - 315, wy - 190);
+            g.quadraticCurveTo(MOUNTAIN_X - 210, wy - 110, MOUNTAIN_X - 110, wy - 95);
+            g.stroke();
+            g.strokeStyle = "#7de1f2"; g.lineWidth = 22; g.stroke();
+            // Steep vertical falling waterfall sheet between jagged canyon boulders!
+            g.fillStyle = "#2b8fac"; g.fillRect(MOUNTAIN_X - 134, wy - 110, 68, 134);
+            g.fillStyle = "#62d0e6"; g.fillRect(MOUNTAIN_X - 126, wy - 110, 52, 134);
+            g.fillStyle = "rgba(232,252,255,0.75)";
+            for (const fx of [-120, -104, -88]) g.fillRect(MOUNTAIN_X + fx, wy - 104, 8, 122);
+            // Twin wet mossy cliffside boulders framing the drop
+            for (const [bx, by, br] of [[-144, -92, 22], [-56, -86, 20], [-148, 28, 20], [-42, 46, 18]]) {
+              g.fillStyle = "#485168"; g.beginPath(); g.ellipse(MOUNTAIN_X + bx, wy + by, br, br * 0.72, 0.2, 0, Math.PI * 2); g.fill();
+              g.fillStyle = "#6d7894"; g.beginPath(); g.ellipse(MOUNTAIN_X + bx - 5, wy + by - 5, br * 0.5, br * 0.35, -0.2, 0, Math.PI * 2); g.fill();
+            }
+            // Curved rocky spillway creek exiting organically into Mirror Lake / West Harbor!
+            g.strokeStyle = "#3ba9c4"; g.lineWidth = 44; g.lineCap = "round";
+            g.beginPath(); g.moveTo(MOUNTAIN_X - 96, wy + 22);
+            g.quadraticCurveTo(MOUNTAIN_X + 60, wy + 12, wy === 845 && LAKE ? LAKE.x + 80 : MOUNTAIN_X + 260, wy + 28);
+            g.stroke();
+            g.strokeStyle = "#8fe8f5"; g.lineWidth = 18; g.stroke();
+            // Billowing plunge-pool mist & white concentric ripples!
+            g.fillStyle = "rgba(236,252,255,0.52)";
+            g.beginPath(); g.ellipse(MOUNTAIN_X - 88, wy + 24, 52, 28, 0, 0, Math.PI * 2); g.fill();
             if (wy === 845 && LAKE) {
               g.strokeStyle = "rgba(220,248,255,0.72)"; g.lineWidth = 2.5;
-              g.beginPath(); g.ellipse(LAKE.x + 26, wy + 23, 28, 36, 0, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
-              g.strokeStyle = "rgba(170,235,250,0.45)"; g.lineWidth = 2;
-              g.beginPath(); g.ellipse(LAKE.x + 36, wy + 23, 52, 56, 0, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
+              g.beginPath(); g.ellipse(LAKE.x + 48, wy + 26, 36, 42, 0, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
+              g.strokeStyle = "rgba(170,235,250,0.42)"; g.lineWidth = 2;
+              g.beginPath(); g.ellipse(LAKE.x + 64, wy + 26, 62, 66, 0, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
             }
           }
         }
@@ -978,17 +1034,80 @@
         }
       }
 
-      // Echo Park curved walkway, basketball half-court & fountain basin
+      // Echo Park curved walkway, streetball half-court & fountain basin
       if (PARK_COURT.x + 360 > x0 && PARK_COURT.x - 60 < x0 + CHUNK && PARK_COURT.y + 220 > y0 && PARK_COURT.y - 260 < y0 + CHUNK) {
         g.strokeStyle = "rgba(188,175,148,0.24)"; g.lineWidth = 24;
         g.beginPath(); g.moveTo(PARK_COURT.x - 25, PARK_COURT.y - 135);
         g.quadraticCurveTo(PARK_COURT.x + 165, PARK_COURT.y - 205, PARK_COURT.x + 345, PARK_COURT.y - 15); g.stroke();
-        g.fillStyle = "#1d2638"; g.fillRect(PARK_COURT.x, PARK_COURT.y, PARK_COURT.w, PARK_COURT.h);
-        g.strokeStyle = "#8ee6a8"; g.lineWidth = 1.6;
-        g.strokeRect(PARK_COURT.x + 4, PARK_COURT.y + 4, PARK_COURT.w - 8, PARK_COURT.h - 8);
-        g.beginPath(); g.arc(PARK_COURT.x + PARK_COURT.w / 2, PARK_COURT.y + 22, 48, 0, Math.PI); g.stroke();
-        g.strokeRect(PARK_COURT.x + 40, PARK_COURT.y + 4, PARK_COURT.w - 80, 46);
-        g.strokeStyle = "#f5b17c"; g.beginPath(); g.arc(PARK_COURT.x + PARK_COURT.w / 2, PARK_COURT.y + 16, 6, 0, Math.PI * 2); g.stroke();
+
+        const cx = PARK_COURT.x, cy = PARK_COURT.y, cw = PARK_COURT.w, ch = PARK_COURT.h;
+        const hx = cx + cw / 2;
+        const ix = cx + 8, iy = cy + 8, iw = cw - 16, ih = ch - 16;
+        const hy = iy + 18; // hoop floor projection
+        // Soft ground shadow + concrete apron border
+        g.fillStyle = "rgba(10,16,22,0.42)";
+        g.fillRect(cx - 5, cy - 3, cw + 12, ch + 11);
+        g.fillStyle = "#313c47";
+        g.fillRect(cx - 6, cy - 6, cw + 12, ch + 12);
+        // Out-of-bounds teal-slate surround matching Echo Park
+        g.fillStyle = "#26464f";
+        g.fillRect(cx, cy, cw, ch);
+        // Warm terracotta streetball playing surface with subtle center sheen
+        const courtGrad = g.createLinearGradient(ix, iy, ix, iy + ih);
+        courtGrad.addColorStop(0, "#9e5142");
+        courtGrad.addColorStop(0.5, "#8f483b");
+        courtGrad.addColorStop(1, "#7d3e34");
+        g.fillStyle = courtGrad;
+        g.fillRect(ix, iy, iw, ih);
+        // Painted key / lane & half-court center semicircle
+        g.fillStyle = "#2b5560";
+        g.fillRect(hx - 24, iy, 48, 52);
+        g.beginPath(); g.arc(hx, iy + ih, 20, Math.PI, Math.PI * 2); g.fill();
+        // Crisp off-white regulation-ratio markings
+        g.strokeStyle = "#f4e8d1"; g.lineWidth = 1.8;
+        g.strokeRect(ix, iy, iw, ih);
+        g.strokeRect(hx - 24, iy, 48, 52);
+        // Free-throw circle: solid bottom half, dashed top half inside paint
+        g.beginPath(); g.arc(hx, iy + 52, 18, 0, Math.PI); g.stroke();
+        g.save(); g.setLineDash([4, 4]);
+        g.beginPath(); g.arc(hx, iy + 52, 18, Math.PI, Math.PI * 2); g.stroke();
+        g.restore();
+        // Lane rebound hash marks (both sides)
+        for (const ly of [iy + 16, iy + 26, iy + 36, iy + 45]) {
+          g.beginPath(); g.moveTo(hx - 28, ly); g.lineTo(hx - 24, ly);
+          g.moveTo(hx + 24, ly); g.lineTo(hx + 28, ly); g.stroke();
+        }
+        // Restricted area arc directly beneath rim
+        g.beginPath(); g.arc(hx, hy, 13, 0, Math.PI); g.stroke();
+        // Three-point line (straight corners + wide arc clearing free-throw circle)
+        g.beginPath();
+        g.moveTo(hx - 62, iy); g.lineTo(hx - 62, hy);
+        g.arc(hx, hy, 62, Math.PI, 0, true);
+        g.lineTo(hx + 62, iy);
+        g.stroke();
+        // Half-court center circle outline + inner dot
+        g.beginPath(); g.arc(hx, iy + ih, 20, Math.PI, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(hx, iy + ih, 6, Math.PI, Math.PI * 2); g.stroke();
+        // Subtle low back/side fence rail & corner posts (south side open to walk in)
+        g.strokeStyle = "rgba(186,204,214,0.45)"; g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(cx - 5, cy + ch - 4); g.lineTo(cx - 5, cy - 5);
+        g.lineTo(cx + cw + 5, cy - 5); g.lineTo(cx + cw + 5, cy + ch - 4);
+        g.stroke();
+        g.fillStyle = "#5a6875";
+        for (const [px, py] of [
+          [cx - 7, cy - 7], [hx - 2, cy - 7], [cx + cw + 3, cy - 7],
+          [cx - 7, cy + ch / 2], [cx + cw + 3, cy + ch / 2],
+          [cx - 7, cy + ch - 6], [cx + cw + 3, cy + ch - 6],
+        ]) g.fillRect(px, py, 4, 4);
+        // Contact shadow cast by the upright hoop stanchion across the top of the key
+        g.fillStyle = "rgba(12,14,24,0.34)";
+        g.beginPath();
+        g.moveTo(hx - 2, iy - 4); g.lineTo(hx + 16, hy + 14);
+        g.lineTo(hx + 22, hy + 12); g.lineTo(hx + 4, iy - 4);
+        g.closePath(); g.fill();
+        g.fillRect(hx - 4, hy + 6, 30, 8);
+
         g.fillStyle = "#2b384d"; g.beginPath(); g.arc(FOUNTAIN.x, FOUNTAIN.y, FOUNTAIN.r + 7, 0, Math.PI * 2); g.fill();
         g.fillStyle = "#123447"; g.beginPath(); g.arc(FOUNTAIN.x, FOUNTAIN.y, FOUNTAIN.r, 0, Math.PI * 2); g.fill();
         g.strokeStyle = "#79d8f0"; g.lineWidth = 2; g.stroke();
@@ -1092,26 +1211,24 @@
           g.fillRect(PIER.x, PIER.y, PIER.w, PIER.h);
           g.strokeStyle = "#8a685e"; g.lineWidth = 3; g.strokeRect(PIER.x + 1, PIER.y + 1, PIER.w - 2, PIER.h - 2);
         }
-        for (const isl of (ISLANDS || [ISLAND])) {
-          if (isl.x + isl.w > x0 - 16 && isl.x < x0 + CHUNK + 16 && isl.y + isl.h > y0 - 16 && isl.y < y0 + CHUNK + 26) {
+        for (const [idx, isl] of (ISLANDS || [ISLAND]).entries()) {
+          if (isl.x + isl.w + 90 > x0 && isl.x - 90 < x0 + CHUNK && isl.y + isl.h + 90 > y0 && isl.y - 90 < y0 + CHUNK) {
+            const seed = (idx + 1) * 1.7 + isl.x * 0.001;
+            const haloPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, isl.id === "driftwood" ? 48 : 30, 30);
+            const foamPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
+            const landPoly = organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 6, 22);
             if (isl.id === "driftwood") {
-              // Sunny sandy beach lagoon! Completely unique from the dark stone/grass harbor islands!
-              g.fillStyle = "rgba(86, 206, 208, 0.38)";
-              g.fillRect(isl.x - 42, isl.y - 34, isl.w + 84, isl.h + 76);
-              g.fillStyle = "#b8ece8";
-              g.fillRect(isl.x - 14, isl.y - 11, isl.w + 28, isl.h + 28);
-              g.fillStyle = "#c9975a";
-              g.fillRect(isl.x - 8, isl.y - 6, isl.w + 16, isl.h + 20);
-              g.fillStyle = "#e0b878";
-              g.fillRect(isl.x, isl.y, isl.w, isl.h);
-              // Subtle sand ripple speckles & seashells
+              // Sunny organic sandy lagoon island (no sharp rectangle!)
+              tracePoly(g, haloPoly); g.fillStyle = "rgba(86, 206, 208, 0.4)"; g.fill();
+              tracePoly(g, foamPoly); g.fillStyle = "#c2f2ee"; g.fill();
+              tracePoly(g, landPoly); g.fillStyle = "#e0b878"; g.fill();
+              g.save(); g.clip();
               for (let i = 0; i < 420; i++) {
                 const sx = isl.x + 12 + Math.floor(hash(i * 19 + isl.x) * (isl.w - 24));
                 const sy = isl.y + 12 + Math.floor(hash(i * 31 + isl.y) * (isl.h - 24));
                 g.fillStyle = i % 9 === 0 ? "#fff4dc" : i % 5 === 0 ? "#f2cfa0" : "#c79a5e";
                 g.fillRect(sx, sy, i % 5 === 0 ? 10 : 4, 2);
               }
-              // Bleached driftwood boardwalk cross-paths + central Stage Shell ring
               g.fillStyle = "#a87954";
               g.fillRect(isl.x + 70, isl.y + isl.h / 2 - 26, isl.w - 140, 52);
               g.fillRect(isl.x + isl.w / 2 - 28, isl.y + 50, 56, isl.h - 100);
@@ -1120,54 +1237,46 @@
               g.fillStyle = "rgba(255,133,188,0.2)";
               g.beginPath(); g.arc(1210, 6810, 92, 0, Math.PI * 2); g.fill();
               g.strokeStyle = "#ff85bc"; g.lineWidth = 3; g.stroke();
-              g.strokeStyle = "#f7e6c4"; g.lineWidth = 4; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
+              g.restore();
+              tracePoly(g, landPoly); g.strokeStyle = "#f7e6c4"; g.lineWidth = 4; g.stroke();
             } else {
-              // Rock ledges, foam and themed island ground!
+              // Organic rock ledges, surf foam and themed island ground!
+              tracePoly(g, haloPoly); g.fillStyle = "rgba(96, 178, 178, 0.28)"; g.fill();
+              tracePoly(g, foamPoly);
               g.fillStyle = isl.id === "needle" ? "#8c5c52" : isl.id === "far-lantern" ? "#6c6248" : "#639492";
-              g.fillRect(isl.x-12,isl.y-11,isl.w+24,isl.h+36);
-              g.fillStyle = isl.id === "needle" ? "#3b242a" : "#3a3548";
-              g.fillRect(isl.x - 8, isl.y - 8, isl.w + 16, isl.h + 26);
+              g.fill();
+              tracePoly(g, landPoly);
+              g.fillStyle = isl.id === "needle" ? "#4d2f34" : isl.id === "far-lantern" ? "#3a3126" : isl.id === "brass_isle" ? "#3b3222" : (g.createPattern(this.patterns.park, "repeat") || "#1c2e32");
+              g.fill();
+              g.save(); g.clip();
               if (isl.id === "needle") {
-                g.fillStyle = "#4d2f34"; g.fillRect(isl.x, isl.y, isl.w, isl.h);
                 g.fillStyle = g.createPattern(this.patterns.brick, "repeat"); g.globalAlpha = 0.28;
-                g.fillRect(isl.x, isl.y, isl.w, isl.h); g.globalAlpha = 1;
-                // Giant vinyl LP concentric groove rings!
-                g.save(); g.beginPath(); g.rect(isl.x, isl.y, isl.w, isl.h); g.clip();
+                g.fillRect(isl.x - 40, isl.y - 40, isl.w + 80, isl.h + 80); g.globalAlpha = 1;
                 const cx = isl.x + isl.w / 2, cy = isl.y + isl.h / 2;
                 for (let r = 80; r <= 520; r += 36) {
                   g.strokeStyle = r % 72 === 0 ? "rgba(255,177,133,0.18)" : "rgba(20,10,16,0.28)";
                   g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
                 }
-                g.restore();
               } else if (isl.id === "far-lantern") {
-                g.fillStyle = "#3a3126"; g.fillRect(isl.x, isl.y, isl.w, isl.h);
                 g.fillStyle = g.createPattern(this.patterns.stone, "repeat"); g.globalAlpha = 0.34;
-                g.fillRect(isl.x, isl.y, isl.w, isl.h); g.globalAlpha = 1;
+                g.fillRect(isl.x - 40, isl.y - 40, isl.w + 80, isl.h + 80); g.globalAlpha = 1;
               } else if (isl.id === "brass_isle") {
-                g.fillStyle = "#3b3222"; g.fillRect(isl.x, isl.y, isl.w, isl.h);
                 g.fillStyle = g.createPattern(this.patterns.brick, "repeat"); g.globalAlpha = 0.32;
-                g.fillRect(isl.x, isl.y, isl.w, isl.h); g.globalAlpha = 1;
-              } else {
-                g.fillStyle = g.createPattern(this.patterns.park, "repeat") || "#1c2e32";
-                g.fillRect(isl.x, isl.y, isl.w, isl.h);
+                g.fillRect(isl.x - 40, isl.y - 40, isl.w + 80, isl.h + 80); g.globalAlpha = 1;
               }
+              for (let i = 0; i < 240; i++) {
+                const x = isl.x + 7 + Math.floor(hash(i + isl.x) * (isl.w - 17));
+                const y = isl.y + 8 + Math.floor(hash(i + isl.y) * (isl.h - 16));
+                g.fillStyle = isl.id === "needle" ? (i % 5 === 0 ? "#ffb185" : "#6b3f44") : (i % 7 === 0 ? "#fac16a" : i % 5 === 0 ? "#7ca869" : "#30604d");
+                g.fillRect(x, y, 3, 5); g.fillRect(x + 4, y - 2, 2, 5);
+              }
+              g.fillStyle = "#dfb87536";
+              g.fillRect(isl.x + isl.w / 2 - 27, isl.y, 54, isl.h);
+              g.fillRect(isl.x, isl.y + isl.h / 2 - 18, isl.w, 36);
+              g.restore();
+              tracePoly(g, landPoly);
               g.strokeStyle = isl.id === "needle" ? "#ffb185" : isl.id === "far-lantern" ? "#f9d477" : "#b09d75";
-              g.lineWidth = 4; g.strokeRect(isl.x, isl.y, isl.w, isl.h);
-              for(let i=0;i<isl.w-12;i+=14){
-                const x=isl.x+i, y=isl.y+isl.h;
-                g.fillStyle=i%3?"#604b52":"#775956"; g.fillRect(x,y+3,13,9+Math.floor(hash(i)*7));
-                g.fillStyle="#b97e5b";g.fillRect(x,y+3,13,3);
-                g.fillStyle="#bce3cd";g.fillRect(x,y+20+Math.floor(hash(i)*4),9,2);
-              }
-              for(let i=0;i<260;i++){
-                const x=isl.x+7+Math.floor(hash(i+isl.x)*(isl.w-17));
-                const y=isl.y+8+Math.floor(hash(i+isl.y)*(isl.h-16));
-                g.fillStyle=isl.id==="needle"?(i%5===0?"#ffb185":"#6b3f44"):(i%7===0?"#fac16a":i%5===0?"#7ca869":"#30604d");
-                g.fillRect(x,y,3,5);g.fillRect(x+4,y-2,2,5);
-              }
-              g.fillStyle="#dfb87536";
-              g.fillRect(isl.x+isl.w/2-27,isl.y,54,isl.h);
-              g.fillRect(isl.x,isl.y+isl.h/2-18,isl.w,36);
+              g.lineWidth = 4; g.stroke();
             }
           }
         }

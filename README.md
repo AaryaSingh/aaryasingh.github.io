@@ -2,15 +2,19 @@
 
 Static GitHub Pages site; no build or package installation required.
 
-## Pages
+## Repository layout
 
-- `index.html`: primary professional homepage
-- `portfolio.html`: backwards-compatible copy of the homepage (canonical points to root)
-- `mappo.html`, `sparse-vision.html`: research project write-ups
-- `quant.html`: quantitative work and interests
-- `writing.html`, `notes-mappo.html`: writing index and research note
-- `blog.html`: preserved original blog archive
-- `site.css`: shared responsive styles and system light/dark theme
+| Path | Contents |
+| --- | --- |
+| `index.html`, `portfolio.html` | Homepage and its legacy URL, including section links |
+| `binder.html`, `mappo.html`, `sparse-vision.html`, `quant.html` | Research and quantitative work |
+| `writing.html`, `notes-mappo.html`, `blog.html` | Writing index, research note, and blog archive |
+| `resume.pdf`, `covissparsevggt.pdf` | Résumé and project paper at their public download URLs |
+| `mixtape.html`, `city.html` | Midnight Mixtape and Pirate Radio City entry pages |
+| `assets/site/` | Shared stylesheet, homepage scripts, favicon, images, and project covers |
+| `assets/mixtape/` | Rhythm game scripts, stylesheet, and local WAV tracks |
+| `assets/city/` | City game scripts and stylesheet |
+| `city-study/` | Graphics study, screenshots, and archived prototype patch |
 
 ## Local preview
 
@@ -32,27 +36,21 @@ The visual direction is an editorial research index, not a dashboard. Use warm p
 
 The homepage includes a CSS-only dense/sparse graph comparison (seven nodes; 21 complete-graph edges vs eight illustrative selected edges), a small original favicon, and a personal section. The graph is conceptual, not an experimental result. Test radio switching and keyboard focus along with both color schemes.
 
-## Side B / Midnight Mixtape
+The homepage ink field responds to pointer movement, and project covers tilt with the pointer. The navigation Motion toggle and hero Freeze button share a setting. Reduced-motion and touch devices retain the static art. The project covers are original illustrations.
 
-The homepage wordmark period and footer cassette open a standalone secret rhythm game; typing MIXTAPE on the homepage also works. It uses original synthesized Web Audio tones, four tracks (48 notes), three keyboard/touch lanes, pause/resume, mute/volume, and a generated PNG sleeve. No remote audio, packages or backend. The game is excluded from indexing. Project covers are original illustrative SVGs, not measured figures. Manual QA: start, play each lane, pause/resume, mute, background tab, finish, save sleeve, retry, check mobile and reduced motion.
+## Midnight Mixtape
 
-## Midnight remix and interactive ink
+Open `mixtape.html` from the homepage wordmark period or footer cassette, or type `MIXTAPE` on the homepage. Play four lanes by keyboard or touch across three difficulties. Clear tracks at 70% accuracy to progress. Clear track four on Club or After hours to unlock Side C. Best results are saved by difficulty.
 
-The game now uses per-track charts (four lanes, holds, simultaneous chords, off-beat penalties, combo multipliers), three difficulties, saved per-difficulty best results, progression at 70% accuracy, and a playable Side C unlock for clearing track four on Club or After hours. All music is original local synthesis. The homepage ink field follows nearby mouse movement; project sleeves tilt with the pointer. Freeze and reduced-motion preferences disable motion. Static art and normal navigation remain available without JS.
+The five original WAV tracks in `assets/mixtape/audio/` use a 2.6-second lead-in. The chart follows the media clock during playback and shows a status message if it falls back to silent play. Preview seeks to the first drop. The lane-colored hit overlay provides feedback at the timing line and reduces its glow for reduced-motion users.
 
-## Hyperpop soundtrack
-
-Original Web Audio arrangements now live in `mixtape-sound.js`: five distinct chord/hook/drum profiles, intro/build/drop/break/final sections, pitch-envelope kicks, layered noise claps and hats, sub/saw bass, stereo detuned chords, bright leads, sidechain ducking, echo and compressor. The record shop includes a 4-bar drop preview. Existing chart BPM, timing windows and saved scores are unchanged. Audio begins only on user interaction, stops on pause/navigation, and no external tracks or samples are loaded.
-
-## Studio mix and living print
-
-Five pre-rendered original mono PCM WAV masters in `audio/` (16 kHz, 16-bit), with 2.6-second chart lead-in and native HTML audio playback. The chart follows the media clock while sound plays; silent fallback is indicated explicitly. Preview seeks to the first drop. Versioned scripts/styles/audio avoid stale cached assets. The full-page ink canvas is decorative and pointer-transparent; mouse proximity, fading trails, click ripples and responsive section rules extend the existing hero/cover motion. The navigation Motion toggle shares the hero Freeze state, and reduced-motion/touch devices retain static visuals.
-
-The rhythm judgement line has a separate lane-colored canvas overlay: note arrivals, perfect/good hits, holds, misses and off-beat inputs produce short, localized brightness pulses with fixed geometry. Holds glow steadily. The actual timing target stays at 85%; there are no traveling waves, expanding rings or particles. Reduced-motion mode dims the feedback and removes the surrounding glow. The homepage ink caption is removed.
+For a local check, preview a track, start a run, try each lane, pause and resume, mute, switch tabs, finish, and save the PNG sleeve. Repeat on a narrow screen and with reduced motion enabled.
 
 ## Pirate Radio City
 
-`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 16,600 × 9,700 map includes 11 interiors, eight harbor islands, 14 subway stations and six ferry stops, bordered by the `Ironcrag Peaks` mountains to the west, `Mirror Lake` in the northwest, a `North Shore` coastline and the open `Northeast Ocean`.
+`city.html` runs in the browser. The player restores six relays and starts a broadcast at the 00.00 FM Spire. The 16,600 × 9,700 map includes 14 interiors (including relay-tiered boat/car upgrade shops and a 6/6-relay Spring Boots shop), eight harbor islands, 14 subway stations and six ferry stops, bordered by the `Ironcrag Peaks` mountains to the west, `Mirror Lake` in the northwest, a `North Shore` coastline and the open `Northeast Ocean`.
+
+Game files live in `assets/city/`.
 
 - `city-expansion.js` adds the east districts, the west district expansion (`Saltglass Wharf` and sandy `Driftwood Cove` with `Shell Arcade`), `Mirror Lake` (with `Lake Boathouse`), `Ironcrag Foothills`, `North Shore`, islands, ferry stops and field records.
 - `city-map.js` draws the local map and the atlas from the same map data.
@@ -61,7 +59,9 @@ The rhythm judgement line has a separate lane-colored canvas overlay: note arriv
 - `city-world.js` defines the map, quests and collision rules.
 - `city-art.js` draws the title scene and creates the pixel sprites.
 - `city-graphics.js` stores ground tiles, per-district surface biomes and building sprites. The camera sets the tile resolution to limit the size of the cache.
-- `city.js` controls input, movement, tuning, the display and local saves.
+- `city.js` coordinates input, movement, world rendering and quest progression.
+- `city-tuner.js` runs the relay tuning, Signal Clash and skirmish encounters.
+- `city-save.js` defines the saved state and loads older save formats.
 - `city-audio.js` generates the music and sound effects with Web Audio.
 - `city.css` sets the layout for desktop and touch controls.
 

@@ -659,33 +659,33 @@
     {
       stem: "drums", npc: "CONDUCTOR M.", interiorId: "metro",
       door: { x: 872, y: 1248, label: "METRO STATION" },
-      itemName: "Brass Fuse", itemColor: "#d4ee91",
-      startLine: "The Brass Fuse is missing from Relay 01. Ask RAILBIRD at the Westside Railyard about the fuse.",
-      activeLine: "Talk to RAILBIRD at the Westside Railyard. Reset the breaker inside METRO to open the locker.",
-      turnInLine: "The new fuse works. Tune Relay 01 to add the drums.",
+      itemName: "", itemColor: "#d4ee91",
+      startLine: "Dead Air Bureau killed Relay 01's subway feed. Inspect the dead Fuse Box inside METRO to find who holds the override.",
+      activeLine: "Check the dead Fuse Box inside METRO, get the override code from RAILBIRD, then flip the Ticket Breaker.",
+      turnInLine: "Grid's live! Tune Relay 01 to drop the drums.",
       steps: [
+        {
+          type: "item", interiorId: "metro", x: 536, y: 160, label: "Dead Fuse Box",
+          hint: "Check Dead Fuse Box (METRO)",
+          prompt: "Inspect dead Fuse Box",
+          doneLine: "Bureau slammed a master cutoff switch! A sticker says: 'Override held by rail yard switchman.' Ask RAILBIRD at Westside Railyard.",
+        },
         {
           type: "npc", npc: "RAILBIRD",
           hint: "Ask RAILBIRD (Westside Railyard)",
-          prompt: "Question RAILBIRD about the fuse",
-          doneLine: "RAILBIRD: Reset the breaker in front of the METRO ticket counter.",
+          prompt: "Get override code from RAILBIRD",
+          doneLine: "RAILBIRD: Those Quiet Hours clowns locked our whole loop! Take the override code—flip the Ticket Breaker inside METRO.",
         },
         {
           type: "switch", interiorId: "metro", x: 180, y: 168, label: "Ticket Breaker",
           hint: "Flip Ticket Breaker (METRO)",
           prompt: "Flip Ticket Hall breaker",
-          doneLine: "The locker is open. Get the Brass Fuse from the locker.",
-        },
-        {
-          type: "item", interiorId: "metro", x: 536, y: 160, label: "Brass Fuse",
-          hint: "Get the Brass Fuse (METRO)",
-          prompt: "Pick up Brass Fuse",
-          doneLine: "Take the Brass Fuse to CONDUCTOR M. at Relay 01.",
+          doneLine: "Main conduit restored! Report back to CONDUCTOR M. at Relay 01.",
         },
         {
           type: "turnIn", npc: "CONDUCTOR M.",
-          hint: "Return Brass Fuse → CONDUCTOR M.",
-          prompt: "Install Brass Fuse for CONDUCTOR M.",
+          hint: "Report back → CONDUCTOR M.",
+          prompt: "Tell CONDUCTOR M. the grid is live",
         },
       ],
     },
@@ -693,27 +693,21 @@
       stem: "chords", npc: "TUMBLE", interiorId: "wash",
       door: { x: 920, y: 2492, label: "WASH & SPIN" },
       itemName: "Vintage Tube", itemColor: "#ff85bc",
-      startLine: "Relay 02 needs a new tube. Check the Blown Tube inside Wash & Spin.",
-      activeLine: "Check the Blown Tube inside Wash & Spin. Ask CLERK 09 for a replacement.",
-      turnInLine: "The Vintage Tube works. Tune Relay 02 to add the chords.",
+      startLine: "Dead Air Bureau sabotaged Relay 02's tube! Check the Bureau Limiter inside Wash & Spin for the courier route.",
+      activeLine: "Inspect the Bureau Limiter inside Wash & Spin, then beat CLERK VALE in the Bureau Car Race to take back the Vintage Tube.",
+      turnInLine: "You actually outran Vale? Tune Relay 02 to drop the chords!",
       steps: [
         {
-          type: "item", interiorId: "wash", x: 548, y: 162, label: "Blown Tube",
-          hint: "Inspect Blown Tube (WASH & SPIN)",
-          prompt: "Take Blown Tube",
-          doneLine: "The tube has a damaged filament. Ask CLERK 09 for a replacement.",
+          type: "item", interiorId: "wash", x: 548, y: 162, label: "Bureau Limiter",
+          hint: "Inspect Bureau Limiter (WASH & SPIN)",
+          prompt: "Inspect Bureau Limiter",
+          doneLine: "Its manifest puts CLERK VALE on Overpass Hwy hauling the real Vintage Tube. Beat him in a race!",
         },
         {
-          type: "npc", npc: "CLERK 09",
-          hint: "Ask CLERK 09 (Clocktower Ridge)",
-          prompt: "Ask CLERK 09 for a tube spare",
-          doneLine: "CLERK 09: Get the Vintage Tube near the record cases in the Vinyl Shop.",
-        },
-        {
-          type: "item", interiorId: "vinyl", x: 255, y: 295, label: "Vintage Tube",
-          hint: "Take Vintage Tube (VINYL SHOP)",
-          prompt: "Pick up Vintage Tube",
-          doneLine: "Take the Vintage Tube to TUMBLE at Wash & Spin.",
+          type: "challenge", kind: "car-race", x: 1150, y: 2865, label: "Bureau Car Race",
+          hint: "Race CLERK VALE (Overpass Hwy)",
+          prompt: "Start Bureau Car Race",
+          doneLine: "You beat CLERK VALE and snatched the Vintage Tube from his drop crate! Bring it straight back to TUMBLE.",
         },
         {
           type: "turnIn", npc: "TUMBLE",
@@ -726,27 +720,27 @@
       stem: "bass", npc: "LATE SHIFT", interiorId: "diner",
       door: { x: 4252, y: 2492, label: "24H DINER" },
       itemName: "Sub-Amp Coil", itemColor: "#f5b17c",
-      startLine: "Relay 03 needs a Sub-Amp Coil. Look in the drawer at the 24H Diner for the Courier Tag.",
-      activeLine: "Find the Courier Tag inside the 24H Diner. Take it to MARINER at Central Pier.",
-      turnInLine: "The coil works. Tune Relay 03 to add the bass.",
+      startLine: "Relay 03's Sub-Amp Coil vanished off a Bureau manifest! Check the Shipping Slip inside the 24H Diner.",
+      activeLine: "Grab the Shipping Slip inside the 24H Diner, alert MARINER at Central Pier, and run the harbor buoys to haul up the coil.",
+      turnInLine: "Soaked, salty, and booming! Tune Relay 03 to drop the bass.",
       steps: [
         {
-          type: "item", interiorId: "diner", x: 595, y: 145, label: "Courier Tag",
-          hint: "Find Courier Tag (24H DINER)",
-          prompt: "Grab Salt-Stained Courier Tag",
-          doneLine: "The tag shows Central Pier. Talk to MARINER near the boat.",
+          type: "item", interiorId: "diner", x: 595, y: 145, label: "Shipping Slip",
+          hint: "Read Shipping Slip (24H DINER)",
+          prompt: "Read Bureau Shipping Slip",
+          doneLine: "Bureau agents dumped Relay 03's Sub-Amp Coil off Central Pier! Alert MARINER to borrow his launch.",
         },
         {
           type: "npc", npc: "MARINER",
-          hint: "Ask MARINER (Central Pier)",
-          prompt: "Ask MARINER about the coil crate",
-          doneLine: "MARINER: I found the coil off Lighthouse Island. Take my boat through the buoy gates. The coil is at the landing.",
+          hint: "Alert MARINER (Central Pier)",
+          prompt: "Alert MARINER about the dumped coil",
+          doneLine: "MARINER: Bureau sweep boats are eyeing that buoy line. Hit every gate on the beat to haul up the coil first!",
         },
         {
           type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Harbor Run",
           hint: "Start the Harbor Run at Central Pier",
           prompt: "Start Harbor Run",
-          doneLine: "You recovered the coil. Take Meridian Arch north. Give the coil to LATE SHIFT at the 24H Diner.",
+          doneLine: "Sub-Amp Coil salvaged! Head north through Meridian Arch to LATE SHIFT at the 24H Diner.",
         },
         {
           type: "turnIn", npc: "LATE SHIFT",
@@ -758,66 +752,60 @@
     {
       stem: "arp", npc: "PIX", interiorId: "arcade",
       door: { x: 4308, y: 1250, label: "SKY ARCADE" },
-      itemName: "Prism Chip", itemColor: "#91e9ed",
-      startLine: "Relay 04 lost its signal. Ask ASTRONOMER at the Starlight Observatory about the mirror.",
-      activeLine: "Talk to ASTRONOMER. Record three signals from the market bus. Collect the Prism Chip at Sky Arcade.",
-      turnInLine: "The mirror and the Prism Chip are ready. Tune Relay 04 to add the arpeggio.",
+      itemName: "", itemColor: "#91e9ed",
+      startLine: "Dead Air Bureau locked Relay 04 behind a rotating cipher. Inspect the Sync Terminal inside Sky Arcade.",
+      activeLine: "Check Sky Arcade's Sync Terminal, ask ASTRONOMER where the cipher rides, then record the Night Bus.",
+      turnInLine: "Cipher cracked—zero static! Tune Relay 04 to drop the arpeggio.",
       steps: [
         {
+          type: "item", interiorId: "arcade", x: 544, y: 162, label: "Sync Terminal",
+          hint: "Inspect Sync Terminal (SKY ARCADE)",
+          prompt: "Inspect jammed Sync Terminal",
+          doneLine: "Locked behind a 3-tone Bureau cipher! Ask ASTRONOMER at Starlight Observatory—their scope tracks Bureau transmissions.",
+        },
+        {
           type: "npc", npc: "ASTRONOMER",
-          hint: "Visit ASTRONOMER (Observatory)",
-          prompt: "Get harmonic code from ASTRONOMER",
-          doneLine: "ASTRONOMER: The market bus carries the mirror reference. Record its signal at three stops in Copper Night Market.",
+          hint: "Ask ASTRONOMER (Observatory)",
+          prompt: "Trace Bureau cipher with ASTRONOMER",
+          doneLine: "ASTRONOMER: Spotted it! The Bureau bounces that cipher off the decoy Night Bus in Copper Night Market. Record 3 stops!",
         },
         {
           type: "challenge", kind: "bus", x: 8020, y: 1560, label: "Night Bus Signal",
           hint: "Track the night bus at Copper Night Market",
           prompt: "Start Night Bus Signal",
-          doneLine: "Sky Arcade has the reference signal. Get the Prism Chip from the locker.",
-        },
-        {
-          type: "item", interiorId: "arcade", x: 544, y: 162, label: "Prism Chip",
-          hint: "Collect Prism Chip (SKY ARCADE)",
-          prompt: "Pick up Prism Chip",
-          doneLine: "Take the Prism Chip to PIX at Sky Arcade.",
+          doneLine: "Cipher decoded! Take the hijack key straight back to PIX at Sky Arcade.",
         },
         {
           type: "turnIn", npc: "PIX",
-          hint: "Return Prism Chip → PIX",
-          prompt: "Give Prism Chip to PIX",
+          hint: "Return cipher key → PIX",
+          prompt: "Unlock Relay 04 with PIX",
         },
       ],
     },
     {
       stem: "lead", npc: "CLERK 09", interiorId: "vinyl",
       door: { x: 2250, y: 422, label: "VINYL SHOP" },
-      itemName: "Gold Stylus", itemColor: "#91adff",
-      startLine: "Relay 05 needs a Gold Stylus. Ask SHRINE KEEPER at Bamboo Overlook about the case.",
-      activeLine: "Talk to SHRINE KEEPER. Get the Stylus Case from the 24H Diner. Take it to the Vinyl Shop.",
-      turnInLine: "The Gold Stylus fits. Tune Relay 05 to add the lead.",
+      itemName: "", itemColor: "#91adff",
+      startLine: "Relay 05 isn't broken—Dead Air Bureau's Quiet Hours posters and patrol scanners are drowning it out! Tear down 3 Bureau posters.",
+      activeLine: "Tag over 3 Quiet Hours posters across the city, then defeat CLERK VALE in a Signal Skirmish in Copper Night Market.",
+      turnInLine: "The static finally cleared! Tune Relay 05 to drop the lead.",
       steps: [
         {
-          type: "npc", npc: "SHRINE KEEPER",
-          hint: "Visit SHRINE KEEPER (Bamboo Overlook)",
-          prompt: "Ask SHRINE KEEPER for alignment note",
-          doneLine: "SHRINE KEEPER: Get the Stylus Case near the jukebox in the 24H Diner.",
+          type: "posters", count: 3,
+          hint: "Tag Quiet Hours posters",
+          prompt: "Tag 3 Quiet Hours posters",
+          doneLine: "Three Bureau posters ripped down and the crowd is waking up! Face CLERK VALE in Copper Night Market.",
         },
         {
-          type: "item", interiorId: "diner", x: 92, y: 170, label: "Stylus Case",
-          hint: "Get the Stylus Case (24H DINER)",
-          prompt: "Pick up Velvet Stylus Case",
-          doneLine: "Get the Gold Stylus from the back of the Vinyl Shop.",
-        },
-        {
-          type: "item", interiorId: "vinyl", x: 534, y: 162, label: "Gold Stylus",
-          hint: "Collect Gold Stylus (VINYL SHOP)",
-          prompt: "Pick up Gold Stylus",
-          doneLine: "Take the Gold Stylus to CLERK 09 at Relay 05.",
+          type: "challenge", kind: "skirmish", x: 8080, y: 1530, label: "Signal Skirmish",
+          hint: "Face CLERK VALE (Copper Market)",
+          prompt: "Challenge CLERK VALE",
+          doneLine: "CLERK VALE retreated from Copper Night Market! Report back to CLERK 09 on Clocktower Ridge.",
         },
         {
           type: "turnIn", npc: "CLERK 09",
-          hint: "Return Gold Stylus → CLERK 09",
-          prompt: "Give Gold Stylus to CLERK 09",
+          hint: "Report back → CLERK 09",
+          prompt: "Tell CLERK 09 the airwaves are clear",
         },
       ],
     },
@@ -1284,33 +1272,27 @@
   QUESTS.push({
     stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
-    itemName: "Brass Mute", itemColor: "#ffd166",
-    startLine: "We lost the Valve Bell for Relay 06. Ask DOCKMASTER at West Cargo Docks where to find it.",
-    activeLine: "Talk to DOCKMASTER. Find the Valve Bell on West Lantern Atoll. Get the Brass Mute from Brass Hall.",
-    turnInLine: "The horn is ready. Tune Relay 06 to add the brass.",
+    itemName: "Valve Bell", itemColor: "#ffd166",
+    startLine: "Dead Air Bureau hauled Relay 06's Valve Bell onto a tug for West Lantern Atoll. Ask DOCKMASTER at West Cargo Docks which channel it took.",
+    activeLine: "Ask DOCKMASTER at West Cargo Docks, then race SIREN-4 from West Pier to recover the Valve Bell.",
+    turnInLine: "That bell rings clear across the harbor! Tune Relay 06 to drop the brass.",
     steps: [
       {
         type: "npc", npc: "DOCKMASTER",
         hint: "Ask DOCKMASTER (West Cargo Docks)",
         prompt: "Ask DOCKMASTER about the Valve Bell",
-        doneLine: "DOCKMASTER: The crate is on West Lantern Atoll. Take the boat south to the island.",
+        doneLine: "DOCKMASTER: SIREN-4 just cleared West Pier with your stolen Valve Bell! Launch there and beat her to West Lantern Atoll.",
       },
       {
-        type: "outdoor", x: 1310, y: 5660, r: 22, label: "Valve Bell",
-        hint: "Sail to West Lantern Atoll (Valve Bell)",
-        prompt: "Salvage golden Valve Bell",
-        doneLine: "Return to Brass Bell Isle. Get the Brass Mute from Brass Hall.",
-      },
-      {
-        type: "item", interiorId: "brasshall", x: 520, y: 162, label: "Brass Mute",
-        hint: "Get the Brass Mute (BRASS HALL, Brass Isle)",
-        prompt: "Pick up Brass Mute",
-        doneLine: "Take the Valve Bell and the Brass Mute to HORNBLOWER at Relay 06.",
+        type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Atoll Boat Race",
+        hint: "Race SIREN-4 (West Cargo Pier)",
+        prompt: "Start Atoll Boat Race",
+        doneLine: "You beat SIREN-4 and hauled the Valve Bell right off her cutter! Bring it straight back to HORNBLOWER on Brass Bell Isle.",
       },
       {
         type: "turnIn", npc: "HORNBLOWER",
-        hint: "Return Brass Mute → HORNBLOWER (Brass Isle)",
-        prompt: "Install horn kit for HORNBLOWER",
+        hint: "Return Valve Bell → HORNBLOWER (Brass Isle)",
+        prompt: "Give Valve Bell to HORNBLOWER",
       },
     ],
   });
@@ -1416,7 +1398,8 @@
     }
 
     const cliffTop = OUT_RIDGE_Y, cliffBot = OUT_RIDGE_Y + RIDGE_H;
-    if (entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
+    // With Spring Boots mid-jump (z > 18), players gracefully leap right OVER the Northern Ridge wall!
+    if ((entity.z || 0) <= 18 && entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
       const onStairs = STAIRS.some((s) => entity.x >= s.x + radius * 0.6 && entity.x <= s.x + s.w - radius * 0.6);
       if (!onStairs) {
         entity.y = Math.abs(entity.y - cliffTop) < Math.abs(entity.y - cliffBot) ? cliffTop - radius : cliffBot + radius;
@@ -1498,6 +1481,64 @@
     return DISTRICTS[0];
   }
 
+  // Shared deterministic organic coastline & island polygon helpers (reused by city-graphics.js & city-map.js!)
+  function coastWaveY(x, baseY, seed = 1, amp = 44) {
+    return baseY
+      + Math.sin(x * 0.0021 + seed * 1.7) * amp * 0.56
+      + Math.sin(x * 0.0053 + seed * 3.1) * amp * 0.3
+      + Math.cos(x * 0.0117 + seed * 0.9) * amp * 0.14;
+  }
+  function organicIslandPoly(x, y, w, h, seed = 1, pad = 18, amp = 26) {
+    const pts = [];
+    const rx = x - pad, ry = y - pad, rw = w + pad * 2, rh = h + pad * 2;
+    const stepsX = Math.max(6, Math.round(rw / 130));
+    const stepsY = Math.max(5, Math.round(rh / 130));
+    const wave = (t, ph) =>
+      Math.max(0, 0.52 + 0.3 * Math.sin(t * Math.PI * 3.0 + ph) + 0.18 * Math.sin(t * Math.PI * 7.0 + ph * 1.9)) * amp;
+    const cornerR = Math.min(82, Math.min(rw, rh) * 0.2);
+    // Top edge (left -> right)
+    for (let i = 0; i <= stepsX; i++) {
+      const t = i / stepsX;
+      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
+      pts.push([rx + t * rw, ry - wave(t, seed + 1.1) + pull]);
+    }
+    // Right edge (top -> bottom)
+    for (let i = 1; i <= stepsY; i++) {
+      const t = i / stepsY;
+      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
+      pts.push([rx + rw + wave(t, seed + 2.7) - pull, ry + t * rh]);
+    }
+    // Bottom edge (right -> left)
+    for (let i = 1; i <= stepsX; i++) {
+      const t = 1 - i / stepsX;
+      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
+      pts.push([rx + t * rw, ry + rh + wave(t, seed + 4.3) - pull]);
+    }
+    // Left edge (bottom -> top)
+    for (let i = 1; i < stepsY; i++) {
+      const t = 1 - i / stepsY;
+      const pull = (t < 0.12 || t > 0.88) ? cornerR * 0.45 : 0;
+      pts.push([rx - wave(t, seed + 6.1) + pull, ry + t * rh]);
+    }
+    return pts;
+  }
+  function organicEllipsePoly(cx, cy, rx, ry, seed = 1, amp = 0.085, count = 48) {
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const wobble = 1 + Math.sin(a * 3 + seed) * amp * 0.6 + Math.sin(a * 5 + seed * 2.1) * amp * 0.3 + Math.cos(a * 8 + seed * 0.7) * amp * 0.16;
+      pts.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble]);
+    }
+    return pts;
+  }
+  function tracePoly(ctx, pts) {
+    if (!pts.length) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+  }
+
   window.PIRATE_WORLD = {
     WORLD,
     SPAWN,
@@ -1555,5 +1596,6 @@
     pointOnDeck: pointOnDeckExpanded,
     resolveCircleCollisions: resolveCircleCollisionsExpanded,
     currentDistrict: currentDistrictExpanded,
+    coastWaveY, organicIslandPoly, organicEllipsePoly, tracePoly,
   };
 })();

@@ -301,6 +301,28 @@ window.expandPirateCity = function expandPirateCity(world) {
     "Hear that wind? Northeast past Prism Ward is nothing but ocean waves and seagulls!");
   station("sub-north", "North Shore", 4920, -195, shoreCol);
 
+  // Repurpose the central-northeast TEA bodega (just 1 block NE of 00.00 FM Plaza!) into `SPRING BOOTS` shop!
+  const bootBldg = BUILDINGS.find((b) => b.x === 4845 && b.y === 2510);
+  if (bootBldg) { bootBldg.sign = "BOOTS"; bootBldg.accent = "#d4ee91"; bootBldg.kind = "arcade"; }
+  const bootDoor = bootBldg
+    ? { x: bootBldg.x + bootBldg.w / 2, y: bootBldg.y + bootBldg.h + 20, label: "SPRING BOOTS" }
+    : { x: 4990, y: 2650, label: "SPRING BOOTS" };
+  person("Cobbler Pip", 4910, 2678, "#d4ee91",
+    "Spring Boots are on hold until the whole city is back on air! Connect all 6 relays and I'll fit you with a pair.");
+
+  // Convert the central SYNTH arcade (5215, 2510, right beside the Neon Cruiser!) into `CAR GARAGE` (relay-tiered upgrades!)
+  const carBldg = BUILDINGS.find((b) => b.x === 5215 && b.y === 2510);
+  if (carBldg) { carBldg.sign = "GARAGE"; carBldg.accent = "#ff85bc"; carBldg.kind = "arcade"; }
+  const carDoor = carBldg
+    ? { x: carBldg.x + carBldg.w / 2, y: carBldg.y + carBldg.h + 20, label: "CAR GARAGE" }
+    : { x: 5360, y: 2650, label: "CAR GARAGE" };
+
+  // Make the existing Boat Shop on West Lantern Atoll (1030, 5535) enterable for relay-tiered boat upgrades!
+  const boatBldg = BUILDINGS.find((b) => b.x === 1030 && b.y === 5535);
+  const boatDoor = boatBldg
+    ? { x: boatBldg.x + boatBldg.w / 2, y: boatBldg.y + boatBldg.h + 20, label: "BOAT SHOP" }
+    : { x: 1090, y: 5645, label: "BOAT SHOP" };
+
   function room(id, name, door, color, props, exhibit) {
     INTERIORS[id] = {
       id, name, color, w: 660, h: 420, wall: "#271a32",
@@ -340,6 +362,24 @@ window.expandPirateCity = function expandPirateCity(world) {
       { kind: "turntable", x: 386, y: 128, w: 160, h: 44, c: lakeCol },
       { kind: "bench", x: 210, y: 238, w: 240, h: 32, c: "#675142" },
     ], { x: 330, y: 286, label: "Read the lake log", note: "Snowmelt from Ironcrag Peaks stays quiet at dawn, carrying bass notes cleanly across the entire basin." }),
+    room("boot-shop", "Springstep Kicks", bootDoor, "#d4ee91", [
+      { kind: "board", x: 188, y: 22, w: 284, h: 28, c: "#d4ee91", label: "SPRINGSTEP KICKS · 6 RELAYS" },
+      { kind: "crate", x: 86, y: 120, w: 170, h: 52, c: "#3b543a", label: "COIL SOLES" },
+      { kind: "crate", x: 404, y: 120, w: 170, h: 52, c: "#3b543a", label: "LIME LACES" },
+      { kind: "bench", x: 230, y: 240, w: 200, h: 30, c: "#6a4c3e" },
+    ], { x: 330, y: 284, boots: true, label: "Equip Spring Boots", note: "Boing! Springstep Kicks fitted! Press [Space] outdoors to leap straight over the Northern Ridge wall." }),
+    room("car-shop", "Neon Tune-Up Garage", carDoor, "#ff85bc", [
+      { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#ff85bc", label: "CRUISER TUNING · BY RELAYS" },
+      { kind: "crate", x: 84, y: 120, w: 174, h: 52, c: "#4b2c4c", label: "TURBO KITS" },
+      { kind: "crate", x: 402, y: 120, w: 174, h: 52, c: "#4b2c4c", label: "NEON RIMS" },
+      { kind: "bench", x: 224, y: 238, w: 212, h: 32, c: "#6a4a5e" },
+    ], { x: 330, y: 284, upgrade: "car", label: "Upgrade Neon Cruiser", note: "Free tune-ups paid in live radio wattage! Connect more relays to unlock faster tiers." }),
+    room("boat-shop", "Lantern Drydock", boatDoor, "#79d8f0", [
+      { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#79d8f0", label: "BOAT UPGRADES · BY RELAYS" },
+      { kind: "crate", x: 84, y: 120, w: 174, h: 52, c: "#284c5c", label: "HYDROFOILS" },
+      { kind: "crate", x: 402, y: 120, w: 174, h: 52, c: "#284c5c", label: "TWIN PROPS" },
+      { kind: "bench", x: 224, y: 238, w: 212, h: 32, c: "#5a4638" },
+    ], { x: 330, y: 284, upgrade: "boat", label: "Upgrade Harbor Launch", note: "Signal-powered hull tuning! Connect more relays to unlock faster speeds." }),
   ];
 
   const ferryStops = [
