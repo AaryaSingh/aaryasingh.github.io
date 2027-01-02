@@ -15,6 +15,7 @@ window.CitySave = (() => {
       landmarks: {},
       posters: {},
       exhibits: {},
+      evidence: {},
       visitedStops: {},
       hasJumpBoots: false,
       hasJetpack: false,
@@ -60,6 +61,7 @@ window.CitySave = (() => {
       if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
       if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
       if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
+      if (!merged.evidence || typeof merged.evidence !== "object" || Array.isArray(merged.evidence)) merged.evidence = {};
       if (!merged.mutedTapes || typeof merged.mutedTapes !== "object") merged.mutedTapes = {};
       if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
       if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;
@@ -103,6 +105,12 @@ window.CitySave = (() => {
       if (lead && merged.quests.lead === "active" && merged.questProgress.lead === 0 &&
           window.CityBureau.POSTERS.filter((poster) => merged.posters[poster.id]).length >= lead.steps[0].count) {
         merged.questProgress.lead = 1;
+      }
+      const chords = QUESTS.find((q) => q.stem === "chords");
+      // The old pursuit unlocked after a single inspection. Keep that progress and any dropped tube.
+      if (!raw.evidence && chords && (merged.quests.chords === "hasItem" || merged.quests.chords === "powered" ||
+          (merged.quests.chords === "active" && merged.questProgress.chords >= 1))) {
+        for (const clue of chords.steps[0].clues) merged.evidence[clue.id] = true;
       }
       if (merged.quests.chords !== "active" || merged.questProgress.chords !== 1) merged.tubeAtFinish = false;
       return merged;

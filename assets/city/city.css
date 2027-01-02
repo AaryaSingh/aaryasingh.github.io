@@ -495,6 +495,35 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .clue-side h3 { margin: 8px 0 4px; color: #f9f0db; font: 700 16px/1.2 var(--serif); }
 .clue-body { margin: 6px 0 0; color: #dfd6e6; font: 13px/1.45 var(--serif); }
+.clue-cases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.clue-cases [aria-pressed="true"] { color: var(--lime); border-color: var(--lime); }
+.chords-case {
+  padding: clamp(12px, 3vw, 26px);
+  border: 1px solid #725b68;
+  border-radius: 10px;
+  background: repeating-linear-gradient(125deg, #291f32 0 12px, #2c2235 12px 24px);
+}
+.chords-case-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.chords-case h3, .chords-case h4, .chords-case p { margin: 0; }
+.chords-case h3 { font-size: clamp(18px, 4vw, 26px); }
+.chords-case-head span, .evidence-cards small { color: #e7b5cd; }
+.evidence-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; list-style: none; }
+.evidence-cards li, .case-lead { background: #191426; border: 1px solid #725b68; border-radius: 8px; padding: 12px; }
+.evidence-cards li[data-found="true"] { border-top: 3px solid #ff85bc; }
+.evidence-cards li[data-found="false"] { border-style: dashed; }
+.evidence-cards small { display: block; margin: 3px 0 6px; }
+.evidence-cards p, .case-lead p { color: #dfd6e6; font-size: 14px; line-height: 1.4; }
+.case-lead h4 { color: var(--lime); margin-bottom: 5px; }
+.case-lead button { margin-top: 10px; }
+.clue-notice {
+  position: fixed; z-index: 31; top: 72px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100% - 24px); padding: 6px 8px 6px 12px;
+  background: #1e172d; color: #ffd5e7; border: 1px solid #ff85bc; border-radius: 12px;
+  font-size: 13px; box-shadow: 0 6px 24px #0b081680;
+}
+.clue-notice[hidden], .prologue-active .clue-notice, .challenge-active .clue-notice { display: none; }
+.clue-notice button { flex: none; }
 .tuner-title-row { display: flex; align-items: center; gap: 10px; }
 .tuner-card.clash-mode { border-color: #ffbd59; }
 .tuner-card.enemy-turn {
@@ -503,6 +532,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 @media (max-width: 760px) {
   .clue-layout { grid-template-columns: 1fr; }
+  .evidence-cards { grid-template-columns: 1fr; gap: 7px; }
+  .evidence-cards li { padding: 8px 10px; }
+  .clue-notice { top: 86px; }
 }
 
 .dialogue-speaker {

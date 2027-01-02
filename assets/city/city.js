@@ -63,6 +63,11 @@
     .filter((entry) => entry.step.type === "challenge"));
   const tubeRace = challengeEntries.find((entry) => entry.step.kind === "car-race");
   const tubeCrate = challenges.gatesFor("car-race").at(-1);
+  let tubeDropAt = -Infinity;
+  const chordsQuest = tubeRace.quest;
+  const chordsInvestigation = chordsQuest.steps[0];
+  const chordsClues = chordsInvestigation.clues;
+  const streetClues = chordsClues.filter((clue) => !clue.interiorId);
   const isRelayPowered = (stem) => !!state.captured[stem] || state.quests[stem] === "powered";
   function activeStep(q) {
     const st = state.quests[q.stem] || "idle";
@@ -86,9 +91,15 @@
     else if (skipPosters) showDialogue(q.npc, first.doneLine);
     else if (q.startCards?.length) showConversation(q.startCards);
     else showDialogue(q.npc, q.startLine);
+    if (q === chordsQuest && chordsClues.some((clue) => state.evidence[clue.id])) {
+      const count = chordsClueCount();
+      showClueNotice(count === chordsClues.length ? "Connection ready" : "Evidence on file", "chords");
+    }
   }
 
   function questTargetsDoor(doorInteriorId) {
+    if (activeStep(chordsQuest)?.step === chordsInvestigation &&
+        chordsClues.some((clue) => clue.interiorId === doorInteriorId && !state.evidence[clue.id])) return true;
     return QUESTS.some((q) => {
       const a = activeStep(q);
       return a && (a.step.type === "item" || a.step.type === "switch") && a.step.interiorId === doorInteriorId;
@@ -387,6 +398,9 @@
   let chamberLostRelay = null;
   let lastListenerText = "";
   let clueTab = false;
+  let clueCase = "bureau";
+  let clueNoticeCase = "chords";
+  let clueNoticeTimer;
   let clueHits = [];
   let selectedClueId = "copper-exchange";
   const dialoguePortraitCtx = $("dialogue-portrait")?.getContext("2d") || null;
@@ -488,6 +502,31 @@
 
   function showToast(msg, duration = 2.8) {
     const el = $("toast"); el.textContent = msg; el.hidden = false; toastTimer = duration;
+  }
+
+  function chordsClueCount() {
+    return chordsClues.filter((clue) => state.evidence[clue.id]).length;
+  }
+
+  function showClueNotice(message, caseId) {
+    clueNoticeCase = caseId;
+    const notice = $("clue-notice");
+    $("clue-notice-text").textContent = message;
+    notice.hidden = false;
+    clearTimeout(clueNoticeTimer);
+    clueNoticeTimer = setTimeout(() => { notice.hidden = true; }, 9500);
+  }
+
+  function collectChordsClue(clue) {
+    if (state.evidence[clue.id]) return;
+    state.evidence[clue.id] = true;
+    saveState();
+    syncDeckUI();
+    audio.fx("item");
+    showDialogue(clue.label, clue.note, "archive");
+    const count = chordsClueCount();
+    const message = count === chordsClues.length ? "Connection ready" : clue.label;
+    showClueNotice(`${message} · Chords ${count}/${chordsClues.length}`, "chords");
   }
   function portraitIdFor(speaker) {
     const s = String(speaker || "").toUpperCase();
@@ -663,14 +702,17 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|` +
+    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${chordsClueCount()}|` +
       activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
       const chip = $("quest-chip");
       if (started && activeList.length) {
         chip.innerHTML = activeList.map(({ q, a }) => {
-          const hint = q.stem === "chords" && state.tubeAtFinish ? "Collect the Vintage Tube"
+          const hint = q === chordsQuest && state.tubeAtFinish ? "Collect the Vintage Tube"
+            : a.step === chordsInvestigation ? (chordsClueCount() === chordsClues.length
+              ? "Open the Clue Board to review the connection"
+              : `Find evidence near Wash & Spin (${chordsClueCount()}/${chordsClues.length})`)
             : a.step.type === "posters"
             ? `${a.step.hint} (${Math.min(a.step.count, posterCount())}/${a.step.count})`
             : a.step.hint;
@@ -1625,9 +1667,10 @@
     const best = !Number.isFinite(previous) || score < previous;
     if (best) state.challengeBest[scoreKey] = score;
     const result = `${score.toFixed(1)} s`;
-    if (run.kind === "car-race") spawnBureauFlee("car", player.x + 42, player.y + 8, 0);
+    if (run.kind === "car-race") spawnBureauFlee("car", tubeCrate.x + 20, tubeCrate.y + 32, 0);
     if (run.kind === "boat-race") spawnBureauFlee("boat", player.x + 56, player.y + 18, 0.25);
     if (isQuestStep && run.kind === "car-race") {
+      tubeDropAt = performance.now() / 1000;
       state.tubeAtFinish = true;
       saveState();
       syncDeckUI();
@@ -1639,7 +1682,7 @@
     } else {
       saveState();
       audio.fx("item");
-      if (step.winCards?.length) showConversation(step.winCards);
+      if (run.kind !== "car-race" && step.winCards?.length) showConversation(step.winCards);
     }
     const message = isQuestStep ? step.doneLine : best ? "New best." : "Practice complete.";
     showToast(`${result} · ${message}`, 5.2);
@@ -1664,8 +1707,9 @@
       const status = gap > 0.012 ? "Ahead" : gap < -0.012 ? "Behind" : "Even";
       count = run.countdown > 0 ? `Starts in ${Math.ceil(run.countdown)}`
         : `${run.elapsed.toFixed(1)} s · ${status}`;
-      tip = run.countdown > 0 ? `Race ${run.rival.name} through ${total} gates.`
-        : gateInstruction(run, total);
+      tip = run.kind === "car-race"
+        ? "Reach West Cargo Impound before Vale. Follow the markers or take a shortcut."
+        : run.countdown > 0 ? `Race ${run.rival.name} through ${total} gates.` : gateInstruction(run, total);
       meter = run.countdown > 0 ? 0 : mine;
       setChallengeMeter(playerRaceMeter, mine);
       setChallengeMeter(rivalRaceMeter, theirs);
@@ -1816,6 +1860,9 @@
           return { type: "roomStep", target: rs, key: "E", text: rs.step.prompt };
         }
       }
+      const clue = chordsClues.find((item) => item.interiorId === activeInterior.id && !state.evidence[item.id] &&
+        Math.hypot(inPlayer.x - item.x, inPlayer.y - item.y) < 58);
+      if (clue) return { type: "chordsClue", target: clue, key: "E", text: clue.prompt };
       for (const cabinet of activeInterior.props) {
         if (cabinet.game === "tape-runner" &&
             Math.hypot(inPlayer.x - cabinet.x - cabinet.w / 2, inPlayer.y - cabinet.y - cabinet.h) < 51) {
@@ -1832,6 +1879,9 @@
       return null;
     }
     if (player.flying || player.z > 12) return null;
+    const clue = streetClues.find((item) => !state.evidence[item.id] &&
+      Math.hypot(player.x - item.x, player.y - item.y) < 44);
+    if (clue) return { type: "chordsClue", target: clue, key: "E", text: clue.prompt };
     if (!state.secretFound && Math.hypot(player.x - SECRET_CASSETTE.x, player.y - SECRET_CASSETTE.y) < 58) {
       return { type: "secret", target: SECRET_CASSETTE, key: "E", text: "Pick up hidden Side C cassette" };
     }
@@ -1978,6 +2028,8 @@
       $("prompt").hidden = true;
       $("dialogue").hidden = true;
       arcade.open();
+    } else if (nearby.type === "chordsClue") {
+      collectChordsClue(nearby.target);
     } else if (nearby.type === "tubeCrate") {
       state.tubeAtFinish = false;
       advanceQuest(tubeRace.quest, tubeCrate.x, tubeCrate.y);
@@ -2006,6 +2058,10 @@
         showToast(`Record saved · ${found}/${records.length}`, 3.2);
       } else {
         showToast(`Place discovered · ${lm.label}`, 2.6);
+      }
+      if (bureau.CLUES.some((c) => c.source === "landmark" && c.id === lm.id)) {
+        selectedClueId = lm.id;
+        showClueNotice(`New evidence · ${lm.label}`, "bureau");
       }
     } else if (nearby.type === "poster") {
       const p = nearby.target;
@@ -2065,7 +2121,8 @@
       if (isNew) { state.exhibits[id] = true; saveState(); }
       showDialogue(activeInterior.name, nearby.target.note);
       if (isNew && bureau.CLUES.some((c) => c.id === id)) {
-        showToast(`Clue Board updated · ${bureau.clueCount(state)}/6 clues`, 3.4);
+        selectedClueId = id;
+        showClueNotice("New Bureau evidence", "bureau");
       }
     }
     else if (nearby.type === "roomStep") {
@@ -3001,7 +3058,13 @@
     if (state.tubeAtFinish && tubeCrate.x + 60 >= minX && tubeCrate.x - 60 <= maxX &&
         tubeCrate.y + 60 >= minY && tubeCrate.y - 60 <= maxY) {
       const { x, y } = tubeCrate;
-      ctx.drawImage(CityArt.landmark("tube-crate", tubeRace.quest.itemColor), x - 34, y - 58, 68, 68);
+      const t = reduceMotion ? 1 : Math.min(1, (now - tubeDropAt) / 0.58);
+      const crate = CityArt.landmark("tube-crate", tubeRace.quest.itemColor);
+      ctx.save();
+      ctx.translate(x + 22 * (1 - t), y + 32 * (1 - t) - 27 * Math.sin(t * Math.PI));
+      ctx.rotate(Math.sin(t * Math.PI) * (1 - t));
+      ctx.drawImage(crate, -34, -58, 68, 68);
+      ctx.restore();
       ctx.textAlign = "center"; ctx.font = "bold 12px monospace";
       ctx.fillStyle = "#f8d9e7";
       ctx.fillText("▼", x, y - 40);
@@ -3096,6 +3159,23 @@
       ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillStyle = "#f9f0db"; ctx.textAlign = "center";
       ctx.fillText(a.step.label.toUpperCase(), sx, sy - 20 + bob);
+    }
+
+    for (const clue of streetClues) {
+      const { x, y } = clue;
+      if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      const paint = clue.id === "chords-paint";
+      ctx.fillStyle = "#17121f";
+      ctx.fillRect(x - 10, y - 6, 20, 8);
+      ctx.fillStyle = paint ? "#ffbd59" : "#8795b0";
+      ctx.fillRect(x - 8, y - 5, 16, 3);
+      ctx.fillRect(x - 5, y - 1, 9, 2);
+      if (!state.evidence[clue.id]) {
+        ctx.font = "700 12px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ff85bc";
+        ctx.fillText("◆", x, y - 14);
+      }
     }
 
     for (const b of BENCHES) {
@@ -4062,10 +4142,12 @@
     if (!roomDrawables.has(room)) {
       const furniture = room.props.map((prop) => ({ y: prop.y + prop.h, prop }));
       const exhibits = (room.exhibits || []).map((item) => ({ y: item.y, item }));
+      const evidence = chordsClues.filter((clue) => clue.interiorId === room.id)
+        .map((item) => ({ y: item.y, item, clue: true }));
       const questObjects = QUESTS.flatMap((quest) => quest.steps
         .filter((step) => step.interiorId === room.id && step.art)
         .map((step) => ({ y: step.y, item: step, color: quest.itemColor, quest })));
-      const drawables = [...furniture, ...exhibits, ...questObjects];
+      const drawables = [...furniture, ...exhibits, ...evidence, ...questObjects];
       drawables.sort((a, b) => a.y - b.y);
       roomDrawables.set(room, drawables);
     }
@@ -4098,7 +4180,7 @@
         continue;
       }
       const { item, quest } = entry;
-      const active = quest && activeStep(quest)?.step === item;
+      const active = entry.clue ? !state.evidence[item.id] : quest && activeStep(quest)?.step === item;
       // Equipment stays in place. A quest document appears when its step is active.
       if (quest && !active && item.art === "paper") continue;
       const color = entry.color || room.color;
@@ -4227,6 +4309,12 @@
       const active = activeStep(quest);
       if (!active) continue;
       const { step } = active;
+      if (step === chordsInvestigation) {
+        for (const clue of chordsClues) {
+          if (!state.evidence[clue.id]) add(clue.id, "quest", clue.interiorId ? quest.door : clue, clue.where, quest.itemColor);
+        }
+        continue;
+      }
       const isChallenge = step.type === "challenge";
       const target = isChallenge && challenge?.entry.step === step ? challenges.target(challenge) : null;
       const awaitingTube = quest === tubeRace.quest && state.tubeAtFinish;
@@ -4319,9 +4407,7 @@
       : `Select a marker or a destination. Set a waypoint to see its direction during travel.${travelNote}`;
   }
 
-  function openAtlas() {
-    if (mode !== "roam" || warpBusy) return;
-    toggleHelp(false);
+  function refreshAtlasDestinations() {
     atlasMarkers = getMapMarkers();
     updateWaypoint(atlasMarkers);
     atlasDestination.replaceChildren(new Option("Choose a destination", ""));
@@ -4336,6 +4422,12 @@
       if (group.children.length) atlasDestination.append(group);
     }
     atlasDestination.value = waypoint?.id || "";
+  }
+
+  function openAtlas() {
+    if (mode !== "roam" || warpBusy) return;
+    toggleHelp(false);
+    refreshAtlasDestinations();
     $("atlas-location").textContent = currentDistrict(player.x, player.y).name;
     const found = LANDMARKS.filter((place) => state.landmarks[place.id]);
     const records = found.filter((place) => place.record);
@@ -4362,6 +4454,15 @@
   }
 
   function renderClueBoard() {
+    const isChords = clueCase === "chords";
+    $("chords-case").hidden = !isChords;
+    $("bureau-case").hidden = isChords;
+    $("clue-case-chords").setAttribute("aria-pressed", String(isChords));
+    $("clue-case-bureau").setAttribute("aria-pressed", String(!isChords));
+    if (isChords) {
+      renderChordsCase();
+      return;
+    }
     clueHits = bureau.drawClueBoard($("clue-canvas"), state, selectedClueId);
     $("clue-count").textContent = `${bureau.clueCount(state)}/6 clues connected`;
     const sel = bureau.CLUES.find((c) => c.id === selectedClueId) || bureau.CLUES[0];
@@ -4370,6 +4471,44 @@
     $("clue-where").textContent = found ? sel.where : "Undiscovered";
     $("clue-body").textContent = found ? sel.summary : sel.hint;
   }
+  function renderChordsCase() {
+    const count = chordsClueCount();
+    if (count === chordsClues.length && activeStep(chordsQuest)?.step === chordsInvestigation) {
+      advanceQuest(chordsQuest, null, null, true);
+      refreshAtlasDestinations();
+    }
+    $("chords-clue-count").textContent = `${count}/${chordsClues.length} pieces of evidence`;
+    $("chords-evidence").replaceChildren(...chordsClues.map((clue) => {
+      const found = !!state.evidence[clue.id];
+      const card = document.createElement("li");
+      const title = document.createElement("strong");
+      const place = document.createElement("small");
+      const details = document.createElement("p");
+      card.dataset.found = String(found);
+      title.textContent = found ? clue.label : "Search for evidence";
+      place.textContent = clue.where;
+      details.textContent = found ? clue.note : clue.prompt + ".";
+      card.append(title, place, details);
+      return card;
+    }));
+    const onPursuit = activeStep(chordsQuest)?.idx === tubeRace.index;
+    const recovered = state.quests.chords === "hasItem" || isRelayPowered("chords");
+    $("chords-lead-title").textContent = recovered ? "Tube recovered" : onPursuit ? "Connection found · West Cargo Impound" : "Next step";
+    $("chords-lead-text").textContent = recovered ? "The Bureau confiscated the Vintage Tube as part of Quiet Hours."
+      : onPursuit ? (state.tubeAtFinish ? "The crate is outside the impound gate. Collect it and return to Tumble." : chordsInvestigation.conclusion)
+      : (state.quests.chords === "active" ? "Review all three pieces of evidence to find Vale's route." : "Talk to Tumble at Wash & Spin.");
+    $("chords-track").textContent = state.tubeAtFinish ? "Track the Vintage Tube" : "Track the pursuit";
+    $("chords-track").hidden = !onPursuit;
+  }
+
+  function openClueBoard(caseId) {
+    if (challenge || warpBusy || mode !== "roam") return;
+    clueCase = caseId;
+    clueTab = true;
+    $("clue-notice").hidden = true;
+    openAtlas();
+  }
+
   function setAtlasTab(showClues) {
     clueTab = !!showClues;
     $("tab-atlas").setAttribute("aria-selected", String(!clueTab));
@@ -4518,6 +4657,18 @@
   $("atlas-layer").addEventListener("change", renderAtlas);
   $("tab-atlas").addEventListener("click", () => setAtlasTab(false));
   $("tab-clues").addEventListener("click", () => setAtlasTab(true));
+  $("clue-notice-open").addEventListener("click", () => openClueBoard(clueNoticeCase));
+  for (const caseId of ["chords", "bureau"]) {
+    $("clue-case-" + caseId).addEventListener("click", () => {
+      clueCase = caseId;
+      renderClueBoard();
+    });
+  }
+  $("chords-track").addEventListener("click", () => {
+    state.waypoint = "quest-chords";
+    saveState();
+    atlas.close();
+  });
   $("clue-canvas").addEventListener("click", (event) => {
     const cc = $("clue-canvas"), bounds = cc.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width * cc.width;
@@ -4763,7 +4914,8 @@
     if (!started) { if (k === "enter" || k === " ") $("enter-btn").click(); return; }
     if ((k === "enter" || k === " ") && e.target?.closest?.("button, a, input, select, summary")) return;
     keys.add(k); if (e.repeat) return;
-    if (challenge && k === "r") restartChallenge();
+    if (k === "c") openClueBoard($("clue-notice").hidden ? "chords" : clueNoticeCase);
+    else if (challenge && k === "r") restartChallenge();
     else if (challenge && k === "escape" && !helpOpen) finishChallenge();
     else if (k === "shift") triggerDash();
     else if (k === "j" && state.hasJetpack) startJetpack();

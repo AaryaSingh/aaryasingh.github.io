@@ -13,14 +13,14 @@ window.CityChallenges = (() => {
   const RIVAL_AMBER = "#ffbd59";
   const CAR_GATE_WIDTH = 190;
   const BOAT_RACE_GATE_WIDTH = 142;
-  const RIVAL_CAR_SPEED = 335;
+  const RIVAL_CAR_SPEED = 285;
   const RIVAL_BOAT_SPEED = 266;
 
-  const carLaunch = { x: 2950, y: 4043, angle: 0 };
+  const carLaunch = { x: 2950, y: 4043, angle: Math.PI };
   const carGatePositions = [
-    { x: 3820, y: 4043 }, { x: 4600, y: 4043 }, { x: 5642, y: 4043 },
-    { x: 5642, y: 3371 }, { x: 4600, y: 3371 }, { x: 3650, y: 3371 },
-    { x: 2894, y: 3371 }, { x: 2894, y: 3920 },
+    { x: 2480, y: 4043 }, { x: 2086, y: 4043 }, { x: 1670, y: 4043 },
+    { x: 1220, y: 4043 }, { x: 1220, y: 3690 }, { x: 1220, y: 3371 },
+    { x: 1045, y: 3371 },
   ];
   const boatRaceLaunch = { x: 960, y: 4580, angle: Math.PI / 2 };
   const boatRacePositions = [
@@ -213,11 +213,20 @@ window.CityChallenges = (() => {
 
     const activeGates = gatesFor(run.kind);
     const width = gateWidthFor(run.kind);
-    const gate = activeGates[run.crossed];
-    let fraction = gateCrossing(gate, run.previous, player, width);
-    if (fraction === null && run.kind === "car-race" && Math.hypot(player.x - gate.x, player.y - gate.y) <= 72) {
-      fraction = 1;
+    if (run.kind === "car-race") {
+      if (run.rival.done) return { failed: true, rivalName: run.rival.name };
+      const reached = activeGates.findLastIndex((gate, i) => i >= run.crossed &&
+        (gateCrossing(gate, run.previous, player, width) !== null ||
+          Math.hypot(player.x - gate.x, player.y - gate.y) <= 72));
+      run.previous.x = player.x;
+      run.previous.y = player.y;
+      if (reached < 0) return null;
+      run.crossed = reached + 1;
+      const gate = activeGates[reached];
+      return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length };
     }
+    const gate = activeGates[run.crossed];
+    const fraction = gateCrossing(gate, run.previous, player, width);
     run.previous.x = player.x;
     run.previous.y = player.y;
 
@@ -279,14 +288,15 @@ window.CityChallenges = (() => {
         paintBuoy(ctx, leftX, leftY, light);
         paintBuoy(ctx, rightX, rightY, light);
       }
-      if (active) {
+      if (active || (isCar && isFinish)) {
+        const signWidth = isCar && isFinish ? 134 : 46;
         ctx.fillStyle = "#151328";
-        ctx.fillRect(gate.x - 23, gate.y - 36, 46, 23);
+        ctx.fillRect(gate.x - signWidth / 2, gate.y - 36, signWidth, 23);
         ctx.strokeStyle = light; ctx.lineWidth = 1.5;
-        ctx.strokeRect(gate.x - 23, gate.y - 36, 46, 23);
+        ctx.strokeRect(gate.x - signWidth / 2, gate.y - 36, signWidth, 23);
         ctx.fillStyle = light;
         ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
-        ctx.fillText(isFinish ? "FIN" : String(i + 1), gate.x, gate.y - 21);
+        ctx.fillText(isFinish ? (isCar ? "IMPOUND GATE" : "FIN") : String(i + 1), gate.x, gate.y - 21);
         ctx.translate(gate.x, gate.y);
         ctx.rotate(Math.atan2(gate.dy, gate.dx));
         if (isFinish) {
@@ -414,7 +424,8 @@ window.CityChallenges = (() => {
   }
 
   function scoreKey(kind) {
-    if (kind === "harbor" || kind === "boat-race" || kind === "car-race") return kind + "-v2";
+    if (kind === "car-race") return kind + "-v3";
+    if (kind === "harbor" || kind === "boat-race") return kind + "-v2";
     return kind;
   }
 
