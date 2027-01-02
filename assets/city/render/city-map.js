@@ -72,6 +72,11 @@ window.CityMap = class CityMap {
       const bridge = terrain.lakeBridge;
       ctx.fillStyle = "#9a765f"; ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
     }
+    for (const tarn of (terrain.subLakes || [])) {
+      tracePoly(ctx, tarn.rim); ctx.fillStyle = "#b8ac98"; ctx.fill();
+      tracePoly(ctx, tarn.water.points); ctx.fillStyle = "#45b2c9"; ctx.fill();
+      tracePoly(ctx, tarn.deep); ctx.fillStyle = "#1c6c87"; ctx.fill();
+    }
     // Smooth organic coastal district "Saltpine Reserve" seamlessly joining Ironcrag Foothills & Driftwood Cove (ZERO interior border!)
     const spPoly = terrain.westIsthmus.points;
     const dwShape = terrain.islandShapes.get("driftwood");
@@ -92,15 +97,20 @@ window.CityMap = class CityMap {
       ctx.strokeStyle = "rgba(86,206,208,0.34)"; ctx.lineWidth = 84; ctx.stroke();
       ctx.strokeStyle = "#b9ebe5"; ctx.lineWidth = 26; ctx.stroke();
       tracePoly(ctx, spPoly);
-      const nGrad = ctx.createLinearGradient(0, 4040, 0, 4340);
+      const nGrad = ctx.createLinearGradient(0, 3920, 0, 4440);
       nGrad.addColorStop(0, "rgba(47, 71, 63, 0)");
       nGrad.addColorStop(1, "rgba(47, 71, 63, 1)");
       ctx.fillStyle = nGrad; ctx.fill();
       ctx.save(); ctx.clip();
       ctx.fillStyle = "#2f473f";
-      ctx.fillRect(terrain.saltpine.x - 10, 4338, terrain.saltpine.w + 40, terrain.saltpine.h + 100);
+      ctx.fillRect(terrain.saltpine.x - 10, 4438, terrain.saltpine.w + 40, terrain.saltpine.h + 100);
       traceSaltpineOcean();
       ctx.strokeStyle = "#d9ba84"; ctx.lineWidth = 28; ctx.stroke();
+      // South Pine Bluffs coastal cliff ridge band on map
+      ctx.strokeStyle = "#5c6478"; ctx.lineWidth = 48;
+      ctx.beginPath(); ctx.moveTo(-1940, 7345); ctx.quadraticCurveTo(-920, 7370, 500, 7345); ctx.stroke();
+      ctx.strokeStyle = "#949cae"; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(-1940, 7316); ctx.quadraticCurveTo(-920, 7342, 500, 7316); ctx.stroke();
       ctx.restore();
       ctx.restore();
     }

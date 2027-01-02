@@ -34,9 +34,22 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     { name: "Overload", shift: 2, preview: 0.36 },
   ];
   const PROTOCOL_RIFFS = MUTE_RIFFS.flatMap((phrase) => phrase.map((riff) => [riff]));
-  const BROADCAST_ROUNDS = ["drums", "chords", "brass", "bass", "arp", "lead"]
-    .map((stem) => ({ name: stem[0].toUpperCase() + stem.slice(1), stem }));
-  const BROADCAST_RIFFS = [...PROTOCOL_RIFFS, ...VALE_RIFFS.flatMap((phrase) => phrase.map((riff) => [riff]))];
+  const BROADCAST_ROUNDS = [
+    { name: "Drums", stem: "drums" },
+    { name: "Chords", stem: "chords", shift: 1 },
+    { name: "Brass", stem: "brass", preview: 0.36 },
+    { name: "Bass", stem: "bass", shift: 2 },
+    { name: "Arp", stem: "arp", preview: 0.34 },
+    { name: "Lead · Overload", stem: "lead", shift: 3, preview: 0.32 },
+  ];
+  const BROADCAST_RIFFS = [
+    [[[0, 0], [0.5, 1], [1, 2], [2, 3], [2.5, 2], [3, 0]]],
+    [[[0, 2], [0.5, 0], [1, 3], [1.5, 1], [2.5, 2], [3, 0]]],
+    [[[0, 3], [0.5, 1], [1, 2], [1.5, 3], [2, 0], [2.5, 1], [3, 2]]],
+    [[[0, 1], [0.5, 3], [1, 0], [1.5, 2], [2, 3], [2.5, 1], [3.5, 0]]],
+    [[[0, 0], [0.5, 2], [1, 1], [1.5, 3], [2, 0], [2.5, 2], [3, 3], [3.5, 1]]],
+    [[[0, 3], [0.5, 1], [1, 0], [1.5, 2], [2, 3], [2.5, 0], [3, 2], [3.5, 1]]],
+  ];
 
   const $ = (id) => document.getElementById(id);
   const canvas = $("tuner-canvas");
@@ -97,12 +110,12 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     };
   }
 
-  function start(district, chart, { heading, title, status, goal, speaker, feedback, skirmish = null }) {
+  function start(district, chart, { heading, title, status, goal, speaker, feedback, skirmish = null, passing, clash = false }) {
     const boss = !!speaker;
     tune = {
-      district, chart, boss, skirmish, feedback,
+      district, chart, boss, clash, skirmish, feedback,
       speakerName: speaker === "vale" ? "Clerk Vale" : "Inspector Mute",
-      passing: skirmish?.step.kind === "protocol" ? 0.7 : boss ? 0.55 : 0.6,
+      passing: passing ?? (skirmish?.step.kind === "protocol" ? 0.7 : boss ? 0.55 : 0.6),
       hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
       feedbackColor: district.color,
       clarity: boss ? 0.5 : 0.35,
@@ -154,16 +167,57 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     });
   }
 
+  function startMarathon() {
+    // 12-bar post-finale Skyline Dancefloor endurance mix cycling all 6 stems!
+    const startTime = audio.nextBarTime(BAR + 0.15);
+    const stems = ["drums", "chords", "brass", "bass", "arp", "lead"];
+    const patterns = [
+      [[0, 0], [0.5, 2], [1, 1], [1.5, 3], [2, 0], [3, 2]],
+      [[0, 1], [0.5, 3], [1, 2], [1.5, 0], [2.5, 1], [3, 3]],
+      [[0, 3], [0.5, 2], [1, 0], [1.5, 1], [2, 3], [2.5, 2], [3, 1]],
+      [[0, 0], [0.5, 1], [1, 3], [1.5, 2], [2, 0], [2.5, 3], [3, 1]],
+      [[0, 2], [0.5, 0], [1, 1], [1.5, 3], [2, 2], [2.5, 0], [3, 3], [3.5, 1]],
+      [[0, 3], [0.5, 1], [1, 2], [1.5, 0], [2, 3], [2.5, 2], [3, 1], [3.5, 0]],
+    ];
+    const notes = [];
+    for (let bar = 0; bar < 12; bar++) {
+      const stemIdx = Math.floor(bar / 2);
+      const pat = patterns[stemIdx];
+      for (const [beat, lane] of pat) {
+        const shift = bar % 2 === 1 ? 1 : 0;
+        notes.push({ time: startTime + bar * BAR + beat * BEAT, lane: (lane + shift) % 4, state: "pending", stem: stems[stemIdx] });
+      }
+    }
+    const district = { stem: "dancefloor", color: "#ff85bc" };
+    start(district, {
+      startTime,
+      countInStart: startTime - BAR,
+      endTime: startTime + 12 * BAR + 0.6,
+      travel: BEAT * 3.4,
+      notes,
+      playerCount: notes.length,
+    }, {
+      heading: "SKYLINE DANCEFLOOR · 12-BAR AFTERPARTY MIX",
+      title: "Full-City Encore Set",
+      status: "All six relays locked on the terrace! Ride all 12 bars straight through.",
+      goal: "Score at least 72% for an encore clear — aim for S rank!",
+      feedback: "DROP IN",
+      passing: 0.72,
+    });
+  }
+
   function startClash() {
     const startTime = audio.nextBarTime(BAR + 0.15);
     const district = { stem: "lead", color: BUREAU_COLOR };
     start(district, callResponseChart(startTime, BROADCAST_RIFFS, BROADCAST_ROUNDS), {
       heading: "00.00 FM SPIRE · FINAL SIGNAL CLASH",
       title: "Inspector Mute",
-      status: "Answer each of Mute's calls with one of the six relay channels.",
-      goal: "Score at least 55% to keep all six relays on the air.",
+      status: "Six escalating calls with blackouts and lane shifts—hold tight through Overload!",
+      goal: "Score at least 78% to keep all six relays on the air.",
       speaker: "mute",
       feedback: "LISTEN TO MUTE",
+      passing: 0.78,
+      clash: true,
     });
   }
 
@@ -203,11 +257,15 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
 
   function tuneAccuracy() {
     const j = tune.hit + tune.good + tune.miss;
-    return j === 0 ? 1 : Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.15) / j));
+    const gw = tune.clash ? 0.6 : 0.65;
+    const gp = tune.clash ? 0.18 : 0.15;
+    return j === 0 ? 1 : Math.max(0, Math.min(1, (tune.hit + tune.good * gw - tune.ghost * gp) / j));
   }
   function tuneFinalAccuracy() {
     const denom = tune.boss ? tune.chart.playerCount : tune.chart.notes.length;
-    return Math.max(0, Math.min(1, (tune.hit + tune.good * 0.65 - tune.ghost * 0.12) / Math.max(1, denom)));
+    const gw = tune.clash ? 0.6 : 0.65;
+    const gp = tune.clash ? 0.16 : 0.12;
+    return Math.max(0, Math.min(1, (tune.hit + tune.good * gw - tune.ghost * gp) / Math.max(1, denom)));
   }
   function rankFromAcc(a) { return a >= 0.95 ? "S" : a >= 0.85 ? "A" : a >= 0.72 ? "B" : a >= 0.6 ? "C" : "D"; }
 
@@ -216,11 +274,12 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     const now = audio.currentTime;
     const btn = pads[lane];
     if (btn) btn.classList.add("held");
+    const win = tune.clash ? 0.15 : GOOD_WINDOW;
     let target = null;
     for (const n of tune.chart.notes) {
       if (n.enemy || n.state !== "pending" || n.lane !== lane) continue;
       const dt = Math.abs(n.time - now);
-      if (dt <= GOOD_WINDOW && (!target || dt < Math.abs(target.time - now))) target = n;
+      if (dt <= win && (!target || dt < Math.abs(target.time - now))) target = n;
     }
     if (!target) {
       const { chart } = tune;
@@ -433,7 +492,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   }
 
   return {
-    startRelay, startClash, startSkirmish, startProtocol, resize, update, pressLane, releaseLane, close,
+    startRelay, startMarathon, startClash, startSkirmish, startProtocol, resize, update, pressLane, releaseLane, close,
     get stem() { return tune?.district.stem; },
     get clarity() { return tune?.clarity; },
   };

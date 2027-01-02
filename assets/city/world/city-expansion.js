@@ -117,11 +117,11 @@ window.expandPirateCity = function expandPirateCity(world) {
   };
   NPCS.push({
     name: "Weather Keeper", x: 10260, y: 1270, color: grove, coat: "#4d354e", voice: weatherVoice,
-    line: "Prism Ward is east of here. Follow the lamps if the fog rolls in.",
+    line: "Prism Ward's just east along the ridge—stick by the lamps if that coastal fog rolls in.",
     lines: [
-      "Prism Ward is east of here. Follow the lamps if the fog rolls in.",
-      "That test lamp used to flash once a night. Lately I hear its relay click every few minutes.",
-      "The wind picks up on this side of the ridge. It settles down past the lookout.",
+      "Prism Ward's just east along the ridge—stick by the lamps if that coastal fog rolls in.",
+      "Used to get one crisp test flash off that weather lamp a night. Lately it clicks like a nervous metronome.",
+      "Wind whips right off the water up here, though it drops calm once you hit the lookout.",
     ],
   });
   station("sub-rookery", "Rookery Heights", 9700, 1330, grove);
@@ -144,11 +144,11 @@ window.expandPirateCity = function expandPirateCity(world) {
       quirks: "Reflective mirror/light vocabulary, curious questions, measured suspicion.",
       worldview: "Quietly gathering proof on the Bureau; respects observant visitors.",
     },
-    line: "We used to get a test flash from the weather station every night. It stopped when the relays went quiet.",
+    line: "Every night the weather station blinked a hello across the ridge—then the relays went dead and it stopped.",
     lines: [
-      "We used to get a test flash from the weather station every night. It stopped when the relays went quiet.",
-      "The mirror mounts are still good. I checked them myself.",
-      "If you can get the station lamp back on the mirrors, we can see what took over the signal.",
+      "Every night the weather station blinked a hello across the ridge—then the relays went dead and it stopped.",
+      "Mirror brackets are still solid, I checked 'em myself this morning.",
+      "Aim that lamp back through Mirror Court and we'll finally see what's piggybacking on the line.",
     ],
   });
   station("sub-prism", "Prism Ward", 12080, 1440, prism);
@@ -223,11 +223,11 @@ window.expandPirateCity = function expandPirateCity(world) {
       quirks: "Crisp timetable directives, matter-of-fact pacing.",
       worldview: "Indifferent to radio drama as long as riders respect the gangplank.",
     },
-    line: "Pick an island on the board by the gangway. You can take the ferry back from the same stop.",
+    line: "Tap whichever island you want on the gangway board—return ferry runs right back to this dock.",
     lines: [
-      "Pick an island on the board by the gangway. You can take the ferry back from the same stop.",
-      "Mind the gap at the gangway. The fog's coming in fast tonight.",
-      "No ticket needed. Just wait by the board.",
+      "Tap whichever island you want on the gangway board—return ferry runs right back to this dock.",
+      "Watch your footing on the planks. Fog's thickening up fast tonight.",
+      "No fare tonight. Just hop aboard when you're ready.",
     ],
   });
   station("sub-quay", "East Breakwater", 11845, 3970, quay);

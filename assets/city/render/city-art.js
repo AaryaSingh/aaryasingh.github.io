@@ -1517,30 +1517,57 @@
   }
 
   function cargoShip() {
-    const { canvas, rect, line } = painter(72, 126, 418);
-    // Top-down freighter with a stepped bow and three rows of containers.
-    rect(14, 7, 44, 112, "#100e20");
-    rect(17, 5, 38, 112, "#1b2032");
-    rect(21, 2, 30, 112, "#273447");
-    rect(25, 0, 22, 112, "#33485a");
-    rect(18, 12, 3, 96, "#68929a");
-    rect(51, 12, 3, 96, "#101b2b");
-    rect(23, 8, 26, 99, "#9a7459");
-    rect(25, 10, 22, 95, "#d0a06a");
-    const boxes = ["#a55155", "#4d7180", "#d08a49", "#76618e", "#4f8278", "#ba6255", "#4b657c", "#c49a5a", "#657c91"];
+    const { canvas, rect, line } = painter(112, 210, 418);
+    // Large heavy-lift ocean freighter: stepped hull, 4-row stacked containers, twin cranes, bridge & helipad!
+    rect(18, 12, 76, 188, "#0e0c1d");
+    rect(22, 8, 68, 186, "#1b2234");
+    rect(28, 4, 56, 186, "#273549");
+    rect(36, 0, 40, 186, "#34495c");
+    // Hull draft & sunlit port rail
+    rect(22, 20, 4, 158, "#70a3ad");
+    rect(86, 20, 4, 158, "#0d1826");
+    rect(28, 12, 56, 166, "#8c674f");
+    rect(31, 16, 50, 158, "#c2925e");
+    // Bow rust stripe & anchor deck markings
+    rect(39, 4, 34, 4, "#e06d53");
+    rect(46, 10, 20, 2, "#ffe5a3");
+    // 4 rows x 4 columns of ribbed shipping containers
+    const boxes = [
+      "#a55155", "#4d7180", "#d08a49", "#76618e",
+      "#4f8278", "#ba6255", "#4b657c", "#c49a5a",
+      "#657c91", "#c96f4d", "#457d8a", "#8d6386",
+      "#5b8c6e", "#a55863", "#506a91", "#d49a52",
+    ];
     for (let i = 0; i < boxes.length; i++) {
-      const col = i % 3, row = Math.floor(i / 3), x = 25 + col * 8, y = 17 + row * 25;
-      rect(x - 1, y - 1, 8, 22, "#211d2d");
-      rect(x, y, 6, 20, boxes[i]);
-      rect(x + 1, y + 2, 1, 16, "#ffffff35");
-      for (let rib = 5; rib < 19; rib += 5) rect(x + 1, y + rib, 4, 1, "#201b2d66");
+      const col = i % 4, row = Math.floor(i / 4);
+      const x = 33 + col * 12, y = 24 + row * 28;
+      rect(x - 1, y - 1, 11, 24, "#1e192a");
+      rect(x, y, 9, 22, boxes[i]);
+      rect(x + 1, y + 2, 1, 18, "#ffffff3d");
+      for (let rib = 5; rib < 20; rib += 5) rect(x + 1, y + rib, 7, 1, "#1e192a66");
     }
-    rect(27, 91, 18, 14, "#202b3c");
-    rect(29, 93, 14, 9, "#60869a");
-    rect(31, 94, 3, 4, "#f7d99a"); rect(38, 94, 3, 4, "#f7d99a");
-    rect(32, 107, 8, 5, "#e7d4af");
-    line(21, 110, 17, 116, "#d8b67f", 2); line(51, 110, 55, 116, "#d8b67f", 2);
-    rect(31, 4, 10, 2, "#ffe5a3");
+    // Twin yellow cargo gantry cranes midship
+    for (const cy of [52, 108]) {
+      rect(26, cy, 60, 5, "#1d1828");
+      rect(27, cy + 1, 58, 3, "#f0bd59");
+      rect(53, cy - 3, 6, 10, "#ffd885");
+    }
+    // Stacked superstructure bridge & lit wheelhouse windows
+    rect(32, 140, 48, 28, "#182132");
+    rect(35, 143, 42, 22, "#2a384e");
+    rect(37, 145, 38, 12, "#d8d1c2");
+    rect(39, 147, 34, 6, "#4d7894");
+    for (let wx = 41; wx <= 67; wx += 6) rect(wx, 148, 4, 4, "#ffe29a");
+    // Funnel stacks & radar mast
+    rect(48, 159, 16, 10, "#b84f48");
+    rect(50, 161, 12, 4, "#ffbd59");
+    rect(55, 136, 2, 10, "#c8d0df");
+    // Stern helipad ring
+    rect(42, 174, 28, 16, "#2c3648");
+    rect(46, 176, 20, 12, "#3a495c");
+    rect(51, 178, 2, 8, "#ffd166"); rect(59, 178, 2, 8, "#ffd166"); rect(51, 181, 10, 2, "#ffd166");
+    // Mooring hawser fairleads
+    line(27, 184, 20, 196, "#d8b67f", 2); line(85, 184, 92, 196, "#d8b67f", 2);
     return canvas;
   }
 

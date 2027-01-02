@@ -2,11 +2,13 @@
 "use strict";
 
 window.CityChallenges = (() => {
-  const BUS_SPEED = 255;
-  const BUS_DWELL = 6.5;
+  const BUS_SPEED = 325;
+  const BUS_TIME_LIMIT = 58;
   const BUS_BANDS = ["Amber", "Cyan"];
-  const BUS_RADIUS = 116;
-  const LOCK_SECONDS = 0.9;
+  const BUS_RADIUS = 165;
+  const LOCK_SECONDS = 0.65;
+  const SYNC_COOLDOWN = 2.4;
+  const busLaunch = { x: 9900, y: 2740, angle: 0 };
   const GATE_WIDTH = 156;
   const BUOY_COLOR = "#91e9ed";
   const BUS_COLOR = "#ffbd80";
@@ -85,10 +87,6 @@ window.CityChallenges = (() => {
   const busSchedule = [];
   let lapSeconds = 0;
   for (const [index, point] of busRoute.entries()) {
-    if (point.stop) {
-      busSchedule.push({ begin: lapSeconds, point, to: point, seconds: BUS_DWELL, stop: point.stop });
-      lapSeconds += BUS_DWELL;
-    }
     const to = busRoute[(index + 1) % busRoute.length];
     const seconds = Math.hypot(to.x - point.x, to.y - point.y) / BUS_SPEED;
     busSchedule.push({ begin: lapSeconds, point, to, seconds });
@@ -119,15 +117,8 @@ window.CityChallenges = (() => {
 
   function busAt(time) {
     const lapTime = time % lapSeconds;
-    const leg = busSchedule.find((entry) => lapTime < entry.begin + entry.seconds);
-    if (leg.stop) {
-      const index = busRoute.indexOf(leg.point);
-      const previous = busRoute[(index + busRoute.length - 1) % busRoute.length];
-      return { ...leg.point, secondsLeft: leg.begin + leg.seconds - lapTime,
-        scanning: lapTime - leg.begin < 1.2,
-        angle: Math.atan2(leg.point.y - previous.y, leg.point.x - previous.x) };
-    }
-    const fraction = (lapTime - leg.begin) / leg.seconds;
+    const leg = busSchedule.find((entry) => lapTime < entry.begin + entry.seconds) || busSchedule[0];
+    const fraction = (lapTime - leg.begin) / (leg.seconds || 1);
     return {
       x: leg.point.x + (leg.to.x - leg.point.x) * fraction,
       y: leg.point.y + (leg.to.y - leg.point.y) * fraction,
@@ -136,17 +127,25 @@ window.CityChallenges = (() => {
   }
 
   function start(kind) {
-    if (kind === "bus") return { kind, elapsed: 0, bus: busAt(0), recorded: new Set(), lock: 0, band: 0 };
+    if (kind === "bus") {
+      return {
+        kind, elapsed: 0, countdown: 3, timeLeft: BUS_TIME_LIMIT,
+        bus: busAt(0), recorded: new Set(), lock: 0, band: 0, syncCd: 0,
+        hazards: [], nextHazard: 1.9, hitCd: 0, wrongBand: false,
+      };
+    }
     if (kind === "car-race") {
       return {
         kind, elapsed: 0, countdown: 3, crossed: 0, previous: { ...carLaunch },
         rival: { ...sampleSchedule(carRivalSchedule, 0), name: "CLERK VALE", sprite: "jammer" },
+        hazards: [], nextHazard: 1.9, hitCd: 0,
       };
     }
     if (kind === "boat-race") {
       return {
         kind, elapsed: 0, countdown: 3, crossed: 0, previous: { ...boatRaceLaunch },
         rival: { ...sampleSchedule(boatRivalSchedule, 0), name: "SIREN-4", sprite: "sweep" },
+        hazards: [], nextHazard: 1.7, hitCd: 0,
       };
     }
     return { kind, elapsed: 0, crossed: 0, nodeHold: 0, previous: { ...launch } };
@@ -202,17 +201,47 @@ window.CityChallenges = (() => {
     }
     run.elapsed += dt;
     if (run.kind === "bus") {
+      run.timeLeft = Math.max(0, BUS_TIME_LIMIT - run.elapsed);
+      if (run.timeLeft <= 0) return { failed: true, timeout: true };
       run.bus = busAt(run.elapsed);
-      const stop = run.bus.stop;
-      const inRange = stop && run.bus.fragment && !run.recorded.has(stop) &&
-        Math.hypot(player.x - run.bus.x, player.y - run.bus.y) <= BUS_RADIUS;
-      const canRecord = inRange && !run.bus.scanning && run.band === run.bus.band;
-      run.lock = canRecord ? run.lock + dt : 0;
-      if (run.lock < LOCK_SECONDS) return null;
-      run.recorded.add(stop);
-      run.lock = 0;
-      return { x: run.bus.x, y: run.bus.y, fragment: run.bus.fragment, lane: run.bus.lane,
-        complete: run.recorded.size === stops.length };
+      run.hitCd = Math.max(0, (run.hitCd || 0) - dt);
+      if (!run.hazards) run.hazards = [];
+      if (run.elapsed >= (run.nextHazard || 1.9)) {
+        const bx = run.bus.x - Math.cos(run.bus.angle) * 44;
+        const by = run.bus.y - Math.sin(run.bus.angle) * 44;
+        run.hazards.push({ kind: "jam", x: bx, y: by, r: 24, maxR: 50, life: 4.5, maxLife: 4.5 });
+        run.nextHazard = run.elapsed + 2.2;
+      }
+      for (let i = run.hazards.length - 1; i >= 0; i--) {
+        const h = run.hazards[i];
+        h.life -= dt;
+        h.r = Math.min(h.maxR, h.r + dt * 10);
+        if (h.life <= 0) { run.hazards.splice(i, 1); continue; }
+        if (!h.hit && run.hitCd <= 0 && Math.hypot(player.x - h.x, player.y - h.y) <= h.r + 14) {
+          h.hit = true;
+          run.hitCd = 0.85;
+          run.lock = 0;
+          run.hazardBump = { kind: "jam", x: h.x, y: h.y };
+        }
+      }
+      const next = target(run);
+      run.syncCd = Math.max(0, (run.syncCd || 0) - dt);
+      if (next) {
+        Object.assign(run.bus, { stop: next.stop, fragment: next.fragment, symbol: next.symbol, band: next.band, lane: next.lane });
+        const inRange = Math.hypot(player.x - run.bus.x, player.y - run.bus.y) <= BUS_RADIUS;
+        run.wrongBand = run.syncCd <= 0 && inRange && run.band !== next.band;
+        run.lock = run.syncCd <= 0 && inRange && run.band === next.band ? run.lock + dt : Math.max(0, run.lock - dt * 0.55);
+        if (run.lock >= LOCK_SECONDS) {
+          run.recorded.add(next.stop);
+          run.lock = 0;
+          run.syncCd = SYNC_COOLDOWN;
+          run.wrongBand = false;
+          return { x: run.bus.x, y: run.bus.y, fragment: `${next.symbol} ${next.fragment}`, lane: next.lane,
+            complete: run.recorded.size === stops.length, hazard: run.hazardBump || null };
+        }
+      }
+      if (run.hazardBump) { const b = run.hazardBump; run.hazardBump = null; return { hazard: b }; }
+      return null;
     }
 
     const isRace = run.kind === "car-race" || run.kind === "boat-race";
@@ -222,6 +251,31 @@ window.CityChallenges = (() => {
       const rTime = Math.max(0, run.elapsed - 0.8);
       const pos = sampleSchedule(sched, rTime);
       Object.assign(run.rival, pos);
+      run.hitCd = Math.max(0, (run.hitCd || 0) - dt);
+      if (!run.hazards) run.hazards = [];
+      if (run.elapsed >= (run.nextHazard || 2) && !run.rival.done) {
+        const bx = run.rival.x - Math.cos(run.rival.angle) * 28;
+        const by = run.rival.y - Math.sin(run.rival.angle) * 28;
+        if (run.kind === "car-race") {
+          run.hazards.push({ kind: "jam", x: bx, y: by, r: 26, maxR: 52, life: 6.0, maxLife: 6.0 });
+          run.nextHazard = run.elapsed + 2.4;
+        } else {
+          run.hazards.push({ kind: "wake", x: bx, y: by, r: 16, maxR: 88, life: 3.4, maxLife: 3.4 });
+          run.nextHazard = run.elapsed + 2.1;
+        }
+      }
+      for (let i = run.hazards.length - 1; i >= 0; i--) {
+        const h = run.hazards[i];
+        h.life -= dt;
+        if (h.kind === "wake") h.r = Math.min(h.maxR, h.r + dt * 36);
+        else h.r = Math.min(h.maxR, h.r + dt * 10);
+        if (h.life <= 0) { run.hazards.splice(i, 1); continue; }
+        if (!h.hit && run.hitCd <= 0 && Math.hypot(player.x - h.x, player.y - h.y) <= h.r + 14) {
+          h.hit = true;
+          run.hitCd = 0.85;
+          run.hazardBump = { kind: h.kind, x: h.x, y: h.y };
+        }
+      }
     }
 
     const activeGates = gatesFor(run.kind);
@@ -233,10 +287,13 @@ window.CityChallenges = (() => {
           Math.hypot(player.x - gate.x, player.y - gate.y) <= 72));
       run.previous.x = player.x;
       run.previous.y = player.y;
-      if (reached < 0) return null;
+      if (reached < 0) {
+        if (run.hazardBump) { const b = run.hazardBump; run.hazardBump = null; return { hazard: b }; }
+        return null;
+      }
       run.crossed = reached + 1;
       const gate = activeGates[reached];
-      return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length };
+      return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length, hazard: run.hazardBump || null };
     }
     const gate = activeGates[run.crossed];
     if (gate.node) {
@@ -259,8 +316,9 @@ window.CityChallenges = (() => {
 
     if (fraction !== null) {
       run.crossed++;
-      return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length };
+      return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length, hazard: run.hazardBump || null };
     }
+    if (run.hazardBump) { const b = run.hazardBump; run.hazardBump = null; return { hazard: b }; }
     return null;
   }
 
@@ -386,6 +444,30 @@ window.CityChallenges = (() => {
 
   function drawRival(ctx, run, bounds, now) {
     const r = run?.rival;
+    if (run?.hazards?.length) {
+      for (const h of run.hazards) {
+        if (!visible(h, bounds, h.r + 16)) continue;
+        const a = Math.max(0, h.life / h.maxLife);
+        ctx.save();
+        if (h.kind === "jam") {
+          ctx.globalAlpha = h.hit ? a * 0.25 : Math.min(0.9, a * 0.75 + 0.15);
+          ctx.fillStyle = "rgba(255, 189, 89, 0.18)";
+          ctx.strokeStyle = "#ffbd59";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ffbd59";
+          ctx.fillRect(h.x - 5, h.y - 5, 10, 10);
+        } else {
+          ctx.globalAlpha = h.hit ? a * 0.2 : Math.min(0.85, a * 0.85);
+          ctx.strokeStyle = "#8ec5ff";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+    }
     if (run?.kind === "boat-race") drawCargoShip(ctx, run, bounds);
     if (!r || !visible(r, bounds, 260)) return;
     ctx.save();
@@ -427,41 +509,43 @@ window.CityChallenges = (() => {
   }
 
   function drawBusGround(ctx, run, bounds) {
-    const point = target(run);
-    if (visible(point, bounds, 48)) {
-      ctx.save();
-      ctx.strokeStyle = BUS_COLOR;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
-      ctx.strokeRect(point.x - 44, point.y - 23, 88, 46);
-      ctx.setLineDash([]);
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#21182f";
-      ctx.fillRect(point.x - 48, point.y + 24, 96, 18);
-      ctx.fillStyle = BUS_COLOR;
-      ctx.fillText(point.stop, point.x, point.y + 36);
-      ctx.restore();
+    if (run?.hazards?.length) {
+      for (const h of run.hazards) {
+        if (!visible(h, bounds, h.r + 16)) continue;
+        const a = Math.max(0, h.life / h.maxLife);
+        ctx.save();
+        ctx.globalAlpha = h.hit ? a * 0.25 : Math.min(0.9, a * 0.78 + 0.15);
+        ctx.fillStyle = "rgba(255, 189, 89, 0.18)";
+        ctx.strokeStyle = "#ffbd59";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffbd59";
+        ctx.fillRect(h.x - 5, h.y - 5, 10, 10);
+        ctx.restore();
+      }
     }
     const { bus } = run;
-    if (!bus.stop || run.recorded.has(bus.stop) || !visible(bus, bounds, BUS_RADIUS)) return;
+    const next = target(run);
+    if (!next || !visible(bus, bounds, BUS_RADIUS + 30)) return;
     ctx.save();
-    const tint = bus.scanning ? "#ff7e8f" : bus.band === 1 ? "#91e9ed" : BUS_COLOR;
-    ctx.fillStyle = tint + (run.lock > 0 ? "42" : "24");
-    ctx.strokeStyle = tint;
-    ctx.setLineDash([6, 9]);
-    ctx.lineWidth = 2;
+    const matched = run.syncCd <= 0 && run.band === next.band;
+    const tint = run.syncCd > 0 ? "#8899bb" : next.band === 1 ? "#91e9ed" : BUS_COLOR;
+    ctx.fillStyle = (run.syncCd > 0 || matched ? tint : "#ff7e8f") + (run.lock > 0 ? "3a" : "1e");
+    ctx.strokeStyle = run.syncCd > 0 || matched ? tint : "#ff7e8f";
+    ctx.setLineDash([8, 8]);
+    ctx.lineWidth = matched ? 2.5 : 2;
     ctx.beginPath(); ctx.arc(bus.x, bus.y, BUS_RADIUS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.setLineDash([]);
     if (run.lock > 0) {
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = "#d4ee91";
       ctx.beginPath(); ctx.arc(bus.x, bus.y, BUS_RADIUS, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * run.lock / LOCK_SECONDS); ctx.stroke();
     }
-    ctx.fillStyle = "#22192d"; ctx.fillRect(bus.x - 22, bus.y - 49, 44, 20);
-    ctx.strokeStyle = BUS_COLOR; ctx.lineWidth = 1;
-    ctx.strokeRect(bus.x - 22, bus.y - 49, 44, 20);
-    ctx.fillStyle = BUS_COLOR; ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
-    ctx.fillText(bus.symbol + " " + Math.ceil(bus.secondsLeft), bus.x, bus.y - 35);
+    ctx.fillStyle = "#22192d"; ctx.fillRect(bus.x - 46, bus.y - 51, 92, 20);
+    ctx.strokeStyle = tint; ctx.lineWidth = 1.4;
+    ctx.strokeRect(bus.x - 46, bus.y - 51, 92, 20);
+    ctx.fillStyle = tint; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText(run.syncCd > 0 ? `SYNC ${run.syncCd.toFixed(1)}s` : `${next.symbol} ${BUS_BANDS[next.band].toUpperCase()}`, bus.x, bus.y - 37);
     ctx.restore();
   }
 
@@ -486,12 +570,12 @@ window.CityChallenges = (() => {
   function scoreKey(kind) {
     if (kind === "car-race") return kind + "-v3";
     if (kind === "harbor" || kind === "boat-race") return kind + "-v3";
-    if (kind === "bus") return kind + "-v2";
+    if (kind === "bus") return kind + "-v3";
     return kind;
   }
 
   return { start, update, target, progress, lockProgress, drawBuoys, drawRival, drawTransmitterPatrol, drawBusGround, drawBus, stops, scoreKey,
-    launch, carLaunch, boatRaceLaunch, gatesFor,
+    launch, carLaunch, boatRaceLaunch, busLaunch, gatesFor,
     busColor: BUS_COLOR, busBands: BUS_BANDS, buoyColor: BUOY_COLOR, carRaceColor: CAR_RACE_COLOR, boatRaceColor: BOAT_RACE_COLOR,
     stopCount: stops.length, gateCount: gates.length, carGateCount: carGates.length, boatRaceGateCount: boatRaceGates.length };
 })();

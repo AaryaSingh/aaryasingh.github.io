@@ -50,6 +50,11 @@
       arcadeTrace = false;
     },
   });
+  const tasks = window.createCityTasks({
+    playFx: (kind, arg) => audio.fx(kind, arg),
+    onClose: () => { if (mode === "task") mode = "roam"; },
+  });
+  let deductionCooldownUntil = 0;
   const grainPattern = ctx.createPattern(gfx.getGrain(), "repeat");
   const canopyPattern = ctx.createPattern(gfx.getCanopyMask(), "repeat");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -855,8 +860,16 @@
     return !!state.evidence[clue.id];
   }
 
+  function coreClues(quest) {
+    return quest.steps[0].clues.filter((clue) => !clue.optional);
+  }
+
   function clueCount(quest) {
-    return quest.steps[0].clues.filter(clueFound).length;
+    return coreClues(quest).filter(clueFound).length;
+  }
+
+  function optionalClueCount(quest) {
+    return quest.steps[0].clues.filter((clue) => clue.optional && clueFound(clue)).length;
   }
 
   function cluePosition(clue) {
@@ -870,7 +883,7 @@
     const clue = leadQuest.steps[0].clues.find((item) => item.id === id);
     if (clue && activeStep(leadQuest)?.step.type === "investigation") {
       const count = clueCount(leadQuest);
-      const total = leadQuest.steps[0].clues.length;
+      const total = coreClues(leadQuest).length;
       showClueNotice(count === total ? "Lead evidence is ready to review" : `${clue.label} · Lead ${count}/${total}`, "lead");
       return;
     }
@@ -890,17 +903,150 @@
   }
 
   function collectClue(clue) {
-    if (state.evidence[clue.id]) return;
-    state.evidence[clue.id] = true;
+    if (clue.source === "exhibit") {
+      if (state.exhibits[clue.id]) return;
+      state.exhibits[clue.id] = true;
+    } else if (clue.source === "landmark") {
+      if (state.landmarks[clue.id]) return;
+      state.landmarks[clue.id] = true;
+    } else if (clue.source === "poster") {
+      if (state.posters[clue.id]) return;
+      state.posters[clue.id] = true;
+    } else {
+      if (state.evidence[clue.id]) return;
+      state.evidence[clue.id] = true;
+    }
     saveState();
     syncDeckUI();
     audio.fx("item");
-    showDialogue(clue.label, clue.note, "archive");
+    showDialogue(clue.label, clue.note, clue.interviewNpc ? portraitIdFor(clue.interviewNpc) : "archive");
     const { quest } = clue;
-    const total = quest.steps[0].clues.length;
+    const total = coreClues(quest).length;
     const count = clueCount(quest);
-    const message = count === total ? "Connection ready" : clue.label;
+    const message = clue.optional ? `Bonus clue · ${clue.label}` : count === total ? "Connection ready" : clue.label;
     showClueNotice(`${message} · ${quest.stem} ${count}/${total}`, quest.stem);
+  }
+
+  function interviewClueForNpc(npcName) {
+    return clues.find((clue) => clue.interviewNpc === npcName && !clueFound(clue) &&
+      activeStep(clue.quest)?.step.type === "investigation");
+  }
+
+  function runClueTask(clue) {
+    if (clueFound(clue)) {
+      showDialogue(clue.label, clue.note, clue.interviewNpc ? portraitIdFor(clue.interviewNpc) : "archive");
+      return;
+    }
+    if (!clue.task) {
+      collectClue(clue);
+      return;
+    }
+    keys.clear();
+    mode = "task";
+    const done = () => collectClue(clue);
+    if (clue.task === "cctv") {
+      tasks.openSlider({
+        title: "Lantern Shop CCTV",
+        subtitle: "Chords case · Scrub the alley recording",
+        kind: "cctv", target: 68, tolerance: 7, labelText: "Camera timeline position",
+        onSolve: done,
+      });
+    } else if (clue.task === "bearing") {
+      tasks.openBearing({
+        title: clue.label,
+        subtitle: `Bass case · ${clue.where}`,
+        targetDeg: clue.targetDeg,
+        onSolve: (deg) => {
+          state.bearings[clue.id] = deg;
+          done();
+        },
+      });
+    } else if (clue.task === "scope") {
+      tasks.openSlider({
+        title: "Starlight Observatory Scope",
+        subtitle: "Arp case · Match the moving east-bound pulse",
+        kind: "scope", target: 58, tolerance: 6, labelText: "Receiver frequency",
+        onSolve: done,
+      });
+    } else if (clue.task === "shutter") {
+      tasks.openSignalChoice({
+        title: "Rookery Weather Lamp",
+        subtitle: "Arp case · Filter the dual-band signal",
+        visual: "shutter",
+        prompt: "Toggle the optical filters above. What is riding the lamp?",
+        options: [
+          { value: "dual", label: "Two signals (Amber + Cyan)" },
+          { value: "amber", label: "Only bus timing" },
+          { value: "static", label: "Random weather static" },
+        ],
+        answer: "dual",
+        hintWrong: "Try both Amber filter and Cyan filter to separate each wave.",
+        onSolve: done,
+      });
+    } else if (clue.task === "telescope") {
+      tasks.openSignalChoice({
+        title: "Ironcrag Lookout Telescope",
+        subtitle: "Brass case · Count the cutter's flash code",
+        visual: "telescope",
+        prompt: "Watch the amber cutter at West Cargo Pier. Which signal is it sending?",
+        options: [
+          { value: "3short", label: "Three short flashes" },
+          { value: "2long", label: "Two long flashes" },
+          { value: "steady", label: "Steady lamp" },
+        ],
+        answer: "3short",
+        hintWrong: "Watch one full cycle—count each quick blink before the pause.",
+        onSolve: done,
+      });
+    } else if (clue.task === "harbor-light") {
+      tasks.openSignalChoice({
+        title: "South Pine Bluffs Watch",
+        subtitle: "Brass case · Read the cargo ship reply",
+        visual: "harbor-light",
+        prompt: "Watch the cyan reply east of West Lantern Atoll. What answered the cutter?",
+        options: [
+          { value: "2long", label: "Two long flashes" },
+          { value: "3short", label: "Three short flashes" },
+          { value: "strobe", label: "Rapid strobe" },
+        ],
+        answer: "2long",
+        hintWrong: "Compare how long each cyan pulse stays lit before going dark.",
+        onSolve: done,
+      });
+    } else if (clue.task === "foghorn") {
+      tasks.openSignalChoice({
+        title: "Shell Arcade Foghorn Tape",
+        subtitle: "Brass case · Match the cutter's blast code",
+        visual: "foghorn",
+        prompt: "Compare the three recordings with Ranger Pike's three-short-flash code.",
+        options: [
+          { value: "recA", label: "Rec A (long · short · long)" },
+          { value: "recB", label: "Rec B (short · short · short)" },
+          { value: "recC", label: "Rec C (long · long)" },
+        ],
+        answer: "recB",
+        hintWrong: "Match three short blasts to the cutter's three short flashes.",
+        onSolve: done,
+      });
+    } else if (clue.task === "fizz-chart") {
+      tasks.openSignalChoice({
+        title: "Captain Fizz's Channel Chart",
+        subtitle: "Brass case · Deep-draft cargo tow",
+        visual: "harbor-light",
+        prompt: "Fizz grins: 'Only one side of West Lantern Atoll lets a cargo ship take a tow without scraping keel. Which lane?'",
+        options: [
+          { value: "east", label: "East channel (deep)" },
+          { value: "west", label: "West shoals" },
+          { value: "north", label: "North sandbar" },
+        ],
+        answer: "east",
+        hintWrong: "Think back to where the cargo ship's cyan reply came from.",
+        onSolve: done,
+      });
+    } else {
+      mode = "roam";
+      done();
+    }
   }
   function portraitIdFor(speaker) {
     const s = String(speaker || "").toUpperCase();
@@ -1029,16 +1175,16 @@
       cell.style.setProperty("--stem-c", d.color);
       const btn = document.createElement("button");
       btn.type = "button"; btn.className = "stem-slot"; btn.dataset.stem = d.stem;
-      btn.innerHTML = `<span class="slot-top"><i>${d.index + 1}</i><span class="slot-rank"></span></span><span class="slot-name">${d.label}</span><span class="slot-vu"></span>`;
+      btn.innerHTML = `<span class="vinyl-disc" aria-hidden="true"><span class="vinyl-label">${d.index + 1}</span></span><span class="slot-rank"></span><span class="slot-name">${d.label}</span>`;
       btn.addEventListener("click", () => toggleStem(d.stem));
       const tapeBtn = document.createElement("button");
       tapeBtn.type = "button"; tapeBtn.className = "tape-slot"; tapeBtn.dataset.tape = d.stem;
-      tapeBtn.innerHTML = `<span class="tape-reels" aria-hidden="true"></span><span class="tape-label">—</span>`;
+      tapeBtn.innerHTML = `<span class="tape-strip"><span class="tape-label">—</span></span><span class="tape-reels" aria-hidden="true"></span>`;
       tapeBtn.addEventListener("click", () => toggleTape(d.stem));
       cell.append(btn, tapeBtn);
       rack.appendChild(cell);
       stemSlotRefs.push({
-        btn, stem: d.stem, rankEl: btn.querySelector(".slot-rank"), vuEl: btn.querySelector(".slot-vu"), lastScale: -1,
+        btn, stem: d.stem, rankEl: btn.querySelector(".slot-rank"), lastScale: -1,
         tape: ft, tapeBtn, tapeLabel: tapeBtn.querySelector(".tape-label"),
       });
     }
@@ -1107,9 +1253,12 @@
       const unlocked = !!state.captured[ref.stem], muted = !!state.mutedStems[ref.stem];
       ref.btn.disabled = !unlocked;
       ref.btn.classList.toggle("unlocked", unlocked);
+      ref.btn.classList.toggle("captured", unlocked);
       ref.btn.classList.toggle("active", unlocked && !muted);
+      ref.btn.classList.toggle("live", unlocked && !muted);
       ref.btn.classList.toggle("muted", unlocked && muted);
-      ref.rankEl.textContent = unlocked ? (muted ? "OFF" : (state.ranks[ref.stem] || "ON")) : "—";
+      if (!unlocked || muted) ref.btn.style.setProperty("--vu", "0");
+      ref.rankEl.textContent = unlocked ? (muted ? "OFF" : (state.ranks[ref.stem] || "ON")) : "";
 
       const ft = ref.tape;
       const hasTape = !!(ft && state.tapes[ft.id]);
@@ -1236,16 +1385,20 @@
     return (id === "ferry-needle" && stage === 0) || (id === "ferry-lantern" && stage === 1);
   }
 
+  const INNER_SUBWAY_IDS = new Set(["sub-nw", "sub-n", "sub-ne", "sub-se", "sub-sw"]);
+
   function openTransit(origin, service) {
     if (!state.visitedStops[origin.id]) { state.visitedStops[origin.id] = true; saveState(); }
     const dialog = $("transit-dialog");
     const allStops = service === "ferry" ? FERRY_STOPS : SUBWAY_PORTALS;
+    const hubLive = service === "subway" && isRelayPowered("drums") && INNER_SUBWAY_IDS.has(origin.id);
     const stops = allStops.filter((stop) => stop.id !== origin.id && (state.visitedStops[stop.id] ||
+      (hubLive && INNER_SUBWAY_IDS.has(stop.id)) ||
       (service === "ferry" && ((origin.id === "ferry-east" && leadFerryAvailable(stop.id)) ||
         (stop.id === "ferry-east" && leadFerryAvailable(origin.id))))));
     $("transit-title").textContent = service === "ferry" ? "Harbor ferry" : "Subway";
     $("transit-location").textContent = stops.length
-      ? `From ${origin.name}. Select a stop.`
+      ? `From ${origin.name}.${hubLive ? " Downtown loop linked by Relay 01!" : " Select a stop."}`
       : `From ${origin.name}. No other stops discovered yet — explore to unlock fast travel!`;
     const list = $("transit-stops");
     list.replaceChildren();
@@ -1496,9 +1649,11 @@
     $("annex-leave").hidden = !annex;
     $("chamber-strikes").hidden = annex;
     $("chamber-strikes").textContent = hardMode ? "STRIKE 3/3!" : `STRIKES ${state.arrests}/3`;
-    $("chamber-sub").textContent = annex ? "North Highlands · Records entrance" : lostRelay
-      ? `Caught by ${caughtDef.name} · Strike 3! ${lostRelay.label} was unplugged!`
-      : `Caught by ${caughtDef.name} · Dead Air Holding · Slip out the east airlock`;
+    $("chamber-sub").textContent = annex
+      ? `North Highlands · Stage ${chamberRun.stage}/${chamberRun.totalStages}`
+      : lostRelay
+      ? `Caught by ${caughtDef.name} · Strike 3! ${lostRelay.label} unplugged! · Stage ${chamberRun.stage}/${chamberRun.totalStages}`
+      : `Caught by ${caughtDef.name} · Stage ${chamberRun.stage}/${chamberRun.totalStages} · Slip out the east airlock`;
     $("chamber-status").textContent = annex ? "Take the access card from the north alcove. Reach the east door." : lostRelay
       ? `3rd arrest knocked ${lostRelay.label} to standby. Escape & re-tune it!`
       : "Hide behind foam wedges. Knock [E] to lure guards, reach EXIT →.";
@@ -1616,6 +1771,20 @@
       } else {
         audio.fx("jam");
         showDialogue("INSPECTOR MUTE", `${Math.round(acc * 100)}% coherence does not meet municipal standards. The Spire remains silent.`, "mute");
+      }
+      return;
+    }
+    if (d.stem === "dancefloor") {
+      if (passed) {
+        const pct = Math.round(acc * 100);
+        const prev = state.challengeBest.dancefloor || 0;
+        if (pct > prev) { state.challengeBest.dancefloor = pct; saveState(); }
+        audio.fx("broadcast");
+        burstSparks(DANCEFLOOR.x + DANCEFLOOR.w / 2, DANCEFLOOR.y + DANCEFLOOR.h / 2, "#ff85bc", 40);
+        showDialogue("DJ STATIC", `Encore marathon cleared · ${r} (${pct}%)! Best combo ${bestCombo}. Skyline Dancefloor is officially yours!`, "dj");
+      } else {
+        audio.fx("jam");
+        showToast(`Dancefloor mix ended at ${Math.round(acc * 100)}% (need 72%). Step back on the floor to run it again!`, 3.6);
       }
       return;
     }
@@ -2006,6 +2175,9 @@
     } else if (step.kind === "car-race") {
       previousCar = { ...playerCar };
       placeLoanCar(challenges.carLaunch);
+    } else if (step.kind === "bus") {
+      previousCar = { ...playerCar };
+      placeLoanCar(challenges.busLaunch);
     } else {
       placeChallengePlayer(step);
     }
@@ -2035,6 +2207,7 @@
     if (challenge.kind === "harbor") placeLoanBoat(challenges.launch);
     else if (challenge.kind === "boat-race") placeLoanBoat(challenges.boatRaceLaunch);
     else if (challenge.kind === "car-race") placeLoanCar(challenges.carLaunch);
+    else if (challenge.kind === "bus") placeLoanCar(challenges.busLaunch);
     else placeChallengePlayer(entry.step);
     resetChallengeHud();
   }
@@ -2059,11 +2232,11 @@
         vehicle = null;
         placeChallengePlayer(step);
       }
-    } else if (run.kind === "car-race") {
+    } else if (run.kind === "car-race" || run.kind === "bus") {
       Object.assign(playerCar, previousCar);
       previousCar = null;
       vehicle = null;
-      placeChallengePlayer(completed && isQuestStep ? { x: tubeCrate.x, y: tubeCrate.y - 46 } : step);
+      placeChallengePlayer(completed && isQuestStep && run.kind === "car-race" ? { x: tubeCrate.x, y: tubeCrate.y - 46 } : step);
     } else if (!completed) {
       placeChallengePlayer(step);
     }
@@ -2107,23 +2280,26 @@
     const run = challenge;
     let count, tip, meter;
     if (run.kind === "bus") {
-      count = `${run.recorded.size}/${challenges.stopCount} signals`;
+      count = run.countdown > 0 ? `Starts in ${Math.ceil(run.countdown)}`
+        : `${run.recorded.size}/${challenges.stopCount} signals · ${Math.ceil(run.timeLeft ?? 58)} s`;
       const next = challenges.target(run);
       const band = challenges.busBands[run.band];
       const bandLabel = `Band: ${band} [F]`;
       if ($("bus-band").textContent !== bandLabel) $("bus-band").textContent = bandLabel;
-      const stop = run.bus;
-      if (stop.stop && !run.recorded.has(stop.stop)) {
-        const seconds = Math.ceil(stop.secondsLeft);
-        const signalBand = challenges.busBands[stop.band];
-        tip = !stop.fragment ? "Dispatch Test sends a dummy signal. Go to the next marked stop."
-          : stop.scanning ? `${stop.stop} · Scanner active. Wait for it to pass.`
-          : run.lock > 0 ? `Recording ${stop.fragment}. Stay inside the ring.`
-          : `${stop.stop} · Select ${signalBand}. Enter the ring. ${seconds} s left.`;
+      if (run.countdown > 0) {
+        tip = "Draft beside the speeding Night Bus! Dodge jammer cones and match bands with [F].";
+      } else if (next) {
+        const need = challenges.busBands[next.band];
+        tip = run.syncCd > 0
+          ? `Signal locked! Stay with the bus — next uplink in ${run.syncCd.toFixed(1)} s (${need} [F]).`
+          : run.wrongBand
+          ? `Wrong band! Press [F] for ${need} to lock ${next.symbol} ${next.fragment}.`
+          : run.lock > 0 ? `Locking ${next.symbol} ${next.fragment} — hold alongside the bus!`
+          : `Catch the bus on ${need} band [F] for ${next.symbol} ${next.fragment}.`;
       } else {
-        tip = `Go to ${next.stop}. Prepare the ${challenges.busBands[next.band]} band.`;
+        tip = "All four signals captured!";
       }
-      meter = Math.round(challenges.lockProgress(run) * 20) / 20;
+      meter = run.countdown > 0 ? 0 : Math.round(challenges.lockProgress(run) * 20) / 20;
     } else if (run.kind === "car-race" || run.kind === "boat-race") {
       const total = run.kind === "car-race" ? challenges.carGateCount : challenges.boatRaceGateCount;
       const mine = challenges.progress(run, player);
@@ -2193,10 +2369,30 @@
     }
     if (event?.failed) {
       audio.fx("miss");
-      finishChallenge(false, `${event.rivalName} beat you to the drop! Press E at the marker for a rematch.`);
+      const msg = event.timeout
+        ? "The Night Bus escaped into the tunnel! Press E at the marker to retry the sprint."
+        : `${event.rivalName} beat you to the drop! Press E at the marker for a rematch.`;
+      finishChallenge(false, msg);
       return;
     }
-    if (event) {
+    if (event?.hazard) {
+      if (challenge.kind === "car-race" || challenge.kind === "bus") {
+        playerCar.speed *= 0.42;
+        camShake = Math.max(camShake, 0.5);
+        audio.fx("bump");
+        burstSparks(event.hazard.x, event.hazard.y, "#ffbd59", 14);
+        challengeEvent.textContent = "Jammer hit! Speed dropped.";
+      } else {
+        playerBoat.speed *= 0.45;
+        camShake = Math.max(camShake, 0.42);
+        audio.fx("bump");
+        wakes.push({ x: event.hazard.x, y: event.hazard.y, r: 18, life: 0.65, max: 0.65 });
+        challengeEvent.textContent = "Caught in SIREN-4's wake!";
+      }
+      challengeEvent.hidden = false;
+      challenge.eventUntil = challenge.elapsed + 1.1;
+    }
+    if (event && typeof event.x === "number") {
       const color = challenge.kind === "bus" ? challenges.busColor
         : challenge.kind === "car-race" ? challenges.carRaceColor
         : challenge.kind === "boat-race" ? challenges.boatRaceColor
@@ -2356,6 +2552,13 @@
         return { type: "door", target: entrance, key: "E", text: "Enter Far Lantern Signal House" };
       }
     }
+    // Skyline Dancefloor: shut down by the Bureau pre-finale, 12-bar marathon minigame post-finale!
+    if (DANCEFLOOR && Math.hypot(player.x - (DANCEFLOOR.x + DANCEFLOOR.w / 2), player.y - (DANCEFLOOR.y + DANCEFLOOR.h / 2)) < 145) {
+      return {
+        type: "dancefloor", target: DANCEFLOOR, key: "E",
+        text: state.broadcasted ? "Dancefloor Marathon · 12-bar Mix" : "Skyline Dancefloor (Closed by Bureau)",
+      };
+    }
     // Discoverable outer-world landmark beacons
     if (LANDMARKS) {
       for (const lm of LANDMARKS) {
@@ -2440,6 +2643,10 @@
         if (hits.length) {
           return { type: "npc", target: n, key: "E", text: hits[0].step.prompt };
         }
+        const iClue = interviewClueForNpc(n.name);
+        if (iClue) {
+          return { type: "npc", target: n, key: "E", text: iClue.prompt };
+        }
         const ownQ = questForNpc(n.name);
         const promptLabel = (ownQ && (state.quests[ownQ.stem] || "idle") === "idle")
           ? `Quest: ${n.name} (${ownQ.stem.toUpperCase()})`
@@ -2492,7 +2699,7 @@
       const { step } = nearby.target;
       placeLoanBoat(step.kind === "boat-race" ? challenges.boatRaceLaunch : challenges.launch);
     } else if (nearby.type === "evidence") {
-      collectClue(nearby.target);
+      runClueTask(nearby.target);
     } else if (nearby.type === "tubeCrate") {
       state.tubeAtFinish = false;
       advanceQuest(tubeRace.quest, tubeCrate.x, tubeCrate.y);
@@ -2607,8 +2814,21 @@
         return;
       }
       if (step.evidenceId) state.evidence[step.evidenceId] = true;
+      if (quest.stem === "drums" && step.type === "switch") {
+        keys.clear();
+        mode = "task";
+        tasks.openKeypad({
+          title: "Ticket Hall Breaker",
+          subtitle: "Relay 01 override · Enter the code from Railbird's receipt",
+          code: "0412",
+          onSolve: () => {
+            advanceQuest(quest, step.x, step.y);
+            powerOnRelay(quest);
+          },
+        });
+        return;
+      }
       advanceQuest(quest, step.x, step.y);
-      if (nearby.target.quest.stem === "drums" && nearby.target.step.type === "switch") powerOnRelay(nearby.target.quest);
     } else if (nearby.type === "outdoorStep") {
       advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
     } else if (nearby.type === "powerup") {
@@ -2645,12 +2865,22 @@
             showToast(`Talk to ${n.name} again to start the ${ownQ.stem.toUpperCase()} relay quest!`, 3.2);
           }
         }
+      } else if (interviewClueForNpc(n.name)) {
+        runClueTask(interviewClueForNpc(n.name));
       } else if (ownQ && (state.quests[ownQ.stem] || "idle") === "idle") {
         audio.fx("toggle");
         beginQuest(ownQ);
       } else {
         audio.fx("toggle");
         speakActor(n);
+      }
+    } else if (nearby.type === "dancefloor") {
+      if (!state.broadcasted) {
+        audio.fx("jam");
+        showDialogue("Skyline Dancefloor", "Shut down under Dead Air Bureau Statute 00-Q. Bring all six relays back on air to reopen the terrace dancefloor!", "archive");
+      } else {
+        beginTuning();
+        tuner.startMarathon();
       }
     } else if (nearby.type === "cat") {
       catPurr = 1.8; audio.fx("cat");
@@ -3154,6 +3384,12 @@
       if (res.gotGear) {
         audio.fx("item");
         $("chamber-status").textContent = annexRun ? "Access card collected. Reach the east door." : "Headphones recovered. Reach the east exit.";
+      } else if (res.stageClear) {
+        audio.fx("door");
+        $("chamber-sub").textContent = annexRun
+          ? `North Highlands · Stage ${chamberRun.stage}/${chamberRun.totalStages}`
+          : `Dead Air Holding · Stage ${chamberRun.stage}/${chamberRun.totalStages} · Slip out the east airlock`;
+        $("chamber-status").textContent = `Airlock cleared! Entering Stage ${chamberRun.stage}/${chamberRun.totalStages} — new layout ahead!`;
       } else if (res.caught) {
         audio.fx("jam");
         $("chamber-status").textContent = "Spotted! Back behind the foam wedges—try knocking [E] to lure them!";
@@ -3204,7 +3440,7 @@
 
     for (const ref of stemSlotRefs) {
       const val = Math.round(Math.max(0, Math.min(1, audio.stemMeters[ref.stem] * (audio.stemLevels[ref.stem] || 0))) * 100) / 100;
-      if (val !== ref.lastScale) { ref.lastScale = val; ref.vuEl.style.transform = `scaleX(${val})`; }
+      if (val !== ref.lastScale) { ref.lastScale = val; ref.btn.style.setProperty("--vu", String(val)); }
     }
 
     // Drive Finale Build & Drop choreography strictly on the Web Audio clock!
@@ -3439,22 +3675,39 @@
       ctx.restore();
     }
 
-    // Live 120 BPM Skyline Equalizer Dancefloor on North Highlands Terrace!
+    // Skyline Equalizer Dancefloor: shut down under Bureau tape pre-finale, live 120 BPM LED floor post-finale!
     if (DANCEFLOOR && maxX > DANCEFLOOR.x && minX < DANCEFLOOR.x + DANCEFLOOR.w && maxY > DANCEFLOOR.y && minY < DANCEFLOOR.y + DANCEFLOOR.h) {
       const dfCols = 9, dfRows = 5, tw = DANCEFLOOR.w / dfCols, th = DANCEFLOOR.h / dfRows;
       const palette = ["#ff85bc", "#91e9ed", "#d4ee91", "#ffd166", "#91adff"];
-      const beatIdx = beatActive && !reduceMotion ? Math.floor(audio.clockInfo().beat * 2) : 0;
+      const openFloor = !!state.broadcasted;
+      const beatIdx = openFloor && beatActive && !reduceMotion ? Math.floor(audio.clockInfo().beat * 2) : 0;
       ctx.fillStyle = "#110d20"; ctx.fillRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
       for (let r = 0; r < dfRows; r++) {
         for (let c = 0; c < dfCols; c++) {
-          const lit = beatActive && (((r + c + beatIdx) % 3 === 0) || (kick > 0.45 && (r * dfCols + c) % 4 === 0));
-          ctx.fillStyle = lit ? palette[(c + r + beatIdx) % palette.length] : "#1d1834";
-          ctx.globalAlpha = lit ? (0.45 + kick * 0.4) : 0.72;
+          const lit = openFloor && (((r + c + beatIdx) % 3 === 0) || (kick > 0.45 && (r * dfCols + c) % 4 === 0));
+          ctx.fillStyle = lit ? palette[(c + r + beatIdx) % palette.length] : openFloor ? "#1d1834" : "#181524";
+          ctx.globalAlpha = lit ? (0.48 + kick * 0.4) : 0.8;
           ctx.fillRect(DANCEFLOOR.x + c * tw + 2, DANCEFLOOR.y + r * th + 2, tw - 4, th - 4);
         }
       }
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = "#ff85bc"; ctx.lineWidth = 2; ctx.strokeRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
+      if (!openFloor) {
+        // Bureau caution X-tape & CLOSED sign
+        ctx.save();
+        ctx.strokeStyle = "#ffbd59"; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(DANCEFLOOR.x + 8, DANCEFLOOR.y + 8); ctx.lineTo(DANCEFLOOR.x + DANCEFLOOR.w - 8, DANCEFLOOR.y + DANCEFLOOR.h - 8);
+        ctx.moveTo(DANCEFLOOR.x + DANCEFLOOR.w - 8, DANCEFLOOR.y + 8); ctx.lineTo(DANCEFLOOR.x + 8, DANCEFLOOR.y + DANCEFLOOR.h - 8);
+        ctx.stroke();
+        ctx.strokeStyle = "#191322"; ctx.lineWidth = 3; ctx.setLineDash([12, 12]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#1a1324"; ctx.fillRect(DANCEFLOOR.x + 48, DANCEFLOOR.y + 66, DANCEFLOOR.w - 96, 36);
+        ctx.strokeStyle = "#ffbd59"; ctx.lineWidth = 2; ctx.strokeRect(DANCEFLOOR.x + 48, DANCEFLOOR.y + 66, DANCEFLOOR.w - 96, 36);
+        ctx.fillStyle = "#ffbd59"; ctx.font = "700 11px 'Fredoka', ui-rounded, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("SHUT DOWN · BUREAU ORDER", DANCEFLOOR.x + DANCEFLOOR.w / 2, DANCEFLOOR.y + 88);
+        ctx.restore();
+      }
+      ctx.strokeStyle = openFloor ? "#ff85bc" : "#ffbd59"; ctx.lineWidth = 2.5;
+      ctx.strokeRect(DANCEFLOOR.x - 4, DANCEFLOOR.y - 4, DANCEFLOOR.w + 8, DANCEFLOOR.h + 8);
     }
 
     for (const stop of FERRY_STOPS) {
@@ -4746,18 +4999,21 @@
   }
 
   function drawWestCargoShips(minX, maxX, minY, maxY) {
+    // 3 large ocean container freighters prominently docked around West Cargo Pier!
     const ships = [
-      { x: 650, y: 4405, angle: 0, bounds: [578, 722, 4279, 4531] },
-      { x: 870, y: 4610, angle: Math.PI / 2, bounds: [744, 996, 4538, 4682] },
+      { x: 615, y: 4510, angle: 0, w: 176, h: 328, bounds: [515, 715, 4330, 4690] },
+      { x: 1185, y: 4505, angle: 0, w: 184, h: 344, bounds: [1080, 1290, 4320, 4690] },
+      { x: 1475, y: 4655, angle: Math.PI / 2, w: 168, h: 312, bounds: [1305, 1645, 4560, 4750] },
     ];
     const moorings = [
-      [[780, 4345, 718, 4365], [780, 4465, 718, 4445]],
-      [[800, 4505, 800, 4538], [970, 4505, 940, 4538]],
+      [[780, 4360, 690, 4395], [780, 4490, 690, 4565]],
+      [[1000, 4360, 1106, 4395], [1000, 4490, 1106, 4565]],
+      [[1360, 4305, 1360, 4575], [1560, 4325, 1560, 4575]],
     ];
     for (let i = 0; i < ships.length; i++) {
       const ship = ships[i];
       const [left, right, top, bottom] = ship.bounds;
-      if (right < minX - 24 || left > maxX + 24 || bottom < minY - 24 || top > maxY + 24) continue;
+      if (right < minX - 30 || left > maxX + 30 || bottom < minY - 30 || top > maxY + 30) continue;
       for (const [x1, y1, x2, y2] of moorings[i]) {
         ctx.strokeStyle = "#1a1625"; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo((x1 + x2) / 2, (y1 + y2) / 2 + 4); ctx.lineTo(x2, y2); ctx.stroke();
@@ -4766,8 +5022,13 @@
         ctx.fillStyle = "#f0d19a"; ctx.fillRect(x1 - 3, y1 - 3, 6, 6);
       }
       ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.angle);
-      ctx.globalAlpha = 0.2; ctx.fillStyle = "#071423"; ctx.beginPath(); ctx.ellipse(4, 5, 79, 135, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1; ctx.drawImage(CityArt.cargoShip(), -72, -126, 144, 252); ctx.restore();
+      ctx.strokeStyle = "rgba(184, 244, 255, 0.25)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, ship.w * 0.52, ship.h * 0.51, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.24; ctx.fillStyle = "#071423";
+      ctx.beginPath(); ctx.ellipse(5, 6, ship.w * 0.53, ship.h * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.drawImage(CityArt.cargoShip(), -ship.w / 2, -ship.h / 2, ship.w, ship.h);
+      ctx.restore();
     }
   }
 
@@ -5166,7 +5427,6 @@
     const g = board.getContext("2d");
     const x = (point) => 36 + (point.x + 1000) / 25;
     const y = (point) => 35 + point.y / 40;
-    const source = investigation.deduction.options.find((option) => option.label === investigation.deduction.answer);
     g.fillStyle = "#162334";
     g.fillRect(0, 0, board.width, board.height);
     g.strokeStyle = "#2d4052"; g.lineWidth = 1;
@@ -5178,15 +5438,24 @@
     }
     g.font = "700 13px sans-serif";
     g.textAlign = "center";
+    // Plot each player-recorded compass ray straight across the chart (no answer spoiler!).
     for (const clue of investigation.clues.filter((item) => item.bearing)) {
+      const deg = Number.isFinite(state.bearings[clue.id]) ? state.bearings[clue.id] : clue.targetDeg;
+      const rad = deg * Math.PI / 180;
+      const vx = Math.cos(rad) / 25, vy = Math.sin(rad) / 40;
+      const len = Math.hypot(vx, vy) || 1;
+      const sx = x(clue), sy = y(clue);
       g.strokeStyle = "#9be2e4"; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x(clue), y(clue));
-      g.lineTo(x(source) + (x(source) - x(clue)) * 0.14, y(source) + (y(source) - y(clue)) * 0.14); g.stroke();
+      g.beginPath(); g.moveTo(sx, sy);
+      g.lineTo(sx + (vx / len) * 800, sy + (vy / len) * 800);
+      g.stroke();
       g.fillStyle = "#9be2e4";
-      g.beginPath(); g.arc(x(clue), y(clue), 4, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(sx, sy, 4.5, 0, Math.PI * 2); g.fill();
+      g.fillText(`${Math.round(deg)}°`, sx, sy - 10);
     }
     for (const option of investigation.deduction.options) {
       g.strokeStyle = "#ffd49a";
+      g.lineWidth = 1.8;
       g.beginPath(); g.arc(x(option), y(option), 8, 0, Math.PI * 2); g.stroke();
       g.fillStyle = "#ffd49a"; g.textAlign = x(option) > board.width - 75 ? "right" : "center";
       g.fillText(option.label, x(option), y(option) + 24);
@@ -5203,14 +5472,19 @@
 
   function renderRelayCase(quest) {
     const investigation = quest.steps[0];
+    $("relay-case").querySelectorAll(".salvage-gauges").forEach((n) => n.remove());
+    const reqTotal = coreClues(quest).length;
     const count = clueCount(quest);
-    const ready = count === investigation.clues.length;
+    const optCount = optionalClueCount(quest);
+    const ready = count >= reqTotal;
     if (ready && !investigation.deduction && !investigation.mirrors && activeStep(quest)?.step === investigation) {
       advanceQuest(quest, null, null, true);
       refreshAtlasDestinations();
     }
     $("case-title").textContent = investigation.title || "The Missing Vintage Tube";
-    $("case-clue-count").textContent = `${count}/${investigation.clues.length} pieces of evidence`;
+    $("case-clue-count").textContent = optCount
+      ? `${count}/${reqTotal} core · +${optCount} optional`
+      : `${count}/${reqTotal} pieces of evidence`;
     $("case-evidence").replaceChildren(...investigation.clues.map((clue) => {
       const found = clueFound(clue);
       const card = document.createElement("li");
@@ -5218,7 +5492,8 @@
       const place = document.createElement("small");
       const details = document.createElement("p");
       card.dataset.found = String(found);
-      title.textContent = found ? clue.label : "Search for evidence";
+      if (clue.optional) card.dataset.optional = "true";
+      title.textContent = found ? clue.label : (clue.optional ? "Optional lead" : "Search for evidence");
       place.textContent = clue.where;
       details.textContent = found ? clue.note : clue.prompt + ".";
       card.append(title, place, details);
@@ -5266,29 +5541,59 @@
     if (deduction) {
       if (!deduction.title) drawBearings(investigation);
       for (const option of deduction.options) addCaseAction(option.label, () => {
-        if (option.label !== deduction.answer) {
-          $("case-feedback").textContent = deduction.title ? "That stop does not match both records. Check the log and the press notes."
-            : "The three bearings do not meet there. Check their intersection.";
+        if (performance.now() < deductionCooldownUntil) {
+          const left = Math.ceil((deductionCooldownUntil - performance.now()) / 1000);
+          $("case-feedback").textContent = `Re-check the evidence before guessing again (${left}s).`;
           return;
         }
+        if (option.label !== deduction.answer) {
+          deductionCooldownUntil = performance.now() + 4000;
+          $("case-feedback").textContent = deduction.title
+            ? "Mismatch: neither the night ferry log nor the press notes point there. Re-read both cards (4s cooldown)."
+            : `Not ${option.label}: follow the plotted compass rays from all three listening posts (4s cooldown).`;
+          return;
+        }
+        deductionCooldownUntil = 0;
         advanceQuest(quest, null, null, true);
         refreshAtlasDestinations();
         renderRelayCase(quest);
       });
     }
     if (salvage) {
+      const gaugeBar = document.createElement("div");
+      gaugeBar.className = "salvage-gauges";
+      salvage.forEach((stepName, i) => {
+        const pill = document.createElement("span");
+        pill.className = "salvage-pill";
+        const ok = i < salvageInput.length;
+        pill.dataset.ok = String(ok);
+        pill.textContent = ok ? `${stepName} ✓` : `${stepName} · LOCKED`;
+        gaugeBar.append(pill);
+      });
+      $("case-actions").before(gaugeBar);
       for (const control of step.controls) addCaseAction(control, () => {
         if (control !== salvage[salvageInput.length]) {
           salvageInput = [];
-          $("case-feedback").textContent = "The float reset. Check the diagram and start again.";
+          gaugeBar.querySelectorAll(".salvage-pill").forEach((el, i) => {
+            el.dataset.ok = "false"; el.textContent = `${salvage[i]} · LOCKED`;
+          });
+          $("case-feedback").textContent = state.evidence["bass-dispatch"]
+            ? "Float reset — check East Breakwater's diagram (Vent → Clamp → Winch)."
+            : "Float reset — bleed Pressure (Vent) before releasing Clamp and Winch.";
           return;
         }
         salvageInput.push(control);
+        const pills = gaugeBar.querySelectorAll(".salvage-pill");
+        if (pills[salvageInput.length - 1]) {
+          pills[salvageInput.length - 1].dataset.ok = "true";
+          pills[salvageInput.length - 1].textContent = `${control} ✓`;
+        }
         if (salvageInput.length < salvage.length) {
           $("case-feedback").textContent = `${salvageInput.join(" · ")} · ${salvageInput.length}/${salvage.length}`;
           return;
         }
         openSalvage = false;
+        gaugeBar.remove();
         advanceQuest(quest, player.x, player.y, true);
         refreshAtlasDestinations();
         renderRelayCase(quest);
@@ -5331,7 +5636,7 @@
     for (const control of step.controls) addCaseAction(control, () => {
       if (control !== step.sequence[decoderInput.length]) {
         decoderInput = [];
-        $("case-feedback").textContent = "The key does not match. Check the receiver log and try again.";
+        $("case-feedback").textContent = "The key does not match. Check the bus symbol order (● → ◆ → ✦ → ▣) and try again.";
         return;
       }
       decoderInput.push(control);
@@ -5761,7 +6066,7 @@
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    if (mode === "arcade") return;
+    if (mode === "arcade" || mode === "task") return;
     if (mode === "chamber") {
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "escape") { e.preventDefault(); if (annexRun) leaveAnnex(); return; }

@@ -694,6 +694,25 @@
         g.strokeStyle = "#f0d3a1"; g.lineWidth = 3;
         g.strokeRect(walk.x, walk.y, walk.w, walk.h);
       }
+      // Four smaller alpine ponds scattered across the NW Mirror Lake district
+      for (const tarn of (terrain.subLakes || [])) {
+        if (x0 + CHUNK < tarn.x - tarn.rx - 40 || x0 > tarn.x + tarn.rx + 40 || y0 + CHUNK < tarn.y - tarn.ry - 40 || y0 > tarn.y + tarn.ry + 40) continue;
+        tracePoly(g, tarn.rim); g.fillStyle = "#b9b09c"; g.fill();
+        tracePoly(g, tarn.water.points); g.fillStyle = "#4fb4ca"; g.fill();
+        g.save(); g.clip();
+        tracePoly(g, tarn.deep); g.fillStyle = "#1d6e87"; g.fill();
+        for (let i = 0; i < 9; i++) {
+          const ang = hash(i * 19 + tarn.x) * Math.PI * 2;
+          const dist = 0.25 + hash(i * 31 + tarn.y) * 0.52;
+          const lx = tarn.x + Math.cos(ang) * tarn.rx * dist;
+          const ly = tarn.y + Math.sin(ang) * tarn.ry * dist;
+          g.fillStyle = i % 3 === 0 ? "#8de6c566" : "#3a7d5c";
+          g.beginPath(); g.arc(lx, ly, i % 3 === 0 ? 7 : 5, 0.2, Math.PI * 1.9); g.fill();
+        }
+        g.restore();
+        tracePoly(g, tarn.water.points);
+        g.strokeStyle = "rgba(184, 240, 236, 0.55)"; g.lineWidth = 2.5; g.stroke();
+      }
 
       // Strokes keep bends and joined intersections consistent at every tile edge.
       const arterial = ROADS.filter((r) => r.x + r.w + 80 >= x0 && r.x - 80 <= x0 + CHUNK &&
@@ -729,19 +748,19 @@
         g.strokeStyle = "#e2cf8b53"; g.lineWidth = 2;
         g.setLineDash([17, 25]); g.stroke(); g.setLineDash([]);
       }
-      // Seamless interior asphalt intersection clearing preserving outer rounded L-corners!
+      // Seamless rounded-fillet asphalt clearing over intersections & smooth merges
       for (const j of streets.junctions) {
         const [x, y, w, h, n = true, s = true, wArm = true, eArm = true] = j;
         if (x + w < x0 || x - w > x0 + CHUNK || y + h < y0 || y - h > y0 + CHUNK) continue;
-        const r = Math.min(w, h) * 0.48;
+        const r = Math.min(w, h) * 0.5;
         const tl = (!n && !wArm) ? r : 0;
         const tr = (!n && !eArm) ? r : 0;
         const br = (!s && !eArm) ? r : 0;
         const bl = (!s && !wArm) ? r : 0;
-        const px = x - w / 2 + (wArm ? -6 : 1);
-        const py = y - h / 2 + (n ? -6 : 1);
-        const pw = w + (wArm ? 6 : -1) + (eArm ? 6 : -1);
-        const ph = h + (n ? 6 : -1) + (s ? 6 : -1);
+        const px = x - w / 2 + (wArm ? -10 : 0);
+        const py = y - h / 2 + (n ? -10 : 0);
+        const pw = w + (wArm ? 10 : 0) + (eArm ? 10 : 0);
+        const ph = h + (n ? 10 : 0) + (s ? 10 : 0);
         g.fillStyle = asphalt;
         g.beginPath();
         g.roundRect(px, py, pw, ph, [tl, tr, br, bl]);
@@ -751,7 +770,7 @@
       for (const pj of (streets.pathJunctions || [])) {
         if (pj.x + pj.r < x0 || pj.x - pj.r > x0 + CHUNK || pj.y + pj.r < y0 || pj.y - pj.r > y0 + CHUNK) continue;
         g.fillStyle = asphalt;
-        g.beginPath(); g.arc(pj.x, pj.y, pj.r * 0.82, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(pj.x, pj.y, pj.r * 0.92, 0, Math.PI * 2); g.fill();
       }
       // Cul-de-sac asphalt fills AFTER centerlines so zero curb ring or dash cuts across turnaround mouths!
       for (const end of streets.stops) {
@@ -806,7 +825,7 @@
           g.globalAlpha = 1;
         }
         g.restore();
-        g.strokeStyle = "rgba(249,240,219,0.24)"; g.lineWidth = 2;
+        g.strokeStyle = "rgba(249,240,219,0.12)"; g.lineWidth = 1.5;
         g.beginPath(); g.roundRect(p.x, p.y, p.w, p.h, round); g.stroke();
       }
 
@@ -1089,18 +1108,58 @@
           traceSaltpineOcean(g);
           g.strokeStyle = "rgba(86, 206, 208, 0.34)"; g.lineWidth = 76; g.stroke();
           g.strokeStyle = "#c2f2ee"; g.lineWidth = 28; g.stroke();
-          // Solid matte coastal-pine turf with soft feathered north edge into Ironcrag Foothills
+          // Solid matte coastal-pine turf with wide feathered north fade into Ironcrag Foothills
           tracePoly(g, spPoly);
-          const nGrad = g.createLinearGradient(0, 4040, 0, 4340);
+          const nGrad = g.createLinearGradient(0, 3920, 0, 4440);
           nGrad.addColorStop(0, "rgba(47, 71, 63, 0)");
           nGrad.addColorStop(1, "rgba(47, 71, 63, 1)");
           g.fillStyle = nGrad; g.fill();
           g.save(); g.clip();
           g.fillStyle = "#2f473f";
-          g.fillRect(sp.x - 10, 4338, sp.w + 40, sp.h + 100);
-          // Subtle thin sandy rim strictly along open-water east/south curves (never on Driftwood border!)
+          g.fillRect(sp.x - 10, 4438, sp.w + 40, sp.h + 100);
+          // Feathered turf-to-sand rim strictly along open-water east/south curves (never on Driftwood border!)
           traceSaltpineOcean(g);
-          g.strokeStyle = "#d9ba84"; g.lineWidth = 24; g.stroke();
+          g.strokeStyle = "rgba(155, 148, 102, 0.52)"; g.lineWidth = 42; g.stroke();
+          g.strokeStyle = "#d9ba84"; g.lineWidth = 22; g.stroke();
+          // Dramatic stepped coastal rock cliffs & lookout deck at South Pine Bluffs!
+          if (y0 + CHUNK > 7130 && y0 < 7520 && x0 < 560 && x0 + CHUNK > -1960) {
+            // Churning breaker shadow & surf line at base of the cliffs
+            g.fillStyle = "rgba(12, 20, 36, 0.52)";
+            g.fillRect(-1940, 7385, 2460, 56);
+            // Sea stacks poking out of the surf below the bluff
+            for (const [sx, sy, sr] of [[-1620, 7442, 24], [-1180, 7458, 18], [-640, 7452, 22], [-180, 7444, 16]]) {
+              g.fillStyle = "#c2f2ee66"; g.beginPath(); g.ellipse(sx, sy + 6, sr + 10, sr * 0.48, 0, 0, Math.PI * 2); g.fill();
+              g.fillStyle = "#3a4154"; g.beginPath(); g.ellipse(sx, sy, sr, sr * 0.62, 0, 0, Math.PI * 2); g.fill();
+              g.fillStyle = "#767f94"; g.beginPath(); g.ellipse(sx - 4, sy - 4, sr * 0.52, sr * 0.28, -0.2, 0, Math.PI * 2); g.fill();
+            }
+            // Layered coastal slate cliff terraces with vertical fracture cracks
+            const cliffTop = (bx) => 7300 + Math.sin(bx * 0.008) * 14 + Math.cos(bx * 0.021) * 7;
+            for (const [offY, h, col] of [[0, 26, "#858ea3"], [20, 38, "#596278"], [50, 48, "#394054"], [86, 34, "#232838"]]) {
+              g.fillStyle = col;
+              g.beginPath(); g.moveTo(-1940, cliffTop(-1940) + offY);
+              for (let bx = -1940; bx <= 500; bx += 40) g.lineTo(bx, cliffTop(bx) + offY);
+              g.lineTo(500, cliffTop(500) + offY + h);
+              for (let bx = 500; bx >= -1940; bx -= 40) g.lineTo(bx, cliffTop(bx) + offY + h);
+              g.closePath(); g.fill();
+            }
+            g.strokeStyle = "rgba(18, 20, 30, 0.55)"; g.lineWidth = 2;
+            for (let fx = -1880; fx < 460; fx += 68) {
+              const fy = cliffTop(fx);
+              g.beginPath(); g.moveTo(fx, fy + 8); g.lineTo(fx + ((fx % 3) - 1) * 8, fy + 92); g.stroke();
+            }
+            // Overhanging wild pine-grass lip right along top edge
+            for (let gx = -1920; gx < 470; gx += 46) {
+              g.fillStyle = gx % 92 === 0 ? "#4c7258" : "#355743";
+              g.beginPath(); g.ellipse(gx, cliffTop(gx) + 4, 28, 10, 0, 0, Math.PI * 2); g.fill();
+            }
+            // Timber scenic overlook deck + safety railing at South Pine Bluffs (-920, 7250)
+            g.fillStyle = "rgba(10,12,20,0.45)"; g.fillRect(-1070, 7222, 300, 96);
+            g.fillStyle = g.createPattern(this.patterns.wood, "repeat") || "#6b4c3b";
+            g.fillRect(-1076, 7216, 300, 94);
+            g.strokeStyle = "#f0d3a1"; g.lineWidth = 3; g.strokeRect(-1076, 7216, 300, 94);
+            g.fillStyle = "#d9c29c";
+            for (let rx = -1068; rx <= -784; rx += 32) g.fillRect(rx, 7304, 5, 10);
+          }
           g.restore();
           // Matte moss/pine tufts across Saltpine Reserve
           for (let i = 0; i < 120; i++) {

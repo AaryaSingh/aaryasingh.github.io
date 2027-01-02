@@ -110,6 +110,12 @@ window.createCityTerrain = function createCityTerrain({
     LAKE.islet.w * 0.52, LAKE.islet.h * 0.52, 5.4, 0.08, 32));
   const lakeBridge = { x: lakeWater.minX - 26, y: LAKE.bridgeY,
     w: lakeWater.maxX - lakeWater.minX + 52, h: LAKE.bridgeH };
+  const subLakes = (world.SUB_LAKES || []).map((t) => ({
+    ...t,
+    water: shape(organicEllipsePoly(t.x, t.y, t.rx, t.ry, t.seed || 2.3, 0.12, 32)),
+    rim: organicEllipsePoly(t.x, t.y, t.rx + 18, t.ry + 18, t.seed || 2.3, 0.12, 32),
+    deep: organicEllipsePoly(t.x, t.y, t.rx * 0.62, t.ry * 0.62, t.seed || 2.3, 0.1, 28),
+  }));
   // Sweeping organic coastline for Driftwood Cove extending far east & northeast into a sandy beach cape!
   const driftwoodKnots = [
     [194, 6620], [237, 6461], [320, 6335], [476, 6215], [665, 6091],
@@ -193,6 +199,7 @@ window.createCityTerrain = function createCityTerrain({
     if (contains(westIsthmus, x, y)) return true;
     if (y < maxShoreY && (y < maxShoreY - deepestCove || y < southShoreY(x))) {
       if (oceanAt(x, y)) return false;
+      if (subLakes.some((t) => contains(t.water, x, y))) return false;
       return !contains(lakeWater, x, y) || rectContains(lakeBridge, x, y) || contains(lakeIslet, x, y);
     }
     return decks.some((deck) => rectContains(deck, x, y)) || landShapes.some((land) => contains(land, x, y));
@@ -216,6 +223,9 @@ window.createCityTerrain = function createCityTerrain({
       } else {
         nudge(entity, lakeWater, radius, false);
       }
+    }
+    for (const t of subLakes) {
+      if (inBounds(entity.x, entity.y, t.water, radius)) nudge(entity, t.water, radius, false);
     }
     if (entity.y + radius < maxShoreY - deepestCove) return;
     const shore = southShoreY(entity.x);
@@ -270,6 +280,6 @@ window.createCityTerrain = function createCityTerrain({
 
   function inShape(geometry, x, y) { return contains(geometry, x, y); }
 
-  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, maxShoreY, shoreExtend: SHORE_EXTEND, eastBridge: EAST_BRIDGE, westIsthmus, saltpine: SALTPINE, saltpinePlaza: SALTPINE_PLAZA, westTrail, driftwoodHalo, driftwoodFoam, driftwoodTrail, lakeWater, lakeIslet, lakeBridge, islandShapes,
+  return { northBank, northWater, nearNorthWater, oceanAt, southBank, southWater, southShoreY, deepestCove, maxShoreY, shoreExtend: SHORE_EXTEND, eastBridge: EAST_BRIDGE, westIsthmus, saltpine: SALTPINE, saltpinePlaza: SALTPINE_PLAZA, westTrail, driftwoodHalo, driftwoodFoam, driftwoodTrail, lakeWater, lakeIslet, lakeBridge, subLakes, islandShapes,
     mountainFaceX, onDeck, constrainLand, resolveBoat, islandLanding, inShape };
 };

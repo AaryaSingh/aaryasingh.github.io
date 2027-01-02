@@ -16,6 +16,7 @@ window.CitySave = (() => {
       posters: {},
       exhibits: {},
       evidence: {},
+      bearings: {},
       harborInvestigations: true,
       arpInvestigation: true,
       leadInvestigation: true,
@@ -65,6 +66,7 @@ window.CitySave = (() => {
       if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
       if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
       if (!merged.evidence || typeof merged.evidence !== "object" || Array.isArray(merged.evidence)) merged.evidence = {};
+      if (!merged.bearings || typeof merged.bearings !== "object" || Array.isArray(merged.bearings)) merged.bearings = {};
       if (!merged.mutedTapes || typeof merged.mutedTapes !== "object") merged.mutedTapes = {};
       if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
       if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;

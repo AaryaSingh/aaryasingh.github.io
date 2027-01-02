@@ -174,7 +174,7 @@ window.CityLandscape = (() => {
 
   function tintMap(world, canalY) {
     if (tintCache.has(world)) return tintCache.get(world);
-    const step = 38, x0 = world.minX - 80, y0 = world.minY - 80;
+    const step = 28, x0 = world.minX - 80, y0 = world.minY - 80;
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil((world.w + 240 - x0) / step);
     canvas.height = Math.ceil((canalY + 240 - y0) / step);
@@ -184,13 +184,13 @@ window.CityLandscape = (() => {
       const y = y0 + iy * step;
       for (let ix = 0; ix < canvas.width; ix++, index += 4) {
         const x = x0 + ix * step;
-        const fx = x + 186 * Math.sin(y / 360 + x / 1900) + 95 * Math.sin((x + y) / 240);
-        const fy = y + 150 * Math.sin(x / 820 - y / 410);
-        let total = 0.26, r = 13, g = 12, b = 17;
+        const fx = x + 220 * Math.sin(y / 380 + x / 1900) + 115 * Math.sin((x + y) / 260);
+        const fy = y + 175 * Math.sin(x / 840 - y / 430);
+        let total = 0.55, r = 26, g = 24, b = 38;
         for (const [zx, zy, rx, ry, rgb] of ZONES) {
-          const d = ((fx - zx) / rx) ** 2 + ((fy - zy) / ry) ** 2;
+          const d = ((fx - zx) / (rx * 1.18)) ** 2 + ((fy - zy) / (ry * 1.18)) ** 2;
           if (d >= 1) continue;
-          const weight = 1.8 * smooth(1 - d);
+          const weight = 1.65 * Math.pow(smooth(1 - d), 1.35);
           total += weight; r += rgb[0] * weight; g += rgb[1] * weight; b += rgb[2] * weight;
         }
         pixels.data[index] = r / total;
