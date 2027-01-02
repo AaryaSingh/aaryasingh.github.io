@@ -18,6 +18,7 @@ window.CitySave = (() => {
       evidence: {},
       harborInvestigations: true,
       arpInvestigation: true,
+      leadInvestigation: true,
       visitedStops: {},
       hasJumpBoots: false,
       hasJetpack: false,
@@ -103,11 +104,8 @@ window.CitySave = (() => {
           merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, merged.questProgress[d.stem]));
         }
       }
-      const lead = QUESTS.find((q) => q.stem === "lead");
-      if (lead && merged.quests.lead === "active" && merged.questProgress.lead === 0 &&
-          window.CityBureau.POSTERS.filter((poster) => merged.posters[poster.id]).length >= lead.steps[0].count) {
-        merged.questProgress.lead = 1;
-      }
+      // Older active Lead quests retain their posters and records in the new case.
+      if (!raw.leadInvestigation && merged.quests.lead === "active") merged.questProgress.lead = 0;
       const chords = QUESTS.find((q) => q.stem === "chords");
       // The old pursuit unlocked after a single inspection. Keep that progress and any dropped tube.
       if (!raw.evidence && chords && (merged.quests.chords === "hasItem" || merged.quests.chords === "powered" ||

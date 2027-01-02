@@ -315,8 +315,8 @@ window.CityBureau = (() => {
     {
       id: "quiet-hq", source: "derived", x: 500, y: 270,
       title: "Evidence for the Broadcast", where: "00.00 FM Spire", color: "#ff85bc",
-      summary: "The test cut records the shutdown order. The harbor ledger shows where the switches went. Air both records from the spire.",
-      hint: "Find the Harbor Ledger at East Breakwater and the Test Cut on Needle Island.",
+      summary: "The Far Lantern master recording identifies who ordered the shutdown. The harbor ledger and Needle Island test cut can also support the broadcast.",
+      hint: "Recover the master recording in Lead, or find the Harbor Ledger and the Needle Island Test Cut.",
     },
   ];
 
@@ -582,7 +582,8 @@ window.CityBureau = (() => {
   }
 
   function hasBroadcastEvidence(gameState) {
-    return !!(gameState.landmarks?.["quay-ledger"] && gameState.landmarks?.["needle-test"]);
+    return !!(gameState.evidence?.["lead-master-recording"] ||
+      (gameState.landmarks?.["quay-ledger"] && gameState.landmarks?.["needle-test"]));
   }
 
   function clueCount(gameState) {

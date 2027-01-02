@@ -528,7 +528,25 @@ window.expandPirateCity = function expandPirateCity(world) {
   // --- SALTPINE RESERVE: upper/middle-class coastal residential neighborhood ---
   const saltClub = building(-480, 5110, 270, 158, "tower", "#8fd4d0", "SALTPINE CLUB", 64);
 
+  const annex = BUILDINGS.find((b) => b.x === 6560 && b.y === 800);
+  if (annex) { annex.sign = "CONTROL ANNEX"; annex.accent = "#ffbd59"; }
+
   const doors = [
+    room("far-lantern-beacon", "Far Lantern Signal House",
+      { x: 7210, y: 7198, label: "SIGNAL HOUSE" }, lantern, [
+        { kind: "board", x: 188, y: 22, w: 284, h: 28, c: lantern, label: "OUTER BEACON" },
+        { kind: "crate", x: 102, y: 112, w: 166, h: 53, c: "#645063", label: "SPARE LAMPS" },
+        { kind: "turntable", x: 438, y: 190, w: 146, h: 48, c: lantern },
+        { kind: "bench", x: 125, y: 246, w: 155, h: 32, c: "#645063" },
+      ]),
+    room("bureau-annex", "Bureau Control Annex",
+      { x: 6740, y: 1062, label: "CONTROL ANNEX" }, "#ffbd59", [
+        { kind: "board", x: 190, y: 22, w: 280, h: 28, c: "#ffbd59", label: "QUIET HOURS CONTROL" },
+        { kind: "locker", x: 96, y: 82, w: 90, h: 63, c: "#5f5063" },
+        { kind: "switch", x: 126, y: 136, w: 120, h: 45, c: "#b88958" },
+        { kind: "terminal", x: 428, y: 85, w: 172, h: 46, c: "#ffbd59" },
+        { kind: "crate", x: 390, y: 278, w: 133, h: 52, c: "#5c4b62", label: "LIMITERS" },
+      ]),
     room("east-archive", "Record Archive", exchange, market, [
       { kind: "board", x: 210, y: 22, w: 240, h: 28, c: market, label: "LOCAL RELEASES" },
       { kind: "crate", x: 82, y: 124, w: 180, h: 52, c: "#684657", label: "MARKET RECORDS" },

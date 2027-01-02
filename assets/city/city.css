@@ -390,10 +390,53 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   letter-spacing: 0.04em;
   color: rgba(249, 240, 219, 0.56);
 }
-.prologue-active .dialogue-timer { display: none; }
+.prologue-active .dialogue-timer, .prologue-active .toast { display: none; }
 .prologue-active .dialogue {
+  bottom: 70px;
   border-width: 2px;
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
+  z-index: 42;
+}
+.cine-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 52px;
+  background: #090612;
+  pointer-events: none;
+  z-index: 40;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cine-top { top: 0; transform: translateY(-100%); border-bottom: 1px solid rgba(255, 189, 89, 0.25); }
+.cine-bottom { bottom: 0; transform: translateY(100%); border-top: 1px solid rgba(255, 189, 89, 0.25); }
+.prologue-active .cine-top, .prologue-active .cine-bottom { transform: translateY(0); }
+.cine-card {
+  position: fixed;
+  top: 13px;
+  left: 20px;
+  max-width: calc(100vw - 40px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 42;
+  pointer-events: none;
+  color: #ffe2a8;
+  font: 700 12px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 189, 89, 0.4);
+  border-radius: 999px;
+  background: rgba(18, 13, 30, 0.9);
+}
+.cine-card[hidden] { display: none; }
+.cine-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  pointer-events: none;
+  opacity: 0;
+  background: #fff4d8;
 }
 @media (max-width: 900px) {
   .toast { max-width: min(380px, calc(100% - 24px)); }
@@ -1216,11 +1259,12 @@ h2 {
 
 .tuner-phrases {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin: 0 0 8px;
 }
 .tuner-phrases span {
-  flex: 1;
+  flex: 1 0 auto;
   padding: 4px 6px;
   border: 1px solid #57475f;
   border-radius: 7px;
@@ -1321,7 +1365,7 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .prompt-btn, .dialogue, .dialogue-caret { animation: none; }
   .dialogue-timer i.run { animation: none; transform: scaleX(0); }
-  .lane-glow, .stem-slot, .tape-slot, .veh-card, .warp-flash, .pads button, .help-actions button { transition: none !important; }
+  .lane-glow, .stem-slot, .tape-slot, .veh-card, .warp-flash, .cine-bar, .pads button, .help-actions button { transition: none !important; }
 }
 
 /* Reserve both thumb zones, including when the map is enlarged. */
@@ -1774,4 +1818,10 @@ h2 {
 }
 @media (max-width: 520px) {
   .veh-grid, .veh-swatches { grid-template-columns: 1fr; }
+}
+
+.chamber-movement { display: none; }
+@media (pointer: coarse) {
+  .chamber-movement { display: flex; justify-content: center; gap: 10px; margin: 8px 0; }
+  .chamber-movement button { min-width: 46px; min-height: 42px; touch-action: none; }
 }

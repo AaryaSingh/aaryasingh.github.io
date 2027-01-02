@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="assets/site/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/city/city.css?v=20270103n">
+<link rel="stylesheet" href="assets/city/city.css?v=20270103p">
 </head>
 <body>
 <div class="app" id="app">
@@ -87,7 +87,6 @@
 
   <!-- Status toast -->
   <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
-
   <div class="clue-notice" id="clue-notice" hidden>
     <span id="clue-notice-text" role="status"></span>
     <button type="button" class="chip btn-chip" id="clue-notice-open" aria-keyshortcuts="C">View Clue Board</button>
@@ -95,6 +94,12 @@
 
   <!-- Subway warp iris flash -->
   <div class="warp-flash" id="warp-flash" hidden aria-hidden="true"></div>
+
+  <!-- Cinematic cutscene letterbox bars, chapter card & sonic boom flash -->
+  <div class="cine-bar cine-top" aria-hidden="true"></div>
+  <div class="cine-bar cine-bottom" aria-hidden="true"></div>
+  <div class="cine-card" id="cine-card" hidden aria-live="polite"></div>
+  <div class="cine-flash" id="cine-flash" aria-hidden="true"></div>
 
   <aside class="minimap-wrap" id="minimap-wrap" hidden aria-label="Local map">
     <button type="button" id="minimap-open" aria-label="Open the city atlas">
@@ -166,6 +171,7 @@
         <button type="button" class="chip btn-chip" id="clue-case-brass" aria-pressed="false">03 · Brass</button>
         <button type="button" class="chip btn-chip" id="clue-case-bass" aria-pressed="false">04 · Bass</button>
         <button type="button" class="chip btn-chip" id="clue-case-arp" aria-pressed="false">05 · Arp</button>
+        <button type="button" class="chip btn-chip" id="clue-case-lead" aria-pressed="false">06 · Lead</button>
         <button type="button" class="chip btn-chip" id="clue-case-bureau" aria-pressed="true">Bureau records</button>
       </nav>
       <section class="relay-case" id="relay-case" hidden aria-labelledby="case-title">
@@ -284,7 +290,10 @@
     <div class="help-actions">
       <button type="button" id="fps-toggle-btn">Show FPS</button>
       <button type="button" id="sleeve-open-btn">Postcard sleeve</button>
+    </div>
+    <div class="help-actions">
       <button type="button" id="replay-intro-btn">Replay intro</button>
+      <button type="button" id="replay-finale-btn" hidden>Replay finale</button>
     </div>
     <div class="help-actions">
       <button type="button" id="reset-btn">Reset city</button>
@@ -397,6 +406,13 @@
       </div>
       <span id="chamber-status">Hide behind the foam baffles. Reach EXIT →.</span>
       <button type="button" class="chip btn-chip" id="chamber-decoy">Knock decoy (E)</button>
+      <button type="button" class="chip btn-chip" id="annex-leave" hidden>Leave annex</button>
+    </div>
+    <div class="chamber-movement" id="chamber-movement" aria-label="Move in the security room">
+      <button type="button" class="chip btn-chip" data-x="-1" data-y="0" aria-label="Move left">←</button>
+      <button type="button" class="chip btn-chip" data-x="0" data-y="-1" aria-label="Move up">↑</button>
+      <button type="button" class="chip btn-chip" data-x="0" data-y="1" aria-label="Move down">↓</button>
+      <button type="button" class="chip btn-chip" data-x="1" data-y="0" aria-label="Move right">→</button>
     </div>
     <p class="chamber-tip">Move: <kbd>WASD</kbd> / <kbd>Arrows</kbd> · Slip dash: <kbd>Shift</kbd> · Lure guard: <kbd>E</kbd> or <kbd>H</kbd></p>
   </dialog>
@@ -419,22 +435,23 @@
 </div>
 
 <script src="assets/city/city-audio.js?v=20270102t" defer></script>
-<script src="assets/city/world/city-expansion.js?v=20270103n" defer></script>
+<script src="assets/city/world/city-expansion.js?v=20270103p" defer></script>
 <script src="assets/city/world/city-landscape.js?v=20270102u" defer></script>
 <script src="assets/city/world/city-terrain.js?v=20270102m" defer></script>
-<script src="assets/city/world/city-world.js?v=20270103n" defer></script>
-<script src="assets/city/render/city-art.js?v=20270103d" defer></script>
+<script src="assets/city/world/city-world.js?v=20270103p" defer></script>
+<script src="assets/city/render/city-art.js?v=20270103p" defer></script>
 <script src="assets/city/render/city-graphics.js?v=20270102u" defer></script>
 <script src="assets/city/render/city-map.js?v=20270103m" defer></script>
 <script src="assets/city/gameplay/city-challenges.js?v=20270103n" defer></script>
-<script src="assets/city/gameplay/city-bureau.js?v=20270103e" defer></script>
-<script src="assets/city/gameplay/city-chamber.js?v=20270103e" defer></script>
-<script src="assets/city/city-save.js?v=20270103n" defer></script>
-<script src="assets/city/gameplay/city-tuner.js?v=20270103m" defer></script>
+<script src="assets/city/gameplay/city-bureau.js?v=20270103p" defer></script>
+<script src="assets/city/gameplay/city-chamber.js?v=20270103p" defer></script>
+<script src="assets/city/city-save.js?v=20270103p" defer></script>
+<script src="assets/city/gameplay/city-tuner.js?v=20270103p" defer></script>
 <script src="assets/city/gameplay/city-motion.js?v=20270101r" defer></script>
 <script src="assets/city/render/city-interiors.js?v=20270101u" defer></script>
+<script src="assets/city/render/city-finale.js?v=20270103p" defer></script>
 <script src="assets/city/gameplay/city-optics.js?v=20270103n" defer></script>
 <script src="assets/city/gameplay/city-arcade.js?v=20270103n" defer></script>
-<script src="assets/city/city.js?v=20270103n" defer></script>
+<script src="assets/city/city.js?v=20270103p" defer></script>
 </body>
 </html>

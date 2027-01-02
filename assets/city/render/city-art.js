@@ -1484,6 +1484,38 @@
     return withHeadphones(crew, A, "#474155");
   }
 
+  function inspector() {
+    const { canvas, rect } = painter(27, 34);
+    // Coat, silver badge, and the visor from Mute's portrait.
+    rect(5, 17, 17, 13, ink);
+    rect(7, 17, 13, 11, "#454559");
+    rect(7, 19, 4, 8, "#2a293e");
+    rect(16, 18, 4, 9, "#2a293e");
+    rect(4, 20, 4, 8, ink);
+    rect(20, 20, 4, 8, ink);
+    rect(5, 21, 2, 5, "#6a6875");
+    rect(21, 21, 2, 5, "#6a6875");
+    rect(11, 19, 5, 9, "#ece1d5");
+    rect(13, 21, 2, 7, "#8a5264");
+    rect(8, 20, 2, 2, "#ffd166");
+    rect(7, 28, 6, 4, ink);
+    rect(15, 28, 6, 4, ink);
+    rect(7, 29, 5, 1, "#686477");
+    rect(15, 29, 5, 1, "#686477");
+    rect(7, 7, 13, 12, ink);
+    rect(8, 8, 11, 9, "#d9cecb");
+    rect(8, 14, 11, 3, "#b3a5a4");
+    rect(9, 10, 9, 4, "#27283b");
+    rect(10, 11, 7, 1, "#bfccda");
+    rect(14, 11, 3, 1, "#fbf6e7");
+    rect(8, 2, 12, 5, ink);
+    rect(9, 2, 10, 4, "#454657");
+    rect(9, 5, 10, 2, "#b9bed0");
+    rect(4, 7, 20, 3, ink);
+    rect(5, 7, 18, 1, "#676679");
+    return canvas;
+  }
+
   const sprites = new Map();
   function cached(key,paint) {
     if(!sprites.has(key)) sprites.set(key,paint());
@@ -1498,6 +1530,7 @@
     skyline, stone, building, VEHICLE_CATALOG,
     portrait: cachedPortrait,
     skinForSpeaker,
+    inspector: () => cached("inspector-world", inspector),
     vehicle:(kind,color) => cached(kind+color,()=>vehicle(kind,color)),
     customVehicle: (kind, o = {}) => {
       const key = `cv:${kind}:${o.tier || 0}:${o.paint || ""}:${o.design || ""}`;

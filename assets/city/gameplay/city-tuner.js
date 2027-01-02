@@ -27,6 +27,17 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     ],
   ];
 
+  const PROTOCOL_ROUNDS = [
+    { name: "Interference" },
+    { name: "Blackout", preview: 0.32 },
+    { name: "Frequency shift", shift: 1 },
+    { name: "Overload", shift: 2, preview: 0.36 },
+  ];
+  const PROTOCOL_RIFFS = MUTE_RIFFS.flatMap((phrase) => phrase.map((riff) => [riff]));
+  const BROADCAST_ROUNDS = ["drums", "chords", "brass", "bass", "arp", "lead"]
+    .map((stem) => ({ name: stem[0].toUpperCase() + stem.slice(1), stem }));
+  const BROADCAST_RIFFS = [...PROTOCOL_RIFFS, ...VALE_RIFFS.flatMap((phrase) => phrase.map((riff) => [riff]))];
+
   const $ = (id) => document.getElementById(id);
   const canvas = $("tuner-canvas");
   const tctx = canvas.getContext("2d");
@@ -56,17 +67,20 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     tctx.imageSmoothingEnabled = false;
   }
 
-  function callResponseChart(startTime, phrases) {
+  function callResponseChart(startTime, phrases, rounds = []) {
     const notes = [];
     const phases = [];
     let bar = 0;
-    for (const phrase of phrases) {
+    for (const [index, phrase] of phrases.entries()) {
+      const round = rounds[index];
       // Play each phrase once for the Bureau and once for the player.
       for (const enemy of [true, false]) {
-        phases.push({ enemy, time: startTime + bar * BAR });
+        phases.push({ enemy, time: startTime + bar * BAR, round });
         for (const riff of phrase) {
           for (const [beat, lane] of riff) {
-            notes.push({ time: startTime + bar * BAR + beat * BEAT, lane, state: "pending", enemy });
+            const shift = enemy ? 0 : round?.shift || 0;
+            notes.push({ time: startTime + bar * BAR + beat * BEAT, lane: (lane + shift) % 4,
+              state: "pending", enemy, preview: enemy ? undefined : round?.preview, stem: round?.stem });
           }
           bar++;
         }
@@ -87,7 +101,8 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     const boss = !!speaker;
     tune = {
       district, chart, boss, skirmish, feedback,
-      speakerName: skirmish ? "Clerk Vale" : "Inspector Mute",
+      speakerName: speaker === "vale" ? "Clerk Vale" : "Inspector Mute",
+      passing: skirmish?.step.kind === "protocol" ? 0.7 : boss ? 0.55 : 0.6,
       hit: 0, good: 0, miss: 0, ghost: 0, combo: 0, bestCombo: 0,
       feedbackColor: district.color,
       clarity: boss ? 0.5 : 0.35,
@@ -102,9 +117,11 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     portrait.hidden = !boss;
     phraseTrack.hidden = !boss;
     phraseTrack.replaceChildren();
-    for (const phase of chart.phases || []) {
+    for (const [i, phase] of (chart.phases || []).entries()) {
+      if (phase.round && !phase.enemy) continue;
       const segment = document.createElement("span");
-      segment.textContent = phase.enemy ? "Listen" : "Answer";
+      segment.dataset.phase = String(i);
+      segment.textContent = phase.round?.name || (phase.enemy ? "Listen" : "Answer");
       segment.classList.toggle("bureau-phrase", phase.enemy);
       phraseTrack.append(segment);
     }
@@ -140,11 +157,11 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   function startClash() {
     const startTime = audio.nextBarTime(BAR + 0.15);
     const district = { stem: "lead", color: BUREAU_COLOR };
-    start(district, callResponseChart(startTime, MUTE_RIFFS), {
-      heading: "DEAD AIR BUREAU · CALL & RESPONSE",
+    start(district, callResponseChart(startTime, BROADCAST_RIFFS, BROADCAST_ROUNDS), {
+      heading: "00.00 FM SPIRE · FINAL SIGNAL CLASH",
       title: "Inspector Mute",
-      status: "Listen during amber Bureau bars, then echo back on Pirate bars.",
-      goal: "Score 55%+ on your answer bars to break the Spire jam.",
+      status: "Answer each of Mute's calls with one of the six relay channels.",
+      goal: "Score at least 55% to keep all six relays on the air.",
       speaker: "mute",
       feedback: "LISTEN TO MUTE",
     });
@@ -157,10 +174,22 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
       heading: "DEAD AIR BUREAU · SKIRMISH",
       title: "Clerk Vale",
       status: "Listen during amber Bureau bars, then answer back on Pirate bars.",
-      goal: "Score 55%+ to drive Clerk Vale out of Copper Night Market.",
+      goal: "Score at least 55% to disable Vale's jammer.",
       speaker: "vale",
       feedback: "LISTEN TO VALE",
       skirmish: entry,
+    });
+  }
+
+  function startProtocol(entry) {
+    const startTime = audio.nextBarTime(BAR + 0.15);
+    const district = { stem: entry.quest.stem, color: BUREAU_COLOR };
+    start(district, callResponseChart(startTime, PROTOCOL_RIFFS, PROTOCOL_ROUNDS), {
+      heading: "CONTROL ANNEX · DEAD AIR PROTOCOL",
+      title: "Inspector Mute",
+      status: "Watch each call. Blackout shortens the preview. Frequency shift moves the answer lanes.",
+      goal: "Score at least 70% across the four phases.",
+      speaker: "mute", feedback: "LISTEN TO MUTE", skirmish: entry,
     });
   }
 
@@ -222,7 +251,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     tune.bestCombo = Math.max(tune.bestCombo, tune.combo);
     if (!reduceMotion) tune.bursts.push({ lane, life: 0.28, max: 0.28, perfect });
     // Harmonically locked hit feedback matching current bar's exact chord!
-    audio.fx("hit", { stem: tune.district.stem, lane });
+    audio.fx("hit", { stem: target.stem || tune.district.stem, lane });
   }
   function releaseLane(lane) {
     const btn = pads[lane];
@@ -254,16 +283,20 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     if (tune.boss && phase !== lastPhase) {
       lastPhase = phase;
       card?.classList.toggle("enemy-turn", enemyTurn);
-      for (const [i, segment] of Array.from(phraseTrack.children).entries()) {
-        segment.classList.toggle("current", i === phase);
-        segment.classList.toggle("complete", i < phase);
+      const selected = chart.phases[phase]?.round ? phase - phase % 2 : phase;
+      for (const segment of phraseTrack.children) {
+        const i = Number(segment.dataset.phase);
+        segment.classList.toggle("current", i === selected);
+        segment.classList.toggle("complete", i < selected);
       }
       if (phase >= 0) {
         tune.feedback = enemyTurn ? "Bureau call" : "Your answer";
         tune.feedbackColor = enemyTurn ? BUREAU_COLOR : "#c1eced";
+        const { round } = chart.phases[phase];
         $("tuner-status").textContent = enemyTurn
-          ? `Listen to ${tune.speakerName}. Wait for your turn.`
-          : "Play the notes when they reach the line.";
+          ? `${round ? round.name + " · " : ""}Listen to ${tune.speakerName}. Wait for your turn.`
+          : round?.preview ? `${round.name} · Notes appear close to the line. Follow the call you heard.`
+          : `${round ? round.name + " · " : ""}Play the notes when they reach the line.`;
       }
     }
 
@@ -339,7 +372,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
     tctx.font = "bold 12px monospace"; tctx.textAlign = "center"; tctx.textBaseline = "middle";
     for (const n of chart.notes) {
       if (n.state !== "pending") continue;
-      const remain = n.time - now; if (remain > chart.travel || remain < -0.22) continue;
+      const remain = n.time - now; if (remain > (n.preview ?? chart.travel) || remain < -0.22) continue;
       const y = lineY - remain * pxPerSec, cx = (n.lane + 0.5) * laneW;
       paintNote(cx, y, n);
     }
@@ -368,7 +401,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
         accuracy,
         bestCombo: tune.bestCombo,
         rank: rankFromAcc(accuracy),
-        passed: accuracy >= (tune.boss ? 0.55 : 0.6),
+        passed: accuracy >= tune.passing,
       };
       close();
       onFinish(result);
@@ -400,7 +433,7 @@ window.createCityTuner = ({ audio, rgba, onFinish }) => {
   }
 
   return {
-    startRelay, startClash, startSkirmish, resize, update, pressLane, releaseLane, close,
+    startRelay, startClash, startSkirmish, startProtocol, resize, update, pressLane, releaseLane, close,
     get stem() { return tune?.district.stem; },
     get clarity() { return tune?.clarity; },
   };

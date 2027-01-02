@@ -72,7 +72,11 @@
   const chordsQuest = tubeRace.quest;
   const investigations = QUESTS.filter((q) => q.steps[0].type === "investigation");
   const clues = investigations.flatMap((quest) => quest.steps[0].clues.map((clue) => ({ ...clue, quest })));
-  const streetClues = clues.filter((clue) => !clue.interiorId);
+  const streetClues = clues.filter((clue) => !clue.interiorId && !clue.source);
+  const leadQuest = investigations.find((q) => q.stem === "lead");
+  const annexDoor = DOORS.find((door) => door.interiorId === "bureau-annex");
+  let annexRun = false;
+  const chamberTouch = { x: 0, y: 0 };
   const arcadeClue = clues.find((clue) => clue.cabinet);
   let arcadeTrace = false;
   let mirrorPass = 0;
@@ -118,14 +122,14 @@
         activeStep(clue.quest)?.step.type === "investigation")) return true;
     return QUESTS.some((q) => {
       const a = activeStep(q);
-      return a && (["item", "switch", "decode"].includes(a.step.type)) && a.step.interiorId === doorInteriorId;
+      return a && ["item", "switch", "decode", "roomBattle"].includes(a.step.type) && a.step.interiorId === doorInteriorId;
     });
   }
   function activeInteriorSteps(roomId) {
     const out = [];
     for (const q of QUESTS) {
       const a = activeStep(q);
-      if (a && (["item", "switch", "decode"].includes(a.step.type)) && a.step.interiorId === roomId) {
+      if (a && ["item", "switch", "decode", "roomBattle"].includes(a.step.type) && a.step.interiorId === roomId) {
         out.push({ quest: q, ...a });
       }
     }
@@ -191,81 +195,384 @@
     return false;
   }
 
+  // Expanded 15-beat panoramic Prologue cutscene (cutting off all 6 relays live) & 9-beat explosive Finale Bureau blast-off cutscene!
+  let cutsceneKind = null; // "prologue" | "finale" | null
   let prologueIdx = -1;
   let prologueTarget = null;
+  const prologueCutStems = new Set();
+  const prologueCutFlash = Object.create(null);
+  let finaleOpenSleeve = false;
+  let finaleBoomed = false;
+  let cineFlash = 0;
+  const inspectorAtSpire = window.CityFinale.stage(TOWER);
+  let inspectorBlast = null;
+  const finaleUnits = [];
+  const finaleBlasts = [];
+  const twinkles = [];
+
+  function relayBooth(stem) {
+    const d = STEM_DISTRICTS.find((x) => x.stem === stem);
+    return d ? d.booth : TOWER;
+  }
+
   const PROLOGUE_BEATS = [
     {
+      stamp: "PROLOGUE · 23:55 · 00.00 FM SPIRE",
       speaker: "DJ STATIC", portrait: "dj", fx: null,
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 70 }),
-      text: "Mic check, rook! Welcome to Pirate Radio City—six districts, six loud stems, one mighty little Spire.",
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 90 }),
+      text: "Mic check, rook! Look out over Pirate Radio City—six districts, six relays, one big glowing Spire tying the whole skyline together.",
     },
     {
-      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam",
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 10 }),
-      text: "Attention, unauthorized listeners. By Bureau Statute 00-Q, Quiet Hours commence immediately. All six relays shall emit approved hold music.",
+      stamp: "23:56 · SUBWAY GRATE (NW)",
+      speaker: "CONDUCTOR M.", portrait: "crew", fx: null,
+      cam: () => ({ x: relayBooth("drums").x, y: relayBooth("drums").y }),
+      text: "Down in the tunnels, Relay 01 drives the midnight drums off the third rail. Trains keep time so the whole block stays awake.",
     },
     {
-      speaker: "CLERK VALE", portrait: "vale", fx: "horn",
-      cam: () => ({ x: 4720, y: 3420 }),
-      text: "Ugh—want your tubes, bells, or frequencies back? Take it up with our vans. I'm already missing lunch over this.",
+      stamp: "23:57 · BRASS BELL ISLE",
+      speaker: "HORNBLOWER", portrait: "hornblower", fx: null,
+      cam: () => ({ x: relayBooth("brass").x, y: relayBooth("brass").y }),
+      text: "And out across Grand Harbor, our golden Valve Bell carries the brass anthem clear past the lighthouse! Nothing can hush this bay!",
     },
     {
+      stamp: "23:58 · COPPER NIGHT MARKET",
+      speaker: "DJ STATIC", portrait: "dj", fx: null,
+      cam: () => ({ x: 10200, y: 2850 }),
+      text: "Every night at midnight, all six relays lock into 00.00 FM—drums, chords, brass, bass, arp, and lead hitting as one giant song.",
+    },
+    {
+      stamp: "23:59 · SIGNAL INTERRUPTED",
+      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", ripple: "#ffbd59", shake: 0.9,
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 20 }),
+      text: "Attention, unauthorized listeners. By Dead Air Bureau Statute 00-Q, Quiet Hours commence immediately. Cut all six relays to approved hold music.",
+    },
+    {
+      stamp: "00:00",
+      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", cutoffStem: "drums", ripple: "#ff765c", sparks: "#ff765c", shake: 0.65,
+      cam: () => ({ x: relayBooth("drums").x, y: relayBooth("drums").y }),
+      text: "Subway master feed: SEALED. No trains, no kicks, no rhythmic tapping on the platform. Enjoy certified silence.",
+    },
+    {
+      stamp: "00:00",
+      speaker: "CLERK VALE", portrait: "vale", fx: "jam", cutoffStem: "chords", ripple: "#ffbd59", sparks: "#ff85bc", shake: 0.55,
+      cam: () => ({ x: relayBooth("chords").x, y: relayBooth("chords").y }),
+      text: "Wash & Spin's Vintage Tube? Confiscated straight into my sedan! Ugh, I'm already missing lunch over Form 404.",
+    },
+    {
+      stamp: "00:01",
+      speaker: "SIREN-4", portrait: "siren", fx: "jam", cutoffStem: "brass", ripple: "#8ec5ff", sparks: "#ffd166", shake: 0.7,
+      cam: () => ({ x: relayBooth("brass").x, y: relayBooth("brass").y }),
+      text: "HARBOR SWEEP COMPLETE. Valve Bell impounded under Ordinance 88. Brass Bell Isle designated a zero-decibel zone.",
+    },
+    {
+      stamp: "00:01",
+      speaker: "CLERK VALE", portrait: "vale", fx: "jam", cutoffStem: "bass", ripple: "#ffbd59", sparks: "#f5b17c", shake: 0.55,
+      cam: () => ({ x: relayBooth("bass").x, y: relayBooth("bass").y }),
+      text: "Overpass Diner's Sub-Amp Coil is logged on my Bureau manifest. Low end is officially above the municipal rumble limit!",
+    },
+    {
+      stamp: "00:01",
+      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", cutoffStem: "arp", ripple: "#ff765c", sparks: "#91e9ed", shake: 0.6,
+      cam: () => ({ x: relayBooth("arp").x, y: relayBooth("arp").y }),
+      text: "Sky Arcade relay: locked behind a rotating cipher. No rapid-fire arpeggios or high scores during Quiet Hours.",
+    },
+    {
+      stamp: "00:02",
+      speaker: "CLERK VALE", portrait: "vale", fx: "jam", cutoffStem: "lead", ripple: "#ffbd59", sparks: "#91adff", shake: 0.55,
+      cam: () => ({ x: relayBooth("lead").x, y: relayBooth("lead").y }),
+      text: "One Quiet Hours poster slapped over Clocktower Vinyl, and the lead relay drops flat to dead air. File your complaint in triplicate.",
+    },
+    {
+      stamp: "00:02 · BUREAU PATROLS ACTIVE",
+      speaker: "DJ STATIC", portrait: "dj", fx: null,
+      cam: () => ({ x: 4600, y: 2800 }),
+      text: "Heads up! Bureau cars and boats now sweep 360° radar pings across the streets and harbor. Honk [H] to lure 'em—three arrests lands you in the Anechoic Chamber!",
+    },
+    {
+      stamp: "00:02 · SIX CREWS WAITING",
       speaker: "DJ STATIC", portrait: "dj", fx: "toggle",
-      cam: () => ({ x: TOWER.x, y: TOWER.y + 40 }),
-      text: "Hold music?! Nobody puts this town in beige! Our six crews need backup—outdrive their rigs and rip down their junk!",
+      cam: () => ({ x: relayBooth("chords").x, y: relayBooth("chords").y }),
+      text: "Hold music?! Nobody puts this town in beige! Talk to each relay crew, beat Vale and Siren-4 at their own game, and dig up the Bureau's real files!",
     },
     {
-      speaker: "DJ STATIC", portrait: "dj", fx: "unlock",
-      cam: () => ({ x: SPAWN.x, y: SPAWN.y - 40 }),
-      text: "Your dial now, kid. Hit Subway Grate northwest of the plaza—or pick any crew on the map. Let's get loud!",
+      stamp: "00:03 · 00.00 FM SPIRE",
+      speaker: "INSPECTOR MUTE", portrait: "mute", fx: null,
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 40 }),
+      text: "Six silent towers. Zero listeners. Surely one tiny pair of headphones cannot disrupt municipal calm.",
+    },
+    {
+      stamp: "00:03 · YOUR DIAL NOW",
+      speaker: "DJ STATIC", portrait: "dj", fx: "unlock", ripple: "#ff85bc", sparks: "#ff85bc",
+      cam: () => ({ x: SPAWN.x, y: SPAWN.y - 30 }),
+      text: "Your turn, rook! Start at Subway Grate northwest of the plaza—or open the Atlas [M] and pick any relay. Let's blow the Bureau right off this map!",
     },
   ];
-  function showPrologueBeat() {
-    const beat = PROLOGUE_BEATS[prologueIdx];
+
+  function broadcastReport() {
+    if (!state.evidenceAired) return "This is 00.00 FM. All six stations are live. Each crew has its own frequency again.";
+    if (state.evidence["lead-master-recording"]) {
+      return "Here's the recording from Far Lantern. That's Inspector Mute authorizing the shutdown. Every relay has a copy of the order.";
+    }
+    return "Needle Island recorded the shutdown order. The harbor ledger shows where the Bureau sent the limiters. Every station has a copy.";
+  }
+
+  const FINALE_BEATS = [
+    {
+      stamp: "00:00 · ALL SIX RELAYS LIVE", speaker: "DJ STATIC", portrait: "dj", fx: "unlock", ripple: "#d4ee91",
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 70 }),
+      text: "You're through. Keep those six relays linked. We have one shot before Mute reaches the manual switch.",
+    },
+    {
+      stamp: "00:00 · THE CITY HEARS IT", speaker: "DJ STATIC", portrait: "dj",
+      cam: () => ({ x: TOWER.x - 70, y: TOWER.y + 45 }),
+      text: broadcastReport,
+    },
+    {
+      stamp: "00:00 · MANUAL OVERRIDE", speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", ripple: "#ffbd59",
+      cam: () => ({ x: TOWER.x + 35, y: TOWER.y + 18 }),
+      text: "The annex is offline. I can still pull every relay through this limiter. Hold the line, Vale.",
+    },
+    {
+      stamp: "00:00 · SIGNAL OVERLOAD", speaker: "CLERK VALE", portrait: "vale", fx: "horn", shake: 0.75,
+      cam: () => ({ x: TOWER.x, y: TOWER.y + 100 }),
+      text: "Inspector, the needle's already past red. Let go of the switch.",
+    },
+    {
+      stamp: "00:00 · BROADCAST", speaker: "DJ STATIC", portrait: "dj", fx: "explode",
+      cam: () => ({ x: inspectorAtSpire.x, y: TOWER.y + 26 }),
+      text: "Open the last channel. Send it!",
+    },
+    {
+      stamp: "00:00 · CHANNEL CLEAR", speaker: "INSPECTOR MUTE", portrait: "mute",
+      cam: () => ({ x: TOWER.x, y: TOWER.y + 40 }),
+      text: "Is this thing still on? Someone tell Vale I found his clipboard.",
+    },
+    {
+      stamp: "00:01 · BRASS BELL ISLE", speaker: "HORNBLOWER", portrait: "hornblower", fx: "unlock", ripple: "#ffd166",
+      cam: () => relayBooth("brass"),
+      text: "I can hear you from the pier. The bell's ringing again, clear across the harbor.",
+    },
+    {
+      stamp: "00:01 · CLOCKTOWER VINYL", speaker: "CLERK 09", portrait: "crew", ripple: "#91adff",
+      cam: () => relayBooth("lead"),
+      text: "People are waiting outside for a copy of the broadcast. I think I'll keep the shop open.",
+    },
+    {
+      stamp: "00:02 · ON AIR", speaker: "DJ STATIC", portrait: "dj", fx: "broadcast", sparks: "#ff85bc", ripple: "#ff85bc",
+      cam: () => ({ x: TOWER.x, y: TOWER.y - 26 }),
+      text: "You're listening to Pirate Radio City. The crews are in the plaza. Come down when you're ready.",
+    },
+  ];
+
+  function stageFinaleUnits() {
+    finaleUnits.length = 0;
+    const spots = [
+      { kind: "jammer", dx: -175, dy: 120, ang: -0.35 },
+      { kind: "jammer", dx: 175, dy: 120, ang: Math.PI + 0.35 },
+      { kind: "jammer", dx: -120, dy: 195, ang: -1.0 },
+      { kind: "jammer", dx: 120, dy: 195, ang: -2.14 },
+      { kind: "sweep",  dx: -245, dy: 175, ang: -0.15 },
+      { kind: "sweep",  dx: 245, dy: 175, ang: Math.PI + 0.15 },
+    ];
+    for (const s of spots) {
+      finaleUnits.push({
+        sprite: s.kind, x: TOWER.x + s.dx, y: TOWER.y + s.dy,
+        vx: 0, vy: 0, angle: s.ang, spin: 0, scale: 1, blasted: false, puffCd: 0,
+      });
+    }
+  }
+
+  function triggerBureauExplosion() {
+    if (finaleBoomed) return;
+    finaleBoomed = true;
+    inspectorBlast = window.CityFinale.beginBlast(inspectorAtSpire, reduceMotion);
+    cineFlash = reduceMotion ? 0 : 0.38;
+    camShake = reduceMotion ? 0 : 1.1;
+    finalePulse = 2.0;
+    audio.fx("broadcast");
+    // Launch the full Web Audio finale drop!
+    launchFinaleDrop(false);
+    // 6 massive rainbow sonic shockwaves + explosion sparks from the Spire!
+    for (const d of reduceMotion ? STEM_DISTRICTS.slice(0, 1) : STEM_DISTRICTS) {
+      ripples.push({ x: TOWER.x, y: TOWER.y, r: 30, maxR: 1350, speed: 420 + d.index * 65, color: d.color, alpha: 0.92 });
+      if (!reduceMotion) burstSparks(TOWER.x, TOWER.y - 80, d.color, 12);
+    }
+    for (let i = 0; !reduceMotion && i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      finaleBlasts.push({
+        x: TOWER.x + Math.cos(a) * 58, y: TOWER.y + 40 + Math.sin(a) * 34,
+        r: 16, maxR: 135, life: 0.72, max: 0.72, color: i % 2 ? "#ffd166" : "#ff85bc",
+      });
+    }
+    if (reduceMotion) finaleUnits.length = 0;
+    // Send the staged Bureau vehicles out across the plaza.
+    for (let i = 0; i < finaleUnits.length; i++) {
+      const u = finaleUnits[i];
+      const ang = Math.atan2(u.y - TOWER.y, u.x - TOWER.x);
+      const spd = 460 + (i % 3) * 85;
+      u.blasted = true;
+      u.vx = Math.cos(ang) * spd;
+      u.vy = Math.sin(ang) * spd - 140;
+      u.spin = (i % 2 === 0 ? 1 : -1) * (8 + (i % 3) * 2.5);
+      finaleBlasts.push({ x: u.x, y: u.y, r: 10, maxR: 88, life: 0.58, max: 0.58, color: "#ffbd59" });
+      burstSparks(u.x, u.y, "#ffbd59", 24);
+      burstSparks(u.x, u.y, "#fff4d8", 12);
+    }
+    // Clear live patrolling units only once the player has actually broadcast the finale!
+    if (state.broadcasted) bureauState.units = [];
+    mapDirty = true;
+  }
+
+  function spawnFireworks() {
+    if (reduceMotion) return;
+    for (let i = 0; i < 3; i++) {
+      const fx = TOWER.x + (Math.random() - 0.5) * 520;
+      const fy = TOWER.y - 160 + (Math.random() - 0.5) * 220;
+      const col = STEM_DISTRICTS[Math.floor(Math.random() * STEM_DISTRICTS.length)].color;
+      burstSparks(fx, fy, col, 22);
+      finaleBlasts.push({ x: fx, y: fy, r: 8, maxR: 62, life: 0.52, max: 0.52, color: col });
+    }
+  }
+
+  function activeCutsceneBeats() {
+    return cutsceneKind === "finale" ? FINALE_BEATS : PROLOGUE_BEATS;
+  }
+
+  function cutsceneHint(beats) {
+    return `${prologueIdx + 1}/${beats.length} · SPACE / E / CLICK · ${prologueIdx === beats.length - 1 ? "FINISH" : "NEXT"} · ESC · SKIP`;
+  }
+
+  function showCutsceneBeat() {
+    const beats = activeCutsceneBeats();
+    const beat = beats[prologueIdx];
     if (!beat) { endPrologue(); return; }
     prologueTarget = beat.cam();
-    if (beat.fx) audio.fx(beat.fx);
-    if (beat.fx === "jam") ripples.push({ x: TOWER.x, y: TOWER.y, r: 24, maxR: 420, speed: 320, color: "#ffbd59", alpha: 0.7 });
-    showDialogue(beat.speaker, beat.text, beat.portrait);
-    dialogueTimer = 9999; // manual advance during prologue
-    const hint = document.querySelector(".dialogue-hint");
-    if (hint) hint.textContent = "SPACE / E / CLICK · NEXT  ·  ESC · SKIP";
+    if (cutsceneKind === "finale" && (prologueIdx === 0 || reduceMotion)) {
+      cam.x = prologueTarget.x;
+      cam.y = prologueTarget.y;
+    }
+    let stamp = beat.stamp;
+    if (beat.cutoffStem) {
+      const relay = STEM_DISTRICTS.find((d) => d.stem === beat.cutoffStem);
+      stamp = `${stamp} · ${relay.relayLabel} CUT OFF · ${relay.label}`;
+      prologueCutStems.add(beat.cutoffStem);
+      prologueCutFlash[beat.cutoffStem] = 1.0;
+      const b = relay.booth;
+      finaleBlasts.push({ x: b.x, y: b.y - 24, r: 10, maxR: 112, life: 0.62, max: 0.62, color: beat.ripple || "#ff765c" });
+      burstSparks(b.x, b.y - 26, "#ffbd59", 18);
+    }
+    const card = $("cine-card");
+    if (card) { card.textContent = stamp || ""; card.hidden = !stamp; }
+    if (beat.shake && !reduceMotion) camShake = Math.max(camShake, beat.shake);
+    if (beat.ripple) ripples.push({ x: prologueTarget.x, y: prologueTarget.y, r: 24, maxR: 480, speed: 340, color: beat.ripple, alpha: 0.78 });
+    if (beat.sparks && !reduceMotion) burstSparks(prologueTarget.x, prologueTarget.y, beat.sparks, 30);
+    if (beat.fx === "explode") triggerBureauExplosion();
+    else if (beat.fx === "fireworks") { audio.fx("unlock"); spawnFireworks(); }
+    else if (beat.fx) audio.fx(beat.fx);
+    const label = beat.fx === "explode" ? "SIGNAL BURST · ESC · SKIP" : cutsceneHint(beats);
+    const body = typeof beat.text === "function" ? beat.text() : beat.text;
+    renderDialogueCard(beat.speaker, body, beat.portrait, true, label);
+    dialogueTimer = 9999;
   }
+
   function startPrologue() {
-    if (challenge || activeInterior) return;
+    if (challenge || activeInterior || mode === "chamber") return;
     toggleHelp(false);
+    cutsceneKind = "prologue";
+    inspectorBlast = null;
+    prologueCutStems.clear();
+    for (const k of Object.keys(prologueCutFlash)) delete prologueCutFlash[k];
+    finaleBlasts.length = 0;
     mode = "prologue";
     prologueIdx = 0;
     keys.clear();
+    $("toast").hidden = true;
     $("topbar").hidden = true;
     $("deck-bar").hidden = true;
     $("minimap-wrap").hidden = true;
     $("quest-chip").hidden = true;
     $("prompt").hidden = true;
+    $("bureau-jam").hidden = true;
     $("app").classList.add("prologue-active");
-    showPrologueBeat();
+    showCutsceneBeat();
   }
+
+  function startFinaleCutscene(openSleeveAfter = false) {
+    if (!state.broadcasted || (!openSleeveAfter && (challenge || activeInterior || mode !== "roam"))) return;
+    toggleHelp(false);
+    cutsceneKind = "finale";
+    inspectorBlast = null;
+    finaleOpenSleeve = openSleeveAfter;
+    finaleBoomed = false;
+    finaleBlasts.length = 0;
+    twinkles.length = 0;
+    cineFlash = 0;
+    const cf = $("cine-flash"); if (cf) cf.style.opacity = "0";
+    mode = "prologue";
+    prologueIdx = 0;
+    keys.clear();
+    vehicle = null;
+    activeInterior = null;
+    audio.setIndoor(false);
+    stageFinaleUnits();
+    $("toast").hidden = true;
+    $("topbar").hidden = true;
+    $("deck-bar").hidden = true;
+    $("minimap-wrap").hidden = true;
+    $("quest-chip").hidden = true;
+    $("prompt").hidden = true;
+    $("bureau-jam").hidden = true;
+    $("app").classList.add("prologue-active");
+    showCutsceneBeat();
+  }
+
   function advancePrologue() {
+    if (inspectorBlast && inspectorBlast.elapsed < inspectorBlast.hold) return;
     prologueIdx++;
-    if (prologueIdx >= PROLOGUE_BEATS.length) endPrologue();
-    else showPrologueBeat();
+    if (prologueIdx >= activeCutsceneBeats().length) endPrologue();
+    else showCutsceneBeat();
   }
+
   function endPrologue() {
+    const wasFinale = cutsceneKind === "finale";
+    const openSlv = finaleOpenSleeve;
+    cutsceneKind = null;
+    inspectorBlast = null;
     prologueIdx = -1;
     prologueTarget = null;
-    state.prologueSeen = true;
-    saveState();
+    prologueCutStems.clear();
+    for (const k of Object.keys(prologueCutFlash)) delete prologueCutFlash[k];
+    finaleUnits.length = 0;
+    finaleBlasts.length = 0;
+    twinkles.length = 0;
+    cineFlash = 0;
+    const cf = $("cine-flash"); if (cf) cf.style.opacity = "0";
+    finaleOpenSleeve = false;
+    if (!wasFinale) {
+      state.prologueSeen = true;
+      saveState();
+    } else if (state.broadcasted) {
+      finaleBoomed = true;
+      bureauState.units = [];
+    } else {
+      bureau.syncPatrolCount(bureauState, capturedCount(), state.broadcasted);
+    }
     mode = "roam";
     $("app").classList.remove("prologue-active");
-    const hint = document.querySelector(".dialogue-hint");
-    if (hint) hint.textContent = "ESC / CLICK · DISMISS";
-    dismissDialogue();
+    const cc = $("cine-card"); if (cc) cc.hidden = true;
+    setDialogueHint("ESC / CLICK · DISMISS");
+    dismissDialogue(true);
     $("topbar").hidden = false;
     $("deck-bar").hidden = false;
     updateRadarVisibility();
     if (isTouch) { $("touch-pad").hidden = false; $("touch-dash").hidden = false; }
     syncDeckUI();
-    showToast("Start at Subway Grate (NW) or open the map (M) to pick any relay.", 4.2);
+    if (wasFinale) {
+      if (openSlv) openSleeve();
+      else showToast(state.broadcasted ? "★ ON AIR · Pirate Radio City is free! ★" : "★ Encore replay complete · Patrols still active ★", 4.0);
+    } else {
+      showToast("Start at Subway Grate (NW) or open the map (M) to pick any relay.", 4.2);
+    }
   }
 
   const dialogueCursor = new Map();
@@ -520,8 +827,36 @@
     const el = $("toast"); el.textContent = msg; el.hidden = false; toastTimer = duration;
   }
 
+  function clueFound(clue) {
+    if (clue.source === "poster") return !!state.posters[clue.id];
+    if (clue.source === "exhibit") return !!state.exhibits[clue.id];
+    if (clue.source === "landmark") return !!state.landmarks[clue.id];
+    return !!state.evidence[clue.id];
+  }
+
   function clueCount(quest) {
-    return quest.steps[0].clues.filter((clue) => state.evidence[clue.id]).length;
+    return quest.steps[0].clues.filter(clueFound).length;
+  }
+
+  function cluePosition(clue) {
+    if (clue.interiorId) return DOORS.find((door) => door.interiorId === clue.interiorId)?.door;
+    if (clue.source === "poster") return bureau.POSTERS.find((poster) => poster.id === clue.id);
+    if (clue.source === "landmark") return LANDMARKS.find((site) => site.id === clue.id);
+    return clue;
+  }
+
+  function notifyBureauClue(id, fallback) {
+    const clue = leadQuest.steps[0].clues.find((item) => item.id === id);
+    if (clue && activeStep(leadQuest)?.step.type === "investigation") {
+      const count = clueCount(leadQuest);
+      const total = leadQuest.steps[0].clues.length;
+      showClueNotice(count === total ? "Lead evidence is ready to review" : `${clue.label} · Lead ${count}/${total}`, "lead");
+      return;
+    }
+    if (fallback) {
+      selectedClueId = id;
+      showClueNotice(fallback, "bureau");
+    }
   }
 
   function showClueNotice(message, caseId) {
@@ -692,6 +1027,7 @@
   function syncDeckUI() {
     const c = capturedCount(), totalS = STEM_DISTRICTS.length, tc = tapeCount();
     $("clock-chip").textContent = `${BPM} BPM · ${c}/${totalS}`;
+    $("replay-finale-btn").hidden = !state.broadcasted;
     lastClockChipText = "";
     $("tape-chip").textContent = `${tc}/${FIELD_TAPES.length} TAPES`;
     const listenerText = `${bureau.listenersCount(state, c).toLocaleString()} LIVE`;
@@ -720,7 +1056,7 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${Object.keys(state.evidence).length}|` +
+    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${investigations.map(clueCount).join(",")}|` +
       activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
@@ -870,14 +1206,21 @@
     dialog.showModal();
   }
 
+  function leadFerryAvailable(id) {
+    const stage = activeStep(leadQuest)?.idx;
+    return (id === "ferry-needle" && stage === 0) || (id === "ferry-lantern" && stage === 1);
+  }
+
   function openTransit(origin, service) {
     if (!state.visitedStops[origin.id]) { state.visitedStops[origin.id] = true; saveState(); }
     const dialog = $("transit-dialog");
     const allStops = service === "ferry" ? FERRY_STOPS : SUBWAY_PORTALS;
-    const stops = allStops.filter((stop) => stop.id !== origin.id && !!state.visitedStops[stop.id]);
+    const stops = allStops.filter((stop) => stop.id !== origin.id && (state.visitedStops[stop.id] ||
+      (service === "ferry" && ((origin.id === "ferry-east" && leadFerryAvailable(stop.id)) ||
+        (stop.id === "ferry-east" && leadFerryAvailable(origin.id))))));
     $("transit-title").textContent = service === "ferry" ? "Harbor ferry" : "Subway";
     $("transit-location").textContent = stops.length
-      ? `From ${origin.name}. Select a visited stop.`
+      ? `From ${origin.name}. Select a stop.`
       : `From ${origin.name}. No other stops discovered yet — explore to unlock fast travel!`;
     const list = $("transit-stops");
     list.replaceChildren();
@@ -1083,7 +1426,8 @@
   function startSkirmish(entry) {
     if (mode !== "roam") return;
     beginTuning();
-    tuner.startSkirmish(entry);
+    if (entry.step.kind === "protocol") tuner.startProtocol(entry);
+    else tuner.startSkirmish(entry);
   }
 
   function closeTuning() {
@@ -1108,23 +1452,29 @@
     }
   }
 
-  function openChamber(caughtDef, lostRelay, hardMode) {
+  function openChamber(caughtDef, lostRelay, hardMode, annex = false) {
+    annexRun = annex;
+    chamberTouch.x = chamberTouch.y = 0;
     keys.clear();
     vehicle = null;
     activeInterior = null;
     audio.setIndoor(true);
     audio.updateBureauHum(0.45);
     chamberLostRelay = lostRelay;
-    chamberRun = chamber.create(hardMode);
+    chamberRun = chamber.create(hardMode, annex);
     mode = "chamber";
     $("bureau-jam").hidden = true;
     $("prompt").hidden = true;
     $("dialogue").hidden = true;
+    $("chamber-title").textContent = annex ? "Bureau Annex Security" : "Anechoic Chamber";
+    chamberCanvas.setAttribute("aria-label", annex ? "Security room with guards and an access card" : "Anechoic Chamber escape room");
+    $("annex-leave").hidden = !annex;
+    $("chamber-strikes").hidden = annex;
     $("chamber-strikes").textContent = hardMode ? "STRIKE 3/3!" : `STRIKES ${state.arrests}/3`;
-    $("chamber-sub").textContent = lostRelay
+    $("chamber-sub").textContent = annex ? "North Highlands · Records entrance" : lostRelay
       ? `Caught by ${caughtDef.name} · Strike 3! ${lostRelay.label} was unplugged!`
       : `Caught by ${caughtDef.name} · Dead Air Holding · Slip out the east airlock`;
-    $("chamber-status").textContent = lostRelay
+    $("chamber-status").textContent = annex ? "Take the access card from the north alcove. Reach the east door." : lostRelay
       ? `3rd arrest knocked ${lostRelay.label} to standby. Escape & re-tune it!`
       : "Hide behind foam wedges. Knock [E] to lure guards, reach EXIT →.";
     $("chamber-alert-fill").style.width = "0%";
@@ -1134,6 +1484,10 @@
   function finishChamber() {
     if (chamberDialog.open) chamberDialog.close();
     const gotGear = !!chamberRun?.gotHeadphones;
+    if (annexRun) {
+      leaveAnnex(true);
+      return;
+    }
     const lost = chamberLostRelay;
     chamberRun = null;
     chamberLostRelay = null;
@@ -1161,6 +1515,24 @@
       showDialogue("DJ STATIC", gotGear
         ? "Clean escape AND you snagged your spare headphones! Watch those amber patrol cones—honk [H] to lure them off!"
         : "Clean breakout from the Anechoic Chamber! Keep out of Bureau spotlights (or honk [H] to lure them off)—3 arrests shuts a relay down!");
+    }
+  }
+
+  function leaveAnnex(completed = false) {
+    if (!annexRun) return;
+    annexRun = false;
+    chamberRun = null;
+    chamberTouch.x = chamberTouch.y = 0;
+    keys.clear();
+    if (chamberDialog.open) chamberDialog.close();
+    mode = "roam";
+    audio.setIndoor(false);
+    audio.updateBureauHum(0);
+    bureauState.hitCd = 4.5;
+    if (completed && activeStep(leadQuest)?.step.type === "infiltration") {
+      state.evidence["lead-annex-access"] = true;
+      advanceQuest(leadQuest, null, null, true);
+      enterInterior(annexDoor);
     }
   }
 
@@ -1195,9 +1567,9 @@
         audio.fx("unlock");
         const isQuestStep = activeStep(skirmish.quest)?.idx === skirmish.index;
         if (isQuestStep) {
-          removeMarketPatrol();
-          spawnBureauFlee("car", skirmish.step.x + 18, skirmish.step.y + 8, 0.08);
-          advanceQuest(skirmish.quest, skirmish.step.x, skirmish.step.y, true);
+          if (skirmish.step.kind === "skirmish") removeMarketPatrol();
+          if (!activeInterior) spawnBureauFlee("car", skirmish.step.x + 18, skirmish.step.y + 8, 0.08);
+          advanceQuest(skirmish.quest, null, null, true);
         }
         else showToast(`CLERK VALE routed · ${r} (${Math.round(acc * 100)}%)`, 3.2);
         if (skirmish.step.winCards?.length) showConversation(skirmish.step.winCards);
@@ -1251,7 +1623,7 @@
     const show = audio.triggerFinaleShow();
     if (!show) return;
     finaleShow = { ...show, dropped: false, lastCountdown: -1, openSleeveAfter };
-    showToast("00.00 FM · All six relays are ready.", 3.6);
+    if (mode !== "prologue") showToast("00.00 FM · All six relays are ready.", 3.6);
   }
 
   function triggerBroadcast() {
@@ -1261,7 +1633,7 @@
     audio.setVictory(true);
     for (const d of STEM_DISTRICTS) state.mutedStems[d.stem] = false;
     saveState(); syncDeckUI();
-    launchFinaleDrop(true);
+    startFinaleCutscene(true);
   }
 
   function renderSleeve() {
@@ -1315,7 +1687,7 @@
     $("sleeve-drop").hidden = !state.broadcasted;
     $("sleeve-clash").hidden = !state.broadcasted;
     $("sleeve-caption").textContent = state.evidenceAired
-      ? "On air: The Needle Island recording and harbor ledger exposed the Bureau's orders."
+      ? "The broadcast exposed the Bureau's shutdown order."
       : state.secretFound
       ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
       : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
@@ -1896,7 +2268,7 @@
           return { type: "roomStep", target: rs, key: "E", text: rs.step.prompt };
         }
       }
-      const clue = clues.find((item) => item.interiorId === activeInterior.id && !state.evidence[item.id] &&
+      const clue = clues.find((item) => !item.source && !item.cabinet && item.interiorId === activeInterior.id && !clueFound(item) &&
         Math.hypot(inPlayer.x - item.x, inPlayer.y - item.y) < 58);
       if (clue) return { type: "evidence", target: clue, key: "E", text: clue.prompt };
       for (const cabinet of activeInterior.props) {
@@ -1952,6 +2324,13 @@
       questFirst = active;
     }
     if (closestChallenge) return closestChallenge;
+    const leadObjective = activeStep(leadQuest)?.step;
+    if (leadObjective?.interiorId === "far-lantern-beacon") {
+      const entrance = DOORS.find((door) => door.interiorId === leadObjective.interiorId);
+      if (Math.hypot(player.x - entrance.door.x, player.y - entrance.door.y) < 42) {
+        return { type: "door", target: entrance, key: "E", text: "Enter Far Lantern Signal House" };
+      }
+    }
     // Discoverable outer-world landmark beacons
     if (LANDMARKS) {
       for (const lm of LANDMARKS) {
@@ -1977,6 +2356,13 @@
     // Enterable building doorways
     for (const q of DOORS) {
       if (Math.hypot(player.x - q.door.x, player.y - q.door.y) < 42) {
+        if (q === annexDoor) {
+          const step = activeStep(leadQuest)?.step;
+          if (step?.type === "infiltration") return { type: "annex", key: "E", text: step.prompt };
+          if (!(step?.interiorId === q.interiorId || state.evidence["lead-annex-access"])) {
+            return { type: "annexLocked", key: "E", text: "Check annex access" };
+          }
+        }
         const star = questTargetsDoor(q.interiorId) ? " ★" : "";
         return { type: "door", target: q, key: "E", text: `Enter ${q.door.label}${star}` };
       }
@@ -2112,8 +2498,8 @@
         showToast(`Place discovered · ${lm.label}`, 2.6);
       }
       if (bureau.CLUES.some((c) => c.source === "landmark" && c.id === lm.id)) {
-        selectedClueId = lm.id;
-        showClueNotice(`New evidence · ${lm.label}`, "bureau");
+        syncDeckUI();
+        notifyBureauClue(lm.id, `New evidence · ${lm.label}`);
       }
     } else if (nearby.type === "poster") {
       const p = nearby.target;
@@ -2121,12 +2507,17 @@
       burstSparks(p.x, p.y - 12, "#ff85bc", 20);
       ripples.push({ x: p.x, y: p.y, r: 12, maxR: 190, speed: 280, color: "#ff85bc", alpha: 0.72 });
       showToast(`Tagged ${p.label}! +${bureau.POSTER_LISTENERS.toLocaleString()} listeners tuned in.`, 3.0);
+      notifyBureauClue(p.id);
       for (const q of QUESTS) {
         const a = activeStep(q);
         if (a?.step.type === "posters" && posterCount() >= a.step.count) {
           advanceQuest(q, p.x, p.y);
         }
       }
+    } else if (nearby.type === "annex") {
+      openChamber(null, null, false, true);
+    } else if (nearby.type === "annexLocked") {
+      showDialogue("Control Annex", "The service entrance is locked. The Clue Board can help you trace who sent the shutdown order.", "archive");
     } else if (nearby.type === "door") enterInterior(nearby.target);
     else if (nearby.type === "exit") exitInterior();
     else if (nearby.type === "exhibit") {
@@ -2172,19 +2563,25 @@
       const isNew = !state.exhibits[id];
       if (isNew) { state.exhibits[id] = true; saveState(); }
       showDialogue(activeInterior.name, nearby.target.note);
-      if (isNew && bureau.CLUES.some((c) => c.id === id)) {
-        selectedClueId = id;
-        showClueNotice("New Bureau evidence", "bureau");
+      if (isNew) {
+        syncDeckUI();
+        notifyBureauClue(id, bureau.CLUES.some((c) => c.id === id) ? "New Bureau evidence" : "");
       }
     }
     else if (nearby.type === "roomStep") {
       const { quest, step } = nearby.target;
+      if (step.type === "roomBattle") {
+        const encounter = { quest, step, index: nearby.target.idx };
+        showConversation(step.preRaceCards, () => startSkirmish(encounter));
+        return;
+      }
       if (step.type === "decode") {
         openDecoder = true;
         decoderInput = [];
         openClueBoard(quest.stem);
         return;
       }
+      if (step.evidenceId) state.evidence[step.evidenceId] = true;
       advanceQuest(quest, step.x, step.y);
       if (nearby.target.quest.stem === "drums" && nearby.target.step.type === "switch") powerOnRelay(nearby.target.quest);
     } else if (nearby.type === "outdoorStep") {
@@ -2417,6 +2814,51 @@
         else burstSparks(f.x - Math.cos(f.angle) * 24, f.y - Math.sin(f.angle) * 24, "#ffbd59", 3);
       }
       if (f.life <= 0) bureauFlee.splice(i, 1);
+    }
+
+    if (inspectorBlast && inspectorBlast.elapsed < window.CityFinale.duration) {
+      const { hold, elapsed } = inspectorBlast;
+      inspectorBlast.elapsed += dt;
+      if (elapsed < hold && inspectorBlast.elapsed >= hold) {
+        setDialogueHint(cutsceneHint(FINALE_BEATS));
+      }
+    }
+
+    // Update the finale's flash, vehicle debris, and distant twinkles.
+    if (cineFlash > 0) {
+      cineFlash = Math.max(0, cineFlash - dt * 1.9);
+      const cf = $("cine-flash"); if (cf) cf.style.opacity = cineFlash.toFixed(3);
+    }
+    for (const k of Object.keys(prologueCutFlash)) {
+      prologueCutFlash[k] -= dt * 0.9;
+      if (prologueCutFlash[k] <= 0) delete prologueCutFlash[k];
+    }
+    for (let i = finaleBlasts.length - 1; i >= 0; i--) {
+      const b = finaleBlasts[i];
+      b.life -= dt;
+      b.r += (b.maxR - b.r) * Math.min(1, dt * 6.5);
+      if (b.life <= 0) finaleBlasts.splice(i, 1);
+    }
+    for (let i = finaleUnits.length - 1; i >= 0; i--) {
+      const u = finaleUnits[i];
+      if (!u.blasted) continue;
+      u.x += u.vx * dt;
+      u.y += u.vy * dt;
+      u.angle += u.spin * dt;
+      u.scale = Math.max(0.25, u.scale - dt * 0.42);
+      u.puffCd -= dt;
+      if (u.puffCd <= 0) {
+        u.puffCd = 0.06;
+        burstSparks(u.x, u.y, "#ffbd59", 3);
+      }
+      if (u.scale <= 0.28 || Math.hypot(u.x - TOWER.x, u.y - TOWER.y) > 950) {
+        twinkles.push({ x: u.x, y: u.y, life: 0.9, max: 0.9, color: "#fff4b8" });
+        finaleUnits.splice(i, 1);
+      }
+    }
+    for (let i = twinkles.length - 1; i >= 0; i--) {
+      twinkles[i].life -= dt;
+      if (twinkles[i].life <= 0) twinkles.splice(i, 1);
     }
 
     if (toastTimer > 0 && (toastTimer -= dt) <= 0) $("toast").hidden = true;
@@ -2677,8 +3119,8 @@
     // Anechoic Chamber stealth breakout minigame loop
     if (mode === "chamber" && chamberRun) {
       const input = {
-        x: (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + (touchVec.active ? touchVec.x : 0),
-        y: (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0) + (touchVec.active ? touchVec.y : 0),
+        x: (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0) + chamberTouch.x,
+        y: (keys.has("s") || keys.has("arrowdown") ? 1 : 0) - (keys.has("w") || keys.has("arrowup") ? 1 : 0) + chamberTouch.y,
         dash: keys.has("shift"),
       };
       const res = chamber.update(chamberRun, dt, input);
@@ -2686,7 +3128,7 @@
       $("chamber-alert-fill").style.width = `${Math.round(chamberRun.alert * 100)}%`;
       if (res.gotGear) {
         audio.fx("item");
-        $("chamber-status").textContent = "Grabbed your spare headphones! Now slip out EXIT →!";
+        $("chamber-status").textContent = annexRun ? "Access card collected. Reach the east door." : "Headphones recovered. Reach the east exit.";
       } else if (res.caught) {
         audio.fx("jam");
         $("chamber-status").textContent = "Spotted! Back behind the foam wedges—try knocking [E] to lure them!";
@@ -2749,22 +3191,22 @@
           const n = Math.ceil(rem);
           if (n !== finaleShow.lastCountdown) {
             finaleShow.lastCountdown = n;
-            showToast(`GOING LIVE IN ${n}…`, 0.9);
+            if (mode !== "prologue") showToast(`GOING LIVE IN ${n}…`, 0.9);
           }
         }
         if (nowA >= finaleShow.dropTime) {
           finaleShow.dropped = true;
           finalePulse = 1.6;
           if (state.evidenceAired && finaleShow.openSleeveAfter) {
-            showDialogue("DJ STATIC", "You are listening to 00.00 FM. The Needle Island recording names the office that ordered the shutdown. The harbor ledger shows how they did it. Every station has a copy now.", "dj");
+            showDialogue("DJ STATIC", broadcastReport(), "dj");
             showToast("On air · Bureau evidence broadcast", 4.5);
-          } else {
+          } else if (mode !== "prologue") {
             showToast("★ ON AIR · 00.00 FM ENCORE LIVE ★", 4.5);
           }
-          // Massive multi-color harmonic wave explosion from spire!
-          for (const d of STEM_DISTRICTS) {
+          // Send a second wave from the spire on the audio drop.
+          for (const d of reduceMotion ? STEM_DISTRICTS.slice(0, 1) : STEM_DISTRICTS) {
             ripples.push({ x: TOWER.x, y: TOWER.y, r: 40, maxR: 1100, speed: 340 + d.index * 55, color: d.color, alpha: 0.85 });
-            burstSparks(TOWER.x, TOWER.y - 120, d.color, 26);
+            if (!reduceMotion) burstSparks(TOWER.x, TOWER.y - 120, d.color, 26);
           }
         }
       } else if (nowA >= finaleShow.endTime) {
@@ -3072,12 +3514,14 @@
     }
 
     for (const d of STEM_DISTRICTS) {
-      const cap = !!state.captured[d.stem];
-      const powered = isRelayPowered(d.stem);
+      const inPrologue = cutsceneKind === "prologue";
+      const cap = inPrologue ? !prologueCutStems.has(d.stem) : !!state.captured[d.stem];
+      const powered = inPrologue ? !prologueCutStems.has(d.stem) : isRelayPowered(d.stem);
+      const cutFlash = inPrologue ? (prologueCutFlash[d.stem] || 0) : 0;
       if (cap) {
         ctx.save(); ctx.beginPath(); ctx.moveTo(d.booth.x, d.booth.y); ctx.lineTo(TOWER.x, TOWER.y);
-        ctx.strokeStyle = gfx.rgba(d.color, 0.22 + audio.stemMeters[d.stem] * pulseScale * 0.22); ctx.lineWidth = 2;
-        ctx.setLineDash([8, 14]); ctx.lineDashOffset = beatActive && !reduceMotion ? -now * 30 * pulseScale : 0; ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = gfx.rgba(d.color, inPrologue ? 0.36 : 0.22 + audio.stemMeters[d.stem] * pulseScale * 0.22); ctx.lineWidth = 2;
+        ctx.setLineDash([8, 14]); ctx.lineDashOffset = (beatActive || inPrologue) && !reduceMotion ? -now * (inPrologue ? 42 : 30 * pulseScale) : 0; ctx.stroke(); ctx.restore();
       }
       if (d.booth.x + 120 < minX || d.booth.x - 120 > maxX || d.booth.y + 120 < minY || d.booth.y - 120 > maxY) continue;
       const lvl = powered ? audio.stemMeters[d.stem] * pulseScale : 0;
@@ -3085,17 +3529,40 @@
       ctx.beginPath(); ctx.arc(d.booth.x, d.booth.y, pulseR, 0, Math.PI * 2);
       ctx.fillStyle = powered ? gfx.rgba(d.color, cap ? 0.16 : 0.1 + lvl * 0.12) : "rgba(40,36,56,0.22)";
       ctx.fill();
-      ctx.strokeStyle = powered ? d.color : "rgba(180,170,200,0.42)"; ctx.lineWidth = cap ? 2.5 : 1.8;
+      ctx.strokeStyle = powered ? d.color : cutFlash > 0 ? "#ff765c" : "rgba(180,170,200,0.42)"; ctx.lineWidth = cap || cutFlash > 0 ? 2.5 : 1.8;
       if (!cap) ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
       ctx.drawImage(CityArt.receiver(powered ? d.color : "#6e6e7a"), d.booth.x-35, d.booth.y-59, 70,61);
+      if (cutFlash > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, cutFlash * 1.1);
+        ctx.strokeStyle = "#ff765c";
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(d.booth.x - 30, d.booth.y - 54); ctx.lineTo(d.booth.x + 30, d.booth.y + 2);
+        ctx.moveTo(d.booth.x + 30, d.booth.y - 54); ctx.lineTo(d.booth.x - 30, d.booth.y + 2);
+        ctx.stroke();
+        ctx.font = "800 13px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fff4d8";
+        ctx.strokeStyle = "#3a1219";
+        ctx.lineWidth = 4;
+        const fy = d.booth.y - d.booth.r - 30 - (1 - cutFlash) * 20;
+        ctx.strokeText("CUT OFF!", d.booth.x, fy);
+        ctx.fillText("CUT OFF!", d.booth.x, fy);
+        ctx.restore();
+      }
       if (!powered && !state.eco && Math.sin(now * 27 + d.index * 5) > 0.35) {
         ctx.fillStyle = "rgba(216,220,230,0.65)";
         ctx.fillRect(d.booth.x - 16 + ((now * 89 + d.index * 13) % 28), d.booth.y - 42, 7, 2);
         ctx.fillRect(d.booth.x - 10 + ((now * 53 + d.index * 19) % 22), d.booth.y - 26, 9, 2);
       }
       ctx.font = "700 11px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
-      ctx.fillStyle = powered ? d.color : "#ffbd59";
-      const label = cap ? `${d.label} ✓ ${state.ranks[d.stem] || ""}` : powered ? `TUNE ${d.label}` : `${d.label} · QUIET HOURS`;
+      ctx.fillStyle = powered ? d.color : cutFlash > 0 ? "#ff765c" : "#ffbd59";
+      const relayHeading = `${d.relayLabel} · ${d.label}`;
+      const label = inPrologue
+        ? (powered ? relayHeading : `${relayHeading} · CUT OFF`)
+        : (cap ? `${relayHeading} ✓ ${state.ranks[d.stem] || ""}` : powered ? relayHeading : `${relayHeading} · QUIET HOURS`);
       ctx.fillText(label, d.booth.x, d.booth.y - d.booth.r - 12);
     }
 
@@ -3201,6 +3668,34 @@
       ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.6));
       ctx.translate(f.x, f.y); ctx.rotate(f.angle);
       ctx.drawImage(CityArt.vehicle(f.sprite, "#ffbd59"), -34, -20, 68, 40);
+      ctx.restore();
+    }
+    for (const u of finaleUnits) {
+      ctx.save();
+      ctx.translate(u.x, u.y); ctx.rotate(u.angle); ctx.scale(u.scale, u.scale);
+      ctx.drawImage(CityArt.vehicle(u.sprite, "#ffbd59"), -34, -20, 68, 40);
+      ctx.restore();
+    }
+    for (const b of finaleBlasts) {
+      const a = Math.max(0, b.life / b.max);
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = "#fff4d8";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = b.color; ctx.lineWidth = 4 * a + 1;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    for (const tw of twinkles) {
+      const t = tw.life / tw.max;
+      const sz = 18 * Math.sin(t * Math.PI);
+      ctx.save();
+      ctx.translate(tw.x, tw.y);
+      ctx.fillStyle = tw.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.25, -sz * 0.25); ctx.lineTo(sz, 0);
+      ctx.lineTo(sz * 0.25, sz * 0.25); ctx.lineTo(0, sz); ctx.lineTo(-sz * 0.25, sz * 0.25);
+      ctx.lineTo(-sz, 0); ctx.lineTo(-sz * 0.25, -sz * 0.25); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
@@ -3356,6 +3851,13 @@
     if (TOWER.x + 240 > minX && TOWER.x - 240 < maxX && TOWER.y + 110 > minY && TOWER.y - 660 < maxY) {
       renderables.push({ type: "tower", y: TOWER.y + 18, obj: TOWER });
     }
+    const showInspector = cutsceneKind === "finale"
+      ? !finaleBoomed
+      : mode === "roam" && !state.broadcasted && !state.muteDefeated && capturedCount() === STEM_DISTRICTS.length;
+    if (showInspector && inspectorAtSpire.x + 26 > minX && inspectorAtSpire.x - 26 < maxX &&
+        inspectorAtSpire.y + 12 > minY && inspectorAtSpire.y - 74 < maxY) {
+      renderables.push({ type: "inspector", y: inspectorAtSpire.y, obj: inspectorAtSpire });
+    }
     if (LIGHTHOUSE.x + 90 > minX && LIGHTHOUSE.x - 90 < maxX && LIGHTHOUSE.y + 80 > minY && LIGHTHOUSE.y - 160 < maxY) {
       renderables.push({ type: "lighthouse", y: LIGHTHOUSE.y + 10, obj: LIGHTHOUSE });
     }
@@ -3437,6 +3939,18 @@
         ctx.restore();
       } else if (item.type === "tower") {
         drawBroadcastSpire(now, kick);
+      } else if (item.type === "inspector") {
+        ctx.drawImage(gfx.getBlobShadow(), o.x - 23, o.y - 6, 46, 16);
+        window.CityFinale.drawInspector(ctx, CityArt, o);
+        if (cutsceneKind === "finale" || Math.hypot(player.x - o.x, player.y - o.y) < 165) {
+          ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = "#21182c";
+          ctx.lineWidth = 4;
+          ctx.strokeText("INSPECTOR MUTE", o.x, o.y - 62);
+          ctx.fillStyle = "#ffdd9e";
+          ctx.fillText("INSPECTOR MUTE", o.x, o.y - 62);
+        }
       } else if (item.type === "lighthouse") {
         drawLighthouse(now, kick);
       } else if (item.type === "torii") {
@@ -3672,9 +4186,10 @@
         ctx.drawImage(gfx.getGlow(l.c), l.x - rad, l.y - 26 - rad, rad * 2, rad * 2);
       }
       for (const d of STEM_DISTRICTS) {
-        const rad = (state.captured[d.stem] ? 170 : 125) * bScale;
+        if (cutsceneKind === "prologue" && prologueCutStems.has(d.stem)) continue;
+        const rad = (cutsceneKind === "prologue" || state.captured[d.stem] ? 170 : 125) * bScale;
         if (d.booth.x + rad < minX || d.booth.x - rad > maxX || d.booth.y + rad < minY || d.booth.y - rad > maxY) continue;
-        ctx.globalAlpha = ((state.captured[d.stem] ? 0.25 : 0.16) + audio.stemMeters[d.stem] * pulseScale * 0.12) * bMul;
+        ctx.globalAlpha = ((cutsceneKind === "prologue" || state.captured[d.stem] ? 0.25 : 0.16) + audio.stemMeters[d.stem] * pulseScale * 0.12) * bMul;
         ctx.drawImage(gfx.getGlow(d.color), d.booth.x - rad, d.booth.y - rad, rad * 2, rad * 2);
       }
       const tr = (state.broadcasted ? 225 : 130 + capturedCount() * 14) * bScale;
@@ -3754,6 +4269,9 @@
       }
     }
 
+    if (inspectorBlast && inspectorBlast.elapsed < window.CityFinale.duration) {
+      window.CityFinale.drawBlast(ctx, CityArt, inspectorBlast);
+    }
     ctx.restore();
 
     // Foreground overhead parallax cables (1.08× scroll)
@@ -3957,7 +4475,7 @@
 
   function drawBroadcastSpire(now, kick) {
     const { x, y } = TOWER;
-    const live = state.broadcasted;
+    const live = state.broadcasted && (cutsceneKind !== "finale" || finaleBoomed);
     const color = live ? "#88ffdf" : "#ff6059";
     ctx.save();
     ctx.translate(x, y);
@@ -4216,10 +4734,10 @@
     if (!roomDrawables.has(room)) {
       const furniture = room.props.map((prop) => ({ y: prop.y + prop.h, prop }));
       const exhibits = (room.exhibits || []).map((item) => ({ y: item.y, item }));
-      const evidence = clues.filter((clue) => clue.interiorId === room.id && !clue.cabinet)
+      const evidence = clues.filter((clue) => clue.interiorId === room.id && !clue.cabinet && !clue.source)
         .map((item) => ({ y: item.y, item, clue: true }));
       const questObjects = QUESTS.flatMap((quest) => quest.steps
-        .filter((step) => step.interiorId === room.id && step.art)
+        .filter((step) => step.interiorId === room.id && (step.art || step.type === "roomBattle"))
         .map((step) => ({ y: step.y, item: step, color: quest.itemColor, quest })));
       const drawables = [...furniture, ...exhibits, ...evidence, ...questObjects];
       drawables.sort((a, b) => a.y - b.y);
@@ -4257,7 +4775,14 @@
       const active = entry.clue ? !state.evidence[item.id] || activeStep(item.quest)?.step.type === "decode"
         : quest && activeStep(quest)?.step === item;
       // Equipment stays in place. A quest document appears when its step is active.
-      if (quest && !active && item.art === "paper") continue;
+      if (quest && !active && (item.art === "paper" || item.type === "roomBattle" || item.label === "Master oscillator")) continue;
+      if (item.type === "roomBattle") {
+        if (item.portrait === "mute") window.CityFinale.drawInspector(ctx, CityArt, item);
+        else drawStandingCharacter(item.x, item.y, { coat: "#453344", accent: "#ffbd59", hair: "#2e1c2a" });
+        ctx.fillStyle = "#ffddac"; ctx.textAlign = "center"; ctx.font = "700 12px sans-serif";
+        ctx.fillText(item.actor, item.x, item.y - 60);
+        continue;
+      }
       const color = entry.color || room.color;
       if (active || nearby?.target === item) {
         ctx.globalAlpha = reduceMotion ? 0.35 : 0.35 + kick * 0.22;
@@ -4392,7 +4917,8 @@
       }
       if (step.type === "investigation") {
         for (const clue of step.clues) {
-          if (!state.evidence[clue.id]) add(clue.id, "quest", clue.interiorId ? DOORS.find((door) => door.interiorId === clue.interiorId).door : clue, clue.where, quest.itemColor);
+          const position = cluePosition(clue);
+          if (!clueFound(clue) && position) add(clue.id, "quest", position, clue.where, quest.itemColor);
         }
         continue;
       }
@@ -4400,7 +4926,7 @@
       const target = isChallenge && challenge?.entry.step === step ? challenges.target(challenge) : null;
       const awaitingTube = quest === tubeRace.quest && state.tubeAtFinish;
       const point = awaitingTube ? tubeCrate : isChallenge || step.type === "outdoor" ? target || step
-        : step.type === "decode" ? quest.door
+        : step.interiorId ? DOORS.find((door) => door.interiorId === step.interiorId)?.door
         : step.type === "posters"
           ? bureau.POSTERS.filter((p) => !state.posters[p.id]).sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0]
           : step.npc
@@ -4606,7 +5132,7 @@
     $("case-title").textContent = investigation.title || "The Missing Vintage Tube";
     $("case-clue-count").textContent = `${count}/${investigation.clues.length} pieces of evidence`;
     $("case-evidence").replaceChildren(...investigation.clues.map((clue) => {
-      const found = !!state.evidence[clue.id];
+      const found = clueFound(clue);
       const card = document.createElement("li");
       const title = document.createElement("strong");
       const place = document.createElement("small");
@@ -4620,6 +5146,7 @@
     }));
     const step = activeStep(quest)?.step;
     const onRun = step?.type === "challenge";
+    const leadObjective = quest === leadQuest && step && step !== investigation;
     const recovery = step?.type === "recovery";
     const recovered = state.quests[quest.stem] === "hasItem" || isRelayPowered(quest.stem);
     const deduction = ready && step === investigation && investigation.deduction;
@@ -4630,10 +5157,11 @@
     $("case-lead-title").textContent = salvage || decoder ? step.title : recovered
       ? (quest.stem === "arp" ? "Relay key rebuilt" : "Equipment recovered")
       : onRun ? investigation.lead || "Connection found · West Cargo Impound"
-      : optics ? "Align the Mirror Court mirrors" : deduction ? "Triangulate the signal"
+      : optics ? "Align the Mirror Court mirrors" : deduction ? deduction.title || "Triangulate the signal"
       : recovery ? "Recovery site marked" : "Next step";
     $("case-lead-text").textContent = salvage || (decoder && openDecoder) ? step.instruction
       : decoder ? step.hint + "."
+      : leadObjective ? step.hint + "."
       : recovered && quest.stem === "arp" ? (isRelayPowered("arp")
         ? "The bus carried a timed order to put all six relays under one Bureau controller."
         : "The key contains an order to switch all six relays to Bureau control. Take it to Pix.")
@@ -4644,22 +5172,23 @@
       : deduction ? deduction.prompt
       : optics ? "Turn the mirrors to send the beam to the receiver. Test each band."
       : step === investigation ? "Review the evidence to reveal the next objective." : `Talk to ${quest.npc} to start the investigation.`;
-    $("case-track").textContent = needsTube ? "Track the Vintage Tube" : recovery
+    $("case-track").textContent = leadObjective ? "Track the objective" : needsTube ? "Track the Vintage Tube" : recovery
       ? (vehicle === "boat" ? "Track the recovery site" : "Track the launch")
       : decoder ? "Track the sync terminal" : quest.stem === "arp" ? "Track the bus stop"
       : quest === chordsQuest ? "Track the pursuit" : "Track the launch";
-    $("case-track").hidden = !onRun && !recovery && !decoder;
+    $("case-track").hidden = !onRun && !recovery && !decoder && !leadObjective;
     $("case-actions").replaceChildren();
     $("case-feedback").textContent = "";
-    $("case-bearings").hidden = !deduction;
+    $("case-bearings").hidden = !deduction || !!deduction.title;
     $("case-mirrors").hidden = !optics;
     if (optics) renderMirrorControls(quest);
     if (decoder && openDecoder) renderDecoderControls(quest, step);
     if (deduction) {
-      drawBearings(investigation);
+      if (!deduction.title) drawBearings(investigation);
       for (const option of deduction.options) addCaseAction(option.label, () => {
         if (option.label !== deduction.answer) {
-          $("case-feedback").textContent = "The three bearings do not meet there. Check their intersection.";
+          $("case-feedback").textContent = deduction.title ? "That stop does not match both records. Check the log and the press notes."
+            : "The three bearings do not meet there. Check their intersection.";
           return;
         }
         advanceQuest(quest, null, null, true);
@@ -5066,6 +5595,7 @@
   $("vol-slider").addEventListener("input", (e) => audio.setVolume(Number(e.target.value) / 100));
   $("sleeve-open-btn").addEventListener("click", () => { toggleHelp(false); openSleeve(); });
   $("replay-intro-btn").addEventListener("click", () => { toggleHelp(false); startPrologue(); });
+  $("replay-finale-btn").addEventListener("click", () => { toggleHelp(false); startFinaleCutscene(false); });
   $("sleeve-close").addEventListener("click", closeSleeve);
   $("sleeve-drop").addEventListener("click", () => {
     closeSleeve();
@@ -5088,7 +5618,16 @@
     for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
     lastQuestText = null;
     if (chamberDialog.open) chamberDialog.close();
-    chamberRun = null; chamberLostRelay = null;
+    chamberRun = null; chamberLostRelay = null; annexRun = false;
+    chamberTouch.x = chamberTouch.y = 0;
+    cutsceneKind = null; prologueIdx = -1; prologueTarget = null; finaleBoomed = false; finaleOpenSleeve = false;
+    inspectorBlast = null;
+    prologueCutStems.clear();
+    for (const k of Object.keys(prologueCutFlash)) delete prologueCutFlash[k];
+    finaleUnits.length = 0; finaleBlasts.length = 0; twinkles.length = 0; cineFlash = 0; finaleShow = null;
+    const cf = $("cine-flash"); if (cf) cf.style.opacity = "0";
+    const cc = $("cine-card"); if (cc) cc.hidden = true;
+    $("app").classList.remove("prologue-active");
     bureauState = bureau.createState(); lastJamPct = -1; $("bureau-jam").hidden = true; audio.updateBureauHum(0);
     mirrorPass = 0; mirrorAngles = [false, false, true];
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
@@ -5101,6 +5640,16 @@
   $("challenge-restart").addEventListener("click", restartChallenge);
   $("challenge-exit").addEventListener("click", () => finishChallenge());
   $("chamber-decoy").addEventListener("click", triggerChamberDecoy);
+  $("annex-leave").addEventListener("click", () => leaveAnnex());
+  for (const button of $("chamber-movement").querySelectorAll("button")) {
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      chamberTouch.x = Number(button.dataset.x);
+      chamberTouch.y = Number(button.dataset.y);
+    });
+    button.addEventListener("lostpointercapture", () => { chamberTouch.x = chamberTouch.y = 0; });
+  }
   chamberDialog.addEventListener("cancel", (e) => e.preventDefault());
 
   $("touch-dash").addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDash(); });
@@ -5135,7 +5684,7 @@
     if (mode === "arcade") return;
     if (mode === "chamber") {
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
-      if (k === "escape") { e.preventDefault(); return; }
+      if (k === "escape") { e.preventDefault(); if (annexRun) leaveAnnex(); return; }
       keys.add(k);
       if (!e.repeat && (k === "e" || k === "h")) triggerChamberDecoy();
       return;

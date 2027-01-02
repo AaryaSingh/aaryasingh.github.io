@@ -243,9 +243,10 @@ window.CityChamber = (() => {
     }
   }
 
-  function create(hardMode = false) {
+  function create(hardMode = false, annex = false) {
     const defs = hardMode ? [...BASE_GUARDS, STRIKE_GUARD] : BASE_GUARDS;
     return {
+      annex,
       player: { x: SPAWN.x, y: SPAWN.y, facing: 0, walk: 0, dashCd: 0, dashTime: 0, stepTimer: 0 },
       guards: defs.map((def, i) => ({
         def,
@@ -416,7 +417,7 @@ window.CityChamber = (() => {
       caught = true;
     }
 
-    const escaped = p.x >= EXIT.x - 18 && Math.abs(p.y - EXIT.y) <= EXIT.h / 2 + 8;
+    const escaped = (!run.annex || run.gotHeadphones) && p.x >= EXIT.x - 18 && Math.abs(p.y - EXIT.y) <= EXIT.h / 2 + 8;
     return { escaped, caught, gotGear, seen };
   }
 
@@ -568,14 +569,20 @@ window.CityChamber = (() => {
       const pg = ctx.createRadialGradient(hx, hy, 2, hx, hy, 26);
       pg.addColorStop(0, "rgba(255, 133, 188, 0.32)"); pg.addColorStop(1, "rgba(255, 133, 188, 0)");
       ctx.fillStyle = pg; ctx.fillRect(hx - 26, hy - 26, 52, 52);
-      ctx.strokeStyle = "#ff85bc"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(hx, hy + hb, 8, Math.PI, 0); ctx.stroke();
-      ctx.fillStyle = "#ff85bc";
-      ctx.fillRect(hx - 10, hy + hb - 2, 5, 8);
-      ctx.fillRect(hx + 5, hy + hb - 2, 5, 8);
+      if (run.annex) {
+        ctx.fillStyle = "#fff2bb"; ctx.fillRect(hx - 12, hy + hb - 6, 24, 15);
+        ctx.fillStyle = "#6f5577"; ctx.fillRect(hx - 9, hy + hb - 3, 7, 7);
+        ctx.fillRect(hx + 1, hy + hb + 1, 7, 2);
+      } else {
+        ctx.strokeStyle = "#ff85bc"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(hx, hy + hb, 8, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = "#ff85bc";
+        ctx.fillRect(hx - 10, hy + hb - 2, 5, 8);
+        ctx.fillRect(hx + 5, hy + hb - 2, 5, 8);
+      }
       ctx.font = "700 9px 'Fredoka', ui-rounded, sans-serif";
       ctx.textAlign = "center"; ctx.fillStyle = "#ffb8d7";
-      ctx.fillText("PHONES", hx, hy - 14 + hb);
+      ctx.fillText(run.annex ? "ACCESS CARD" : "PHONES", hx, hy - 14 + hb);
     }
 
     // Depth-sorted real CityArt pixel-art sprites for Player + Bureau Guards!
