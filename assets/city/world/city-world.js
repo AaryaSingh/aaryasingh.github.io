@@ -42,31 +42,31 @@
     { id: "canal", name: "Grand Neon Canal", color: "#79d8f0", x: 2800, y: 3340, r: 620 },
     {
       id: "drums", stem: "drums", index: 0, label: "DRUMS", name: "Subway Grate",
-      boothName: "RELAY 01 · SUBWAY", color: "#d4ee91",
+      boothLabel: "SUBWAY", color: "#d4ee91",
       x: 1080, y: 1260, r: 580, booth: { x: 1080, y: 1260, r: 60 },
       fadeRadius: 860, cue: "Kick, clap & late-train breakbeat.",
     },
     {
       id: "chords", stem: "chords", index: 1, label: "CHORDS", name: "24h Laundromat",
-      boothName: "RELAY 02 · WASH & SPIN", color: "#ff85bc",
+      boothLabel: "WASH & SPIN", color: "#ff85bc",
       x: 1120, y: 2560, r: 580, booth: { x: 1120, y: 2560, r: 60 },
       fadeRadius: 860, cue: "Warm detuned Rhodes drifting past the glass.",
     },
     {
-      id: "bass", stem: "bass", index: 2, label: "BASS", name: "Overpass Diner",
-      boothName: "RELAY 03 · OVERPASS", color: "#f5b17c",
+      id: "bass", stem: "bass", index: 3, label: "BASS", name: "Overpass Diner",
+      boothLabel: "OVERPASS", color: "#f5b17c",
       x: 4460, y: 2560, r: 600, booth: { x: 4460, y: 2560, r: 60 },
       fadeRadius: 880, cue: "Sub-bass rolling underneath passing headlights.",
     },
     {
-      id: "arp", stem: "arp", index: 3, label: "ARP", name: "Sky Arcade",
-      boothName: "RELAY 04 · SKY ARCADE", color: "#91e9ed",
+      id: "arp", stem: "arp", index: 4, label: "ARP", name: "Sky Arcade",
+      boothLabel: "SKY ARCADE", color: "#91e9ed",
       x: 4520, y: 1260, r: 580, booth: { x: 4520, y: 1260, r: 60 },
       fadeRadius: 860, cue: "Shimmering hyperpop arps inside the glasshouse.",
     },
     {
-      id: "lead", stem: "lead", index: 4, label: "LEAD", name: "Clocktower Vinyl",
-      boothName: "RELAY 05 · CLOCKTOWER", color: "#91adff",
+      id: "lead", stem: "lead", index: 5, label: "LEAD", name: "Clocktower Vinyl",
+      boothLabel: "CLOCKTOWER", color: "#91adff",
       x: 2800, y: 450, r: 560, booth: { x: 2800, y: 455, r: 60 },
       fadeRadius: 840, cue: "The pirate station's main synth hook.",
     },
@@ -969,7 +969,7 @@
       turnInLine: "The tube still works. Tune Relay 02 to restore the chords.",
       steps: [
         {
-          type: "investigation",
+          type: "investigation", title: "The Missing Vintage Tube",
           hint: "Find evidence at Wash & Spin and the Lantern shop",
           clues: [
             {
@@ -1021,70 +1021,56 @@
       stem: "bass", npc: "LATE SHIFT", interiorId: "diner",
       door: { x: 4252, y: 2492, label: "24H DINER" },
       itemName: "Sub-Amp Coil", itemColor: "#f5b17c",
-      startLine: "Relay 03's Sub-Amp Coil grew legs on a Bureau manifest. Shipping Slip's sitting inside the 24H Diner. Grab it before I drop another mug.",
-      startCards: [
-        { speaker: "LATE SHIFT", text: "Rough night. Around 1 AM, Dead Air folks ordered decaf, didn't tip, and walked off with Relay 03's Sub-Amp Coil." },
-        { speaker: "LATE SHIFT", text: "Without that coil, the coffee shop jukebox sounds like a sad fax machine." },
-        { speaker: "LATE SHIFT", text: "Their soggy Shipping Slip is still lying on the back counter inside the 24H Diner. Read where they dumped it." },
-      ],
-      activeLine: "Grab the Shipping Slip inside the 24H Diner, alert MARINER at Central Pier, and run the harbor buoys to haul up the coil.",
-      turnInLine: "Damp, salty, and booming. My favorite kind of soup. Tune Relay 03.",
-      turnInCards: [
-        { speaker: "LATE SHIFT", text: "Damp, salty, and humming like a freight train. Honestly, best delivery I've had all week." },
-        { speaker: "LATE SHIFT", text: "I'll towel it off beside the espresso wand—go tune Relay 03 and shake the mugs off the rack." },
-      ],
+      startLine: "Someone took the Sub-Amp Coil. The diner still shakes when the cups are empty. Check the rack and find the source.",
+      turnInLine: "The coil is back in place. Tune the bass relay and check the signal.",
       steps: [
         {
-          type: "item", interiorId: "diner", x: 595, y: 145, art: "paper", label: "Shipping Slip",
-          hint: "Read Shipping Slip (24H DINER)",
-          prompt: "Read Bureau Shipping Slip",
-          doneLine: "Bureau agents dumped Relay 03's Sub-Amp Coil off Central Pier! Alert MARINER to borrow his launch.",
-          doneCards: [
-            { speaker: "24H Diner", portrait: "archive", text: "A grease-stained Bureau manifest rests beside the napkin dispenser. Two words are circled in red ink: 'DEEP DROP.'" },
-            { speaker: "24H Diner", portrait: "archive", text: "Coordinates point straight off Central Pier into Grand Harbor. Go alert MARINER on the pier to borrow a harbor launch!" },
+          type: "investigation", title: "Below the Surface", hint: "Trace the bass signal from the diner",
+          clues: [
+            { id: "bass-rack", label: "Empty amplifier rack", where: "Inside the 24h Diner", interiorId: "diner",
+              x: 595, y: 145, art: "paper", prompt: "Inspect the amplifier rack",
+              note: "The coil is gone. The rack vibrates in a pattern of three pulses. You can use that pattern to identify the signal at other sites." },
+            { id: "bass-lake", label: "Lake signal reading", where: "Echo Pine Islet, Mirror Lake", x: -890, y: 865,
+              prompt: "Record the signal at Mirror Lake", bearing: true,
+              note: "The same three pulses come from the southeast. The bridge to the islet is open on foot." },
+            { id: "bass-dispatch", label: "Transmitter service diagram", where: "Inside East Breakwater Dispatch Office",
+              interiorId: "east-dispatch", x: 466, y: 207, art: "paper", prompt: "Inspect the service diagram",
+              note: "The diagram shows three remote buoys. It also shows how to lift the coil. Open the vent, release the clamp, then operate the winch." },
+            { id: "bass-quay", label: "Breakwater signal reading", where: "Tide Lights, East Breakwater", x: 13265, y: 4040,
+              prompt: "Record the signal at the breakwater", bearing: true,
+              note: "The same three pulses come from the west. The signal is stronger after you turn away from the harbor lights." },
+            { id: "bass-juniper", label: "Glasshouse signal reading", where: "Juniper Glasshouse", x: 10365, y: 5830,
+              prompt: "Record the signal at Juniper Glasshouse", bearing: true,
+              note: "The same three pulses come from the northwest. The listening meter peaks toward Lighthouse Island." },
           ],
-          remindCards: [
-            { speaker: "LATE SHIFT", text: "Slip's inside the 24H Diner right behind me. Back counter, next to the syrup." },
-            { speaker: "LATE SHIFT", text: "Grab a look before the fry cook uses it as a coaster." },
-          ],
+          deduction: {
+            prompt: "Select the area where all three bearings meet.",
+            answer: "Lighthouse approaches",
+            options: [
+              { label: "West Cargo", x: 850, y: 4170 },
+              { label: "Lighthouse approaches", x: 4250, y: 4830 },
+              { label: "Needle Island", x: 12500, y: 6470 },
+            ],
+          },
+          lead: "Bureau transmitter · Grand Harbor",
+          conclusion: "The readings meet west of Lighthouse Island. The Bureau is using the diner coil in its own transmitter. Take the launch at Central Pier and shut down the three buoy links.",
         },
         {
-          type: "npc", npc: "MARINER",
-          hint: "Alert MARINER (Central Pier)",
-          prompt: "Alert MARINER about the dumped coil",
-          doneLine: "MARINER: Follow the buoy gates around the islands to reach the coil. Ease off the throttle before tight turns.",
-          doneCards: [
-            { speaker: "MARINER", text: "Hah! I wondered what splashed off Central Pier before the fog rolled in. Bureau tossed heavy iron in my lane." },
-            { speaker: "MARINER", text: "Coil's tied to a bright floating chain out past the harbor buoys, waiting to be dragged back ashore." },
-            { speaker: "MARINER", text: "Use the pier marker right here to borrow my Harbor Launch. Thread every buoy gate cleanly and watch tight turns!" },
-          ],
-          afterCards: [
-            { speaker: "MARINER", text: "Harbor Launch is still fueled at Central Pier!" },
-            { speaker: "MARINER", text: "Thread every buoy gate around the islands to haul up that Sub-Amp Coil, then drop it with LATE SHIFT." },
-          ],
-          remindCards: [
-            { speaker: "LATE SHIFT", text: "So they chucked it off Central Pier? Go talk to MARINER down at the harbor." },
-            { speaker: "LATE SHIFT", text: "He'll lend you a launch so you don't have to swim in wet sneakers." },
-          ],
+          type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Transmitter Run",
+          hint: "Launch from Central Pier",
+          prompt: "Start the Transmitter Run",
+          doneLine: "The transmitter is offline. Inspect the recovery float.",
         },
         {
-          type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Harbor Run",
-          hint: "Start the Harbor Run at Central Pier",
-          prompt: "Start Harbor Run",
-          doneLine: "Sub-Amp Coil salvaged! Head north through Meridian Arch to LATE SHIFT at the 24H Diner.",
-          doneCards: [
-            { speaker: "Central Pier", portrait: "archive", text: "You snag the final buoy line and winch up Relay 03's copper Sub-Amp Coil—barnacle-free and still heavy with low end!" },
-            { speaker: "Central Pier", portrait: "archive", text: "Haul it north through Meridian Arch back to LATE SHIFT at the 24H Diner." },
-          ],
-          remindCards: [
-            { speaker: "LATE SHIFT", text: "Launch is waiting right at Central Pier. Run those harbor buoys and fish up my Sub-Amp Coil." },
-            { speaker: "LATE SHIFT", text: "Don't drop it in the deep part—my coffee budget won't cover a second one." },
-          ],
+          type: "recovery", hint: "Raise the coil at the recovery float", prompt: "Inspect the recovery float",
+          title: "Raise the Sub-Amp Coil",
+          instruction: "Use the service diagram from East Breakwater to operate the float.",
+          sequence: ["Vent", "Clamp", "Winch"],
+          controls: ["Winch", "Vent", "Clamp"],
         },
         {
-          type: "turnIn", npc: "LATE SHIFT",
-          hint: "Return Sub-Amp Coil → LATE SHIFT",
-          prompt: "Give Sub-Amp Coil to LATE SHIFT",
+          type: "turnIn", npc: "LATE SHIFT", hint: "Return the Sub-Amp Coil to Late Shift",
+          prompt: "Give the Sub-Amp Coil to Late Shift",
         },
       ],
     },
@@ -1698,15 +1684,19 @@
   // Turn the old North Highlands building into an atmospheric SKY LOUNGE framing the Dancefloor!
   BUILDINGS.push({ x: 6010, y: 130, w: 210, h: 100, roof: "#261f38", wall: "#1a1429", accent: "#ff85bc", hgt: 50, kind: "tower", sign: "LOUNGE" });
 
-  // 6th Relay Tower: BRASS Bell Isle (BOAT-ONLY southern vertex completing the 6-tower hexagon!)
+  // Brass Bell Isle is the southern relay, between Chords and Bass.
   DISTRICTS.push({
-    id: "brass_isle", stem: "brass", index: 5, label: "BRASS", name: "Brass Bell Isle",
-    boothName: "RELAY 06 · BRASS", color: "#ffd166",
+    id: "brass_isle", stem: "brass", index: 2, label: "BRASS", name: "Brass Bell Isle",
+    boothLabel: "BRASS", color: "#ffd166",
     x: 4600, y: 5390, r: 520, booth: { x: 4600, y: 5390, r: 58 },
     fadeRadius: 960, cue: "Triumphant synth-horn stabs & victory fanfares.",
   });
-  // Refresh STEM_DISTRICTS array contents after pushing 6th tower
+  // Relay indexes follow the counterclockwise route around the Spire from Drums.
   STEM_DISTRICTS.push(DISTRICTS[DISTRICTS.length - 1]);
+  STEM_DISTRICTS.sort((a, b) => a.index - b.index);
+  for (const relay of STEM_DISTRICTS) {
+    relay.relayLabel = `RELAY ${String(relay.index + 1).padStart(2, "0")}`;
+  }
 
   // Brass Conservatory building right on boat-only Brass Bell Isle!
   BUILDINGS.push({ x: 4495, y: 5190, w: 210, h: 98, roof: "#2f2419", wall: "#211910", accent: "#ffd166", hgt: 48, kind: "tower", sign: "BRASS" });
@@ -1732,9 +1722,9 @@
       quirks: "Booming brass-band bravado, dynamic markings ('fortissimo!'), exclamation heavy.",
       worldview: "Outraged SIREN-4 swiped a conservatory bell; treats player like lead trumpet.",
     },
-    line: "Welcome to Brass Bell Isle! Tragedy—our Valve Bell is missing from Relay 06! Fortissimo outrage!",
+    line: "Welcome to Brass Bell Isle! Tragedy—our Valve Bell is missing from the brass relay! Fortissimo outrage!",
     lines: [
-      "Welcome to Brass Bell Isle! Tragedy—our Valve Bell is missing from Relay 06! Fortissimo outrage!",
+      "Welcome to Brass Bell Isle! Tragedy—our Valve Bell is missing from the brass relay! Fortissimo outrage!",
       "A harbor without low brass is just a very damp parking lot! Intolerable!",
       "Polish your mouthpiece, recruit—we're bringing big-band glory back to Grand Harbor!",
     ],
@@ -1776,84 +1766,44 @@
     stem: "brass", npc: "HORNBLOWER", interiorId: "brasshall",
     door: { x: 4600, y: 5304, label: "BRASS HALL" },
     itemName: "Valve Bell", itemColor: "#ffd166",
-    startLine: "OUTRAGE! SIREN-4 pilfered our Valve Bell and vanished into the west fog! Ask Ranger Pike up at Ironcrag Foothills—his lookout sees the whole bay!",
-    startCards: [
-      { speaker: "HORNBLOWER", text: "OUTRAGE!! A brass calamity of the highest register! That Bureau harbor sweep SIREN-4 unbolted our prized Valve Bell!" },
-      { speaker: "HORNBLOWER", text: "She roared off into the western fog chanting something about 'Quiet Seas Compliance.' Without that bell, Relay 06 cannot sound a single note!" },
-      { speaker: "HORNBLOWER", text: "Sail north and hike up to Ranger Pike at Ironcrag Foothills. His high-ridge lookout sees every wake across the bay!" },
-    ],
-    activeLine: "Spot SIREN-4 via Ranger Pike (Ironcrag Foothills), head south through Saltpine Reserve to Captain Fizz (Driftwood Cove), then beat her in the Atoll Boat Race.",
-    turnInLine: "MAGNIFICENT!! That bell rings fortissimo clear across the channel! Tune Relay 06 and unleash the brass!",
-    turnInCards: [
-      { speaker: "HORNBLOWER", text: "MAGNIFICENT!! You out-sailed SIREN-4 herself and rescued the conservatory's golden throat!" },
-      { speaker: "HORNBLOWER", text: "Bolted right back in place! Tune Relay 06 and let the brass roar FORTISSIMO across Grand Harbor!" },
-    ],
+    startLine: "The Valve Bell is gone. The mooring line broke during the fog. Look at the cut end before you follow the boat.",
+    turnInLine: "The bell is back in its mount. Tune the brass relay to make it ring.",
     steps: [
       {
-        type: "npc", npc: "Ranger Pike",
-        hint: "Ask Ranger Pike (Ironcrag Foothills)",
-        prompt: "Ask Ranger Pike where SIREN-4 went",
-        doneLine: "Ranger Pike: Spotted her cutter rounding the cove! Head south through Saltpine Reserve to Driftwood Cove and warn Captain Fizz.",
-        doneCards: [
-          { speaker: "Ranger Pike", text: "Yep—caught that amber Bureau cutter through the glass just past sunset. Towed a shiny brass bell right behind her stern." },
-          { speaker: "Ranger Pike", text: "She ducked south behind the pines toward Driftwood Cove. Take the forest trail through Saltpine Reserve and warn Captain Fizz!" },
+        type: "investigation", title: "The Ghost Shipment", hint: "Trace the missing Valve Bell",
+        clues: [
+          { id: "brass-mooring", label: "Cut mooring line", where: "South side of Brass Bell Isle", x: 4630, y: 5500,
+            prompt: "Inspect the cut line", note: "The cut line contains strands of amber towing cable. A drag mark leads from the bell mount to the water." },
+          { id: "brass-lookout", label: "Lookout observation", where: "Ironcrag Lookout", x: -1480, y: 2920,
+            prompt: "Look through the telescope", note: "An amber cutter waits at West Cargo Pier. It has a crate on a towline. It sends three short flashes toward the atoll." },
+          { id: "brass-lights", label: "Cargo signal", where: "South Pine Bluffs, Saltpine Reserve", x: -920, y: 7205,
+            prompt: "Watch the harbor lights", note: "A cargo ship answers with two long flashes. Its signal came from the east side of West Lantern Atoll." },
+          { id: "brass-recording", label: "Foghorn recording", where: "Inside Shell Arcade, Driftwood Cove", interiorId: "driftwood-arcade",
+            x: 422, y: 294, art: "record", prompt: "Play the foghorn recording",
+            note: "A local recording captures three short blasts. The vessel code matches the Bureau cutter assigned to SIREN-4." },
+          { id: "brass-fizz", label: "Captain Fizz's chart", where: "Shell Stage, Driftwood Cove", x: 1325, y: 6912,
+            prompt: "Check Captain Fizz's chart", note: "Fizz marks the east channel as the only place deep enough for the cargo ship to take a tow beside the atoll." },
         ],
-        afterCards: [
-          { speaker: "Ranger Pike", text: "Still got my eyes on the south cove. Go find Captain Fizz down on Driftwood Beach!" },
-          { speaker: "Ranger Pike", text: "Tell him SIREN-4 dragged Brass Bell Isle's golden bell right across his channel." },
-        ],
-        remindCards: [
-          { speaker: "HORNBLOWER", text: "Do not dawdle—my lip trembles for lack of brass! Find Ranger Pike at Ironcrag Foothills." },
-          { speaker: "HORNBLOWER", text: "His overlook spots every Bureau wake across the entire bay!" },
-        ],
+        lead: "Cargo transfer · West Lantern Atoll",
+        conclusion: "SIREN-4 is towing the bell to a Bureau cargo ship. Take the launch at West Cargo Pier. Reach the east channel before she can transfer the crate.",
       },
       {
-        type: "npc", npc: "Captain Fizz",
-        hint: "Warn Captain Fizz (Driftwood Cove)",
-        prompt: "Ask Captain Fizz about SIREN-4's course",
-        doneLine: "Captain Fizz: She's racing past West Lantern Atoll! Head up to West Cargo Pier, launch, and intercept that Valve Bell!",
-        doneCards: [
-          { speaker: "Captain Fizz", text: "Blistering barnacles! That amber pest SIREN-4 zipped past my beach chair splashing warm soda everywhere!" },
-          { speaker: "Captain Fizz", text: "She tied up at West Cargo Pier right north of the cove, bragging she'll race anybody who tries to take that Valve Bell back!" },
-          { speaker: "Captain Fizz", text: "Run north to West Cargo Pier and confront her right beside her patrol cutter. Show her how pirates handle rough water!" },
-        ],
-        afterCards: [
-          { speaker: "Captain Fizz", text: "Still hear SIREN-4's loud amber boat humming north at West Cargo Pier!" },
-          { speaker: "Captain Fizz", text: "Go challenge her right on the dock and bring HORNBLOWER's Valve Bell back home!" },
-        ],
-        remindCards: [
-          { speaker: "HORNBLOWER", text: "Pike spotted her heading south! March through Saltpine Reserve to Captain Fizz on Driftwood Cove!" },
-          { speaker: "HORNBLOWER", text: "No captain lets Bureau pirates swipe a conservatory bell under his very nose!" },
-        ],
-      },
-      {
-        type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Atoll Boat Race",
+        type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Cargo Interception",
         rivalNpc: { name: "SIREN-4", portrait: "siren", color: "#8ec5ff", coat: "#243044", sprite: "sweep", vehicle: "boat" },
-        hint: "Race SIREN-4 (West Cargo Pier)",
-        prompt: "Confront SIREN-4",
-        preRaceCards: [
-          { speaker: "SIREN-4", portrait: "siren", text: "Well, well, well! Look what drifted in off the seaweed trail. Come to beg for your noisy little bell?" },
-          { speaker: "SIREN-4", portrait: "siren", text: "Dead Air Harbor Patrol impounded this Valve Bell under Maritime Ordinance 88: Absolute Silence on the High Seas!" },
-          { speaker: "SIREN-4", portrait: "siren", doneLabel: "RACE!", text: "Beat my amber patrol cutter around West Lantern Atoll—if your tub can even hold a straight line. Eat my wake, pirate!" },
-        ],
-        winCards: [
-          { speaker: "SIREN-4", portrait: "siren", text: "MAYDAY! Out-sailed by a harbor dinghy?! My epaulets are completely soaked!" },
-          { speaker: "SIREN-4", portrait: "siren", text: "Keep your clamorous brass bell—SIREN-4 is blasting back to HQ before the tide turns!!", fx: "flee" },
-        ],
-        loseCards: [
-          { speaker: "SIREN-4", portrait: "siren", text: "Haha! Slower than a barnacle on Sunday! Maritime silence prevails!" },
-          { speaker: "SIREN-4", portrait: "siren", text: "I'll be idling right here whenever you want another soaking. Valve Bell stays impounded!" },
-        ],
-        doneLine: "Valve Bell recovered. Keep the launch and sail to HORNBLOWER on Brass Bell Isle.",
-        remindCards: [
-          { speaker: "HORNBLOWER", text: "She mocks us from West Cargo Pier! March straight up to SIREN-4 beside her amber cutter!" },
-          { speaker: "HORNBLOWER", text: "Out-sail that Bureau pest around West Lantern Atoll and reclaim our Valve Bell!" },
-        ],
+        hint: "Intercept SIREN-4 from West Cargo Pier",
+        prompt: "Start cargo interception",
+        preRaceCards: [{ speaker: "DJ STATIC", text: "The cargo ship is closing on the rendezvous. Take the buoy route and reach it before the cutter.", doneLabel: "Launch" }],
+        winCards: [{ speaker: "DJ STATIC", text: "SIREN-4 cut across your wake. The towline snapped. Move alongside the crate and bring it aboard." }],
+        loseCards: [{ speaker: "DJ STATIC", text: "The cutter got to the cargo ship first. Try the interception again from West Cargo Pier." }],
+        doneLine: "The towline broke. Recover the floating crate.",
       },
       {
-        type: "turnIn", npc: "HORNBLOWER",
-        hint: "Sail to HORNBLOWER (Brass Bell Isle)",
-        prompt: "Give Valve Bell to HORNBLOWER",
+        type: "recovery", hint: "Recover the floating Valve Bell", prompt: "Bring the Valve Bell aboard",
+        doneLine: "The crate also holds shipping tags for other relay districts. Return the Valve Bell to Hornblower.",
+      },
+      {
+        type: "turnIn", npc: "HORNBLOWER", hint: "Return the Valve Bell to Hornblower",
+        prompt: "Give the Valve Bell to Hornblower",
       },
     ],
   });

@@ -16,6 +16,7 @@ window.CitySave = (() => {
       posters: {},
       exhibits: {},
       evidence: {},
+      harborInvestigations: true,
       visitedStops: {},
       hasJumpBoots: false,
       hasJetpack: false,
@@ -111,6 +112,19 @@ window.CitySave = (() => {
       if (!raw.evidence && chords && (merged.quests.chords === "hasItem" || merged.quests.chords === "powered" ||
           (merged.quests.chords === "active" && merged.questProgress.chords >= 1))) {
         for (const clue of chords.steps[0].clues) merged.evidence[clue.id] = true;
+      }
+      if (!raw.harborInvestigations) {
+        for (const stem of ["brass", "bass"]) {
+          const quest = QUESTS.find((q) => q.stem === stem);
+          const status = merged.quests[stem];
+          const step = merged.questProgress[stem];
+          const hadRoute = status === "active" && step >= 2;
+          if (hadRoute) merged.questProgress[stem] = 1;
+          else if (status === "active") merged.questProgress[stem] = 0;
+          if (hadRoute || status === "hasItem" || status === "powered") {
+            for (const clue of quest.steps[0].clues) merged.evidence[clue.id] = true;
+          }
+        }
       }
       if (merged.quests.chords !== "active" || merged.questProgress.chords !== 1) merged.tubeAtFinish = false;
       return merged;

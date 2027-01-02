@@ -14,7 +14,7 @@ window.CityChallenges = (() => {
   const CAR_GATE_WIDTH = 190;
   const BOAT_RACE_GATE_WIDTH = 142;
   const RIVAL_CAR_SPEED = 285;
-  const RIVAL_BOAT_SPEED = 266;
+  const RIVAL_BOAT_SPEED = 220;
 
   const carLaunch = { x: 2950, y: 4043, angle: Math.PI };
   const carGatePositions = [
@@ -26,10 +26,7 @@ window.CityChallenges = (() => {
   const boatRacePositions = [
     { x: 850, y: 4790 }, { x: 640, y: 5070 }, { x: 590, y: 5400 },
     { x: 645, y: 5700 }, { x: 870, y: 5890 }, { x: 1180, y: 5920 },
-    { x: 1510, y: 5915 }, { x: 1770, y: 5740 }, { x: 2090, y: 5610 },
-    { x: 2250, y: 5310 }, { x: 2050, y: 5035 }, { x: 1740, y: 4770 },
-    { x: 1450, y: 4950 }, { x: 1350, y: 5190 }, { x: 1550, y: 5340 },
-    { x: 1720, y: 5510 }, { x: 1620, y: 5720 },
+    { x: 1510, y: 5915 }, { x: 1700, y: 5760 }, { x: 1660, y: 5600 },
   ];
 
   function buildGates(positions, startPoint) {
@@ -93,11 +90,11 @@ window.CityChallenges = (() => {
 
   const launch = { x: 4290, y: 4370, angle: Math.PI / 2 };
   const gatePositions = [
-    { x: 4290, y: 4520 }, { x: 4205, y: 4750 }, { x: 3950, y: 4920 },
+    { x: 4290, y: 4520 }, { x: 4205, y: 4750 }, { x: 3950, y: 4920, node: 1 },
     { x: 3650, y: 5180 }, { x: 3680, y: 5500 }, { x: 3930, y: 5800 },
-    { x: 4280, y: 5930 }, { x: 4660, y: 5890 }, { x: 5040, y: 5715 },
+    { x: 4280, y: 5930 }, { x: 4660, y: 5890, node: 2 }, { x: 5040, y: 5715 },
     { x: 5310, y: 5410 }, { x: 5300, y: 5070 }, { x: 5180, y: 4740 },
-    { x: 5100, y: 4395 }, { x: 4770, y: 4380 }, { x: 4340, y: 4530 },
+    { x: 5100, y: 4395, node: 3 }, { x: 4770, y: 4380 }, { x: 4340, y: 4530 },
     { x: 4250, y: 4830 },
   ];
   const gates = buildGates(gatePositions, launch);
@@ -105,6 +102,13 @@ window.CityChallenges = (() => {
   const boatRaceGates = buildGates(boatRacePositions, boatRaceLaunch);
   const carRivalSchedule = buildSchedule([carLaunch, ...carGatePositions], RIVAL_CAR_SPEED);
   const boatRivalSchedule = buildSchedule([boatRaceLaunch, ...boatRacePositions], RIVAL_BOAT_SPEED);
+
+  function transmitterPatrol(time) {
+    const node = gates.find((gate) => gate.node === 2);
+    const phase = time * 0.84;
+    return { x: node.x + 180 + Math.cos(phase) * 160, y: node.y + Math.sin(phase) * 100,
+      angle: Math.atan2(Math.cos(phase) * 100, -Math.sin(phase) * 160) };
+  }
 
   function busAt(time) {
     const lapTime = time % lapSeconds;
@@ -137,7 +141,7 @@ window.CityChallenges = (() => {
         rival: { ...sampleSchedule(boatRivalSchedule, 0), name: "SIREN-4", sprite: "sweep" },
       };
     }
-    return { kind, elapsed: 0, crossed: 0, previous: { ...launch } };
+    return { kind, elapsed: 0, crossed: 0, nodeHold: 0, previous: { ...launch } };
   }
 
   function lockProgress(run) {
@@ -226,6 +230,20 @@ window.CityChallenges = (() => {
       return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length };
     }
     const gate = activeGates[run.crossed];
+    if (gate.node) {
+      run.previous.x = player.x;
+      run.previous.y = player.y;
+      const inRange = Math.hypot(player.x - gate.x, player.y - gate.y) < 100;
+      const steady = Math.hypot(player.vx || 0, player.vy || 0) < 75;
+      const patrol = gate.node === 2 ? transmitterPatrol(run.elapsed) : null;
+      run.nodeBlocked = !!patrol && inRange && Math.hypot(player.x - patrol.x, player.y - patrol.y) < 115;
+      run.nodeHold = inRange && steady && !run.nodeBlocked ? run.nodeHold + dt : 0;
+      if (run.nodeHold < 0.9) return null;
+      run.crossed++;
+      run.nodeHold = 0;
+      return { x: gate.x, y: gate.y, gate: run.crossed, fragment: `Node ${gate.node} off` };
+    }
+    if (run.kind === "boat-race" && run.rival.done) return { failed: true, rivalName: run.rival.name };
     const fraction = gateCrossing(gate, run.previous, player, width);
     run.previous.x = player.x;
     run.previous.y = player.y;
@@ -233,9 +251,6 @@ window.CityChallenges = (() => {
     if (fraction !== null) {
       run.crossed++;
       return { x: gate.x, y: gate.y, gate: run.crossed, complete: run.crossed === activeGates.length };
-    }
-    if (isRace && run.rival.done) {
-      return { failed: true, rivalName: run.rival.name, x: run.rival.x, y: run.rival.y };
     }
     return null;
   }
@@ -288,6 +303,12 @@ window.CityChallenges = (() => {
         paintBuoy(ctx, leftX, leftY, light);
         paintBuoy(ctx, rightX, rightY, light);
       }
+      if (active && gate.node) {
+        ctx.strokeStyle = "#9be2e4"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(gate.x, gate.y, 92, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#202835"; ctx.fillRect(gate.x - 13, gate.y - 13, 26, 25);
+        ctx.fillStyle = "#9be2e4"; ctx.fillRect(gate.x - 7, gate.y - 6, 14, 4);
+      }
       if (active || (isCar && isFinish)) {
         const signWidth = isCar && isFinish ? 134 : 46;
         ctx.fillStyle = "#151328";
@@ -296,7 +317,7 @@ window.CityChallenges = (() => {
         ctx.strokeRect(gate.x - signWidth / 2, gate.y - 36, signWidth, 23);
         ctx.fillStyle = light;
         ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
-        ctx.fillText(isFinish ? (isCar ? "IMPOUND GATE" : "FIN") : String(i + 1), gate.x, gate.y - 21);
+        ctx.fillText(gate.node ? "N" + gate.node : isFinish ? (isCar ? "IMPOUND GATE" : "FIN") : String(i + 1), gate.x, gate.y - 21);
         ctx.translate(gate.x, gate.y);
         ctx.rotate(Math.atan2(gate.dy, gate.dx));
         if (isFinish) {
@@ -326,8 +347,37 @@ window.CityChallenges = (() => {
     ctx.fillStyle = "#fff8df"; ctx.fillRect(x - 3, y - 19, 6, 4);
   }
 
+  function drawTransmitterPatrol(ctx, run, bounds, now) {
+    const p = transmitterPatrol(run.elapsed);
+    if (!visible(p, bounds, 120)) return;
+    ctx.save();
+    ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+    ctx.fillStyle = "#ffbd591e"; ctx.strokeStyle = "#ffbd5977"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 115, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.drawImage(CityArt.vehicle("sweep", "#ffbd59"), -34, -20 + Math.sin(now * 2) * 2, 68, 40);
+    ctx.restore();
+  }
+
+  function drawCargoShip(ctx, run, bounds) {
+    const loop = run.rival.progress;
+    const x = 1940 - loop * 95, y = 5540 + loop * 60;
+    if (!visible({ x, y }, bounds, 155)) return;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.32);
+    ctx.drawImage(CityArt.vehicle("sweep", "#ffd49a"), -85, -39, 170, 78);
+    for (const [i, color] of ["#996060", "#597386", "#bb9767"].entries()) {
+      const cx = -45 + i * 25;
+      ctx.fillStyle = "#211c2c"; ctx.fillRect(cx, -13, 23, 25);
+      ctx.fillStyle = color; ctx.fillRect(cx + 2, -11, 19, 19);
+      ctx.fillStyle = "#ffffff40"; ctx.fillRect(cx + 3, -10, 2, 16);
+    }
+    ctx.restore();
+    ctx.font = "700 12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe5b0"; ctx.fillText("CARGO SHIP", x, y - 48);
+  }
+
   function drawRival(ctx, run, bounds, now) {
     const r = run?.rival;
+    if (run?.kind === "boat-race") drawCargoShip(ctx, run, bounds);
     if (!r || !visible(r, bounds, 260)) return;
     ctx.save();
     ctx.translate(r.x, r.y + (run.kind === "boat-race" ? Math.sin(now * 2.2) * 2 : 0));
@@ -425,11 +475,11 @@ window.CityChallenges = (() => {
 
   function scoreKey(kind) {
     if (kind === "car-race") return kind + "-v3";
-    if (kind === "harbor" || kind === "boat-race") return kind + "-v2";
+    if (kind === "harbor" || kind === "boat-race") return kind + "-v3";
     return kind;
   }
 
-  return { start, update, target, progress, lockProgress, drawBuoys, drawRival, drawBusGround, drawBus, stops, scoreKey,
+  return { start, update, target, progress, lockProgress, drawBuoys, drawRival, drawTransmitterPatrol, drawBusGround, drawBus, stops, scoreKey,
     launch, carLaunch, boatRaceLaunch, gatesFor,
     busColor: BUS_COLOR, buoyColor: BUOY_COLOR, carRaceColor: CAR_RACE_COLOR, boatRaceColor: BOAT_RACE_COLOR,
     stopCount: stops.length, gateCount: gates.length, carGateCount: carGates.length, boatRaceGateCount: boatRaceGates.length };

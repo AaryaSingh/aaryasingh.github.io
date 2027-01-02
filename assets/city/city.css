@@ -497,16 +497,16 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .clue-body { margin: 6px 0 0; color: #dfd6e6; font: 13px/1.45 var(--serif); }
 .clue-cases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .clue-cases [aria-pressed="true"] { color: var(--lime); border-color: var(--lime); }
-.chords-case {
+.relay-case {
   padding: clamp(12px, 3vw, 26px);
   border: 1px solid #725b68;
   border-radius: 10px;
   background: repeating-linear-gradient(125deg, #291f32 0 12px, #2c2235 12px 24px);
 }
-.chords-case-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
-.chords-case h3, .chords-case h4, .chords-case p { margin: 0; }
-.chords-case h3 { font-size: clamp(18px, 4vw, 26px); }
-.chords-case-head span, .evidence-cards small { color: #e7b5cd; }
+.relay-case-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; }
+.relay-case h3, .relay-case h4, .relay-case p { margin: 0; }
+.relay-case h3 { font-size: clamp(18px, 4vw, 26px); }
+.relay-case-head span, .evidence-cards small { color: #e7b5cd; }
 .evidence-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; list-style: none; }
 .evidence-cards li, .case-lead { background: #191426; border: 1px solid #725b68; border-radius: 8px; padding: 12px; }
 .evidence-cards li[data-found="true"] { border-top: 3px solid #ff85bc; }
@@ -515,6 +515,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .evidence-cards p, .case-lead p { color: #dfd6e6; font-size: 14px; line-height: 1.4; }
 .case-lead h4 { color: var(--lime); margin-bottom: 5px; }
 .case-lead button { margin-top: 10px; }
+.case-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#case-bearings { display: block; width: min(100%, 620px); border: 1px solid #725b68; border-radius: 8px; margin-top: 10px; }
+#case-feedback:not(:empty) { margin-top: 8px; color: var(--lime); }
 .clue-notice {
   position: fixed; z-index: 31; top: 72px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px;

@@ -444,7 +444,7 @@ window.CityMap = class CityMap {
       ctx.restore();
       return;
     }
-    const r = atlas ? 6 : 4;
+    const r = atlas ? 6 : marker.type === "relay" ? 5 : 4;
     ctx.strokeStyle = "#172434";
     ctx.lineWidth = 2;
     ctx.fillStyle = marker.done && marker.type === "landmark" ? "#a3afa4" : marker.color;
@@ -467,9 +467,10 @@ window.CityMap = class CityMap {
       ctx.stroke();
       ctx.fill();
     }
-    if (atlas && marker.type === "relay") {
+    if (marker.type === "relay") {
       ctx.fillStyle = marker.done ? "#20192b" : marker.color;
-      ctx.font = 'bold 9.5px "Fredoka", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif';
+      const size = atlas ? 9.5 : 8.5;
+      ctx.font = `bold ${size}px "Fredoka", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, sans-serif`;
       ctx.fillText(marker.number, x, y + 0.4);
     }
   }

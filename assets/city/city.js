@@ -65,9 +65,14 @@
   const tubeCrate = challenges.gatesFor("car-race").at(-1);
   let tubeDropAt = -Infinity;
   const chordsQuest = tubeRace.quest;
-  const chordsInvestigation = chordsQuest.steps[0];
-  const chordsClues = chordsInvestigation.clues;
-  const streetClues = chordsClues.filter((clue) => !clue.interiorId);
+  const investigations = QUESTS.filter((q) => q.steps[0].type === "investigation");
+  const clues = investigations.flatMap((quest) => quest.steps[0].clues.map((clue) => ({ ...clue, quest })));
+  const streetClues = clues.filter((clue) => !clue.interiorId);
+  const harborRecoveries = challengeEntries.filter(({ step }) => ["harbor", "boat-race"].includes(step.kind))
+    .map((entry) => ({ ...entry, recovery: entry.quest.steps[entry.index + 1],
+      float: challenges.gatesFor(entry.step.kind).at(-1) }));
+  let openSalvage = false;
+  let salvageInput = [];
   const isRelayPowered = (stem) => !!state.captured[stem] || state.quests[stem] === "powered";
   function activeStep(q) {
     const st = state.quests[q.stem] || "idle";
@@ -78,6 +83,7 @@
   function canStartChallenge(entry) {
     if (entry === tubeRace && state.tubeAtFinish) return false;
     const active = activeStep(entry.quest);
+    if (active?.step.type === "recovery") return false;
     return active?.idx >= entry.index || isRelayPowered(entry.quest.stem);
   }
 
@@ -91,15 +97,14 @@
     else if (skipPosters) showDialogue(q.npc, first.doneLine);
     else if (q.startCards?.length) showConversation(q.startCards);
     else showDialogue(q.npc, q.startLine);
-    if (q === chordsQuest && chordsClues.some((clue) => state.evidence[clue.id])) {
-      const count = chordsClueCount();
-      showClueNotice(count === chordsClues.length ? "Connection ready" : "Evidence on file", "chords");
+    if (first.type === "investigation" && clueCount(q)) {
+      showClueNotice(clueCount(q) === first.clues.length ? "Connection ready" : "Evidence on file", q.stem);
     }
   }
 
   function questTargetsDoor(doorInteriorId) {
-    if (activeStep(chordsQuest)?.step === chordsInvestigation &&
-        chordsClues.some((clue) => clue.interiorId === doorInteriorId && !state.evidence[clue.id])) return true;
+    if (clues.some((clue) => clue.interiorId === doorInteriorId && !state.evidence[clue.id] &&
+        activeStep(clue.quest)?.step.type === "investigation")) return true;
     return QUESTS.some((q) => {
       const a = activeStep(q);
       return a && (a.step.type === "item" || a.step.type === "switch") && a.step.interiorId === doorInteriorId;
@@ -504,8 +509,8 @@
     const el = $("toast"); el.textContent = msg; el.hidden = false; toastTimer = duration;
   }
 
-  function chordsClueCount() {
-    return chordsClues.filter((clue) => state.evidence[clue.id]).length;
+  function clueCount(quest) {
+    return quest.steps[0].clues.filter((clue) => state.evidence[clue.id]).length;
   }
 
   function showClueNotice(message, caseId) {
@@ -517,16 +522,18 @@
     clueNoticeTimer = setTimeout(() => { notice.hidden = true; }, 9500);
   }
 
-  function collectChordsClue(clue) {
+  function collectClue(clue) {
     if (state.evidence[clue.id]) return;
     state.evidence[clue.id] = true;
     saveState();
     syncDeckUI();
     audio.fx("item");
     showDialogue(clue.label, clue.note, "archive");
-    const count = chordsClueCount();
-    const message = count === chordsClues.length ? "Connection ready" : clue.label;
-    showClueNotice(`${message} · Chords ${count}/${chordsClues.length}`, "chords");
+    const { quest } = clue;
+    const total = quest.steps[0].clues.length;
+    const count = clueCount(quest);
+    const message = count === total ? "Connection ready" : clue.label;
+    showClueNotice(`${message} · ${quest.stem} ${count}/${total}`, quest.stem);
   }
   function portraitIdFor(speaker) {
     const s = String(speaker || "").toUpperCase();
@@ -702,7 +709,7 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${chordsClueCount()}|` +
+    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${Object.keys(state.evidence).length}|` +
       activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
@@ -710,9 +717,9 @@
       if (started && activeList.length) {
         chip.innerHTML = activeList.map(({ q, a }) => {
           const hint = q === chordsQuest && state.tubeAtFinish ? "Collect the Vintage Tube"
-            : a.step === chordsInvestigation ? (chordsClueCount() === chordsClues.length
-              ? "Open the Clue Board to review the connection"
-              : `Find evidence near Wash & Spin (${chordsClueCount()}/${chordsClues.length})`)
+            : a.step.type === "investigation" ? (clueCount(q) === a.step.clues.length
+              ? "Review the evidence on the Clue Board"
+              : `${a.step.hint} (${clueCount(q)}/${a.step.clues.length})`)
             : a.step.type === "posters"
             ? `${a.step.hint} (${Math.min(a.step.count, posterCount())}/${a.step.count})`
             : a.step.hint;
@@ -1632,17 +1639,16 @@
     const { quest, step, index } = run.entry;
     const isQuestStep = activeStep(quest)?.idx === index;
     if (run.kind === "harbor" || run.kind === "boat-race") {
-      const keepLoan = run.kind === "boat-race" && completed && isQuestStep;
+      const keepLoan = completed && isQuestStep;
+      const float = keepLoan ? harborRecoveries.find((entry) => entry.quest === quest).float : null;
       if (!keepLoan) Object.assign(playerBoat, previousBoat);
       previousBoat = null;
       wakes.length = 0;
       if (keepLoan) {
-        placeLoanBoat({ x: 1550, y: 5630, angle: 0 });
+        placeLoanBoat({ x: float.x, y: float.y, angle: Math.atan2(float.dy, float.dx) });
       } else {
         vehicle = null;
-        placeChallengePlayer(completed && isQuestStep
-          ? { x: ISLAND.x + 58, y: ISLAND.y + 195 }
-          : step);
+        placeChallengePlayer(step);
       }
     } else if (run.kind === "car-race") {
       Object.assign(playerCar, previousCar);
@@ -1682,7 +1688,7 @@
     } else {
       saveState();
       audio.fx("item");
-      if (run.kind !== "car-race" && step.winCards?.length) showConversation(step.winCards);
+      if (!["car-race", "boat-race"].includes(run.kind) && step.winCards?.length) showConversation(step.winCards);
     }
     const message = isQuestStep ? step.doneLine : best ? "New best." : "Practice complete.";
     showToast(`${result} · ${message}`, 5.2);
@@ -1709,14 +1715,15 @@
         : `${run.elapsed.toFixed(1)} s · ${status}`;
       tip = run.kind === "car-race"
         ? "Reach West Cargo Impound before Vale. Follow the markers or take a shortcut."
-        : run.countdown > 0 ? `Race ${run.rival.name} through ${total} gates.` : gateInstruction(run, total);
+        : run.countdown > 0 ? "Follow the buoys to the rendezvous. Reach the cargo ship before SIREN-4." : gateInstruction(run, total);
       meter = run.countdown > 0 ? 0 : mine;
       setChallengeMeter(playerRaceMeter, mine);
       setChallengeMeter(rivalRaceMeter, theirs);
     } else {
       count = `${run.crossed}/${challenges.gateCount} gates · ${run.elapsed.toFixed(1)} s`;
       tip = gateInstruction(run, challenges.gateCount);
-      meter = challenges.progress(run, player);
+      const node = challenges.target(run).node;
+      meter = node ? run.nodeHold / 0.9 : challenges.progress(run, player);
     }
     if (challengeCount.textContent !== count) challengeCount.textContent = count;
     if (challengeTip.textContent !== tip) challengeTip.textContent = tip;
@@ -1740,6 +1747,10 @@
 
   function gateInstruction(run, total) {
     const gate = challenges.target(run);
+    if (gate.node) {
+      return run.nodeBlocked ? "The patrol is too close. Hold position until it passes."
+        : `Node ${gate.node}/3. Slow down inside the ring to disconnect the buoy.`;
+    }
     const pastGate = (player.x - gate.x) * gate.dx + (player.y - gate.y) * gate.dy > 54;
     if (pastGate) return `Missed gate ${run.crossed + 1}. Turn back and enter from the arrow side.`;
     return `Gate ${run.crossed + 1}/${total}. Pass between the markers in the direction of the arrow.`;
@@ -1777,7 +1788,7 @@
         finishChallenge(true);
         return;
       }
-      challengeEvent.textContent = event.fragment ? `${event.fragment} recorded`
+      challengeEvent.textContent = event.fragment ? (challenge.kind === "bus" ? `${event.fragment} recorded` : event.fragment)
         : `Gate ${event.gate} clear`;
       challengeEvent.hidden = false;
       challenge.eventUntil = challenge.elapsed + 1.35;
@@ -1850,6 +1861,9 @@
       return { type: "exitCar", target: playerCar, key: "E", text: "Exit the cruiser" };
     }
     if (vehicle === "boat") {
+      const recovery = harborRecoveries.find((entry) => activeStep(entry.quest)?.step === entry.recovery &&
+        Math.hypot(player.x - entry.float.x, player.y - entry.float.y) < 100);
+      if (recovery) return { type: "recoverCargo", target: recovery, key: "E", text: recovery.recovery.prompt };
       return { type: "exitBoat", target: playerBoat, key: "E", text: "Dock the boat" };
     }
     // Inside a building room (supports MULTIPLE simultaneous quests in the same shop!)
@@ -1860,9 +1874,9 @@
           return { type: "roomStep", target: rs, key: "E", text: rs.step.prompt };
         }
       }
-      const clue = chordsClues.find((item) => item.interiorId === activeInterior.id && !state.evidence[item.id] &&
+      const clue = clues.find((item) => item.interiorId === activeInterior.id && !state.evidence[item.id] &&
         Math.hypot(inPlayer.x - item.x, inPlayer.y - item.y) < 58);
-      if (clue) return { type: "chordsClue", target: clue, key: "E", text: clue.prompt };
+      if (clue) return { type: "evidence", target: clue, key: "E", text: clue.prompt };
       for (const cabinet of activeInterior.props) {
         if (cabinet.game === "tape-runner" &&
             Math.hypot(inPlayer.x - cabinet.x - cabinet.w / 2, inPlayer.y - cabinet.y - cabinet.h) < 51) {
@@ -1881,7 +1895,7 @@
     if (player.flying || player.z > 12) return null;
     const clue = streetClues.find((item) => !state.evidence[item.id] &&
       Math.hypot(player.x - item.x, player.y - item.y) < 44);
-    if (clue) return { type: "chordsClue", target: clue, key: "E", text: clue.prompt };
+    if (clue) return { type: "evidence", target: clue, key: "E", text: clue.prompt };
     if (!state.secretFound && Math.hypot(player.x - SECRET_CASSETTE.x, player.y - SECRET_CASSETTE.y) < 58) {
       return { type: "secret", target: SECRET_CASSETTE, key: "E", text: "Pick up hidden Side C cassette" };
     }
@@ -1895,6 +1909,9 @@
     if (state.tubeAtFinish && Math.hypot(player.x - tubeCrate.x, player.y - tubeCrate.y) < 70) {
       return { type: "tubeCrate", target: tubeCrate, key: "E", text: "Collect the Vintage Tube" };
     }
+    const recovery = harborRecoveries.find((entry) => activeStep(entry.quest)?.step === entry.recovery &&
+      Math.hypot(player.x - entry.step.x, player.y - entry.step.y) < 82);
+    if (recovery) return { type: "recoveryLaunch", target: recovery, key: "E", text: "Borrow the recovery launch" };
     let closestChallenge = null;
     let bestDistance = 78;
     let questFirst = false;
@@ -2028,8 +2045,19 @@
       $("prompt").hidden = true;
       $("dialogue").hidden = true;
       arcade.open();
-    } else if (nearby.type === "chordsClue") {
-      collectChordsClue(nearby.target);
+    } else if (nearby.type === "recoverCargo") {
+      const { quest, recovery, float } = nearby.target;
+      playerBoat.speed = 0;
+      if (recovery.sequence) {
+        openSalvage = true;
+        salvageInput = [];
+        openClueBoard(quest.stem);
+      } else advanceQuest(quest, float.x, float.y);
+    } else if (nearby.type === "recoveryLaunch") {
+      const { step } = nearby.target;
+      placeLoanBoat(step.kind === "boat-race" ? challenges.boatRaceLaunch : challenges.launch);
+    } else if (nearby.type === "evidence") {
+      collectClue(nearby.target);
     } else if (nearby.type === "tubeCrate") {
       state.tubeAtFinish = false;
       advanceQuest(tubeRace.quest, tubeCrate.x, tubeCrate.y);
@@ -2822,6 +2850,7 @@
         challenges.drawBuoys(ctx, challenge, challengeBounds);
       }
       if (challenge?.kind === "boat-race") challenges.drawRival(ctx, challenge, challengeBounds, now);
+      if (challenge?.kind === "harbor") challenges.drawTransmitterPatrol(ctx, challenge, challengeBounds, now);
       for (const wk of wakes) {
         ctx.globalAlpha = (wk.life / wk.max) * 0.35;
         ctx.strokeStyle = "#b8f4ff"; ctx.lineWidth = 2;
@@ -3054,6 +3083,7 @@
         ctx.textAlign = "center"; ctx.fillText("▼", q.door.x, q.door.y - 18 + bob);
       }
     }
+    drawRecoveryFloats({ minX, maxX, minY, maxY }, now);
     if (challenge?.kind === "bus") challenges.drawBusGround(ctx, challenge, challengeBounds);
     if (state.tubeAtFinish && tubeCrate.x + 60 >= minX && tubeCrate.x - 60 <= maxX &&
         tubeCrate.y + 60 >= minY && tubeCrate.y - 60 <= maxY) {
@@ -3881,6 +3911,19 @@
     if (overlap) ctx.globalAlpha=1;
   }
 
+  function drawRecoveryFloats(bounds, now) {
+    for (const { quest, recovery, float } of harborRecoveries) {
+      if (activeStep(quest)?.step !== recovery) continue;
+      const { x, y } = float;
+      if (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY) continue;
+      const bob = reduceMotion ? 0 : Math.sin(now * 3) * 3;
+      ctx.drawImage(CityArt.landmark("tube-crate", quest.itemColor), x - 28, y - 47 + bob, 56, 56);
+      ctx.fillStyle = quest.itemColor;
+      ctx.font = "700 12px monospace"; ctx.textAlign = "center";
+      ctx.fillText("▼", x, y - 40 + bob);
+    }
+  }
+
   function drawBroadcastSpire(now, kick) {
     const { x, y } = TOWER;
     const live = state.broadcasted;
@@ -4142,7 +4185,7 @@
     if (!roomDrawables.has(room)) {
       const furniture = room.props.map((prop) => ({ y: prop.y + prop.h, prop }));
       const exhibits = (room.exhibits || []).map((item) => ({ y: item.y, item }));
-      const evidence = chordsClues.filter((clue) => clue.interiorId === room.id)
+      const evidence = clues.filter((clue) => clue.interiorId === room.id)
         .map((item) => ({ y: item.y, item, clue: true }));
       const questObjects = QUESTS.flatMap((quest) => quest.steps
         .filter((step) => step.interiorId === room.id && step.art)
@@ -4300,7 +4343,7 @@
     }
     for (const relay of STEM_DISTRICTS) {
       const done = !!state.captured[relay.stem];
-      add(`relay-${relay.stem}`, "relay", relay.booth, `${relay.name} · ${relay.label}`, relay.color, {
+      add(`relay-${relay.stem}`, "relay", relay.booth, `${relay.index + 1} · ${relay.name} · ${relay.label}`, relay.color, {
         done, number: relay.index + 1,
         detail: done ? "Track ready." : isRelayPowered(relay.stem) ? "Ready to tune." : "Relay offline.",
       });
@@ -4309,9 +4352,15 @@
       const active = activeStep(quest);
       if (!active) continue;
       const { step } = active;
-      if (step === chordsInvestigation) {
-        for (const clue of chordsClues) {
-          if (!state.evidence[clue.id]) add(clue.id, "quest", clue.interiorId ? quest.door : clue, clue.where, quest.itemColor);
+      if (step.type === "recovery") {
+        const entry = harborRecoveries.find((item) => item.recovery === step);
+        add(`quest-${quest.stem}`, "quest", entry.float, step.hint, quest.itemColor, { travelable: false });
+        add(`launch-${quest.stem}`, "quest", entry.step, "Borrow the recovery launch", quest.itemColor);
+        continue;
+      }
+      if (step.type === "investigation") {
+        for (const clue of step.clues) {
+          if (!state.evidence[clue.id]) add(clue.id, "quest", clue.interiorId ? DOORS.find((door) => door.interiorId === clue.interiorId).door : clue, clue.where, quest.itemColor);
         }
         continue;
       }
@@ -4398,7 +4447,7 @@
     const travelBtn = $("atlas-travel");
     const unlocked = hasGlobalFastTravel();
     travelBtn.hidden = !unlocked;
-    travelBtn.disabled = !unlocked || !selected || !!challenge;
+    travelBtn.disabled = !unlocked || !selected || selected.travelable === false || !!challenge;
     const travelNote = unlocked
       ? (challenge ? " Leave active challenge to fast travel." : " Fast travel unlocked!")
       : " Connect all 6 relays to unlock map fast travel.";
@@ -4454,13 +4503,14 @@
   }
 
   function renderClueBoard() {
-    const isChords = clueCase === "chords";
-    $("chords-case").hidden = !isChords;
-    $("bureau-case").hidden = isChords;
-    $("clue-case-chords").setAttribute("aria-pressed", String(isChords));
-    $("clue-case-bureau").setAttribute("aria-pressed", String(!isChords));
-    if (isChords) {
-      renderChordsCase();
+    const quest = investigations.find((q) => q.stem === clueCase);
+    $("relay-case").hidden = !quest;
+    $("bureau-case").hidden = !!quest;
+    for (const button of document.querySelectorAll(".clue-cases button")) {
+      button.setAttribute("aria-pressed", String(button.id === "clue-case-" + clueCase));
+    }
+    if (quest) {
+      renderRelayCase(quest);
       return;
     }
     clueHits = bureau.drawClueBoard($("clue-canvas"), state, selectedClueId);
@@ -4471,14 +4521,57 @@
     $("clue-where").textContent = found ? sel.where : "Undiscovered";
     $("clue-body").textContent = found ? sel.summary : sel.hint;
   }
-  function renderChordsCase() {
-    const count = chordsClueCount();
-    if (count === chordsClues.length && activeStep(chordsQuest)?.step === chordsInvestigation) {
-      advanceQuest(chordsQuest, null, null, true);
+
+  function drawBearings(investigation) {
+    const board = $("case-bearings");
+    const g = board.getContext("2d");
+    const x = (point) => 36 + (point.x + 1000) / 25;
+    const y = (point) => 35 + point.y / 40;
+    const source = investigation.deduction.options.find((option) => option.label === investigation.deduction.answer);
+    g.fillStyle = "#162334";
+    g.fillRect(0, 0, board.width, board.height);
+    g.strokeStyle = "#2d4052"; g.lineWidth = 1;
+    for (let i = 20; i < board.width; i += 20) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, board.height); g.stroke();
+    }
+    for (let i = 20; i < board.height; i += 20) {
+      g.beginPath(); g.moveTo(0, i); g.lineTo(board.width, i); g.stroke();
+    }
+    g.font = "700 13px sans-serif";
+    g.textAlign = "center";
+    for (const clue of investigation.clues.filter((item) => item.bearing)) {
+      g.strokeStyle = "#9be2e4"; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x(clue), y(clue));
+      g.lineTo(x(source) + (x(source) - x(clue)) * 0.14, y(source) + (y(source) - y(clue)) * 0.14); g.stroke();
+      g.fillStyle = "#9be2e4";
+      g.beginPath(); g.arc(x(clue), y(clue), 4, 0, Math.PI * 2); g.fill();
+    }
+    for (const option of investigation.deduction.options) {
+      g.strokeStyle = "#ffd49a";
+      g.beginPath(); g.arc(x(option), y(option), 8, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#ffd49a"; g.textAlign = x(option) > board.width - 75 ? "right" : "center";
+      g.fillText(option.label, x(option), y(option) + 24);
+    }
+  }
+
+  function addCaseAction(label, action) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "chip btn-chip"; button.textContent = label;
+    button.addEventListener("click", action);
+    $("case-actions").append(button);
+  }
+
+  function renderRelayCase(quest) {
+    const investigation = quest.steps[0];
+    const count = clueCount(quest);
+    const ready = count === investigation.clues.length;
+    if (ready && !investigation.deduction && activeStep(quest)?.step === investigation) {
+      advanceQuest(quest, null, null, true);
       refreshAtlasDestinations();
     }
-    $("chords-clue-count").textContent = `${count}/${chordsClues.length} pieces of evidence`;
-    $("chords-evidence").replaceChildren(...chordsClues.map((clue) => {
+    $("case-title").textContent = investigation.title || "The Missing Vintage Tube";
+    $("case-clue-count").textContent = `${count}/${investigation.clues.length} pieces of evidence`;
+    $("case-evidence").replaceChildren(...investigation.clues.map((clue) => {
       const found = !!state.evidence[clue.id];
       const card = document.createElement("li");
       const title = document.createElement("strong");
@@ -4491,14 +4584,61 @@
       card.append(title, place, details);
       return card;
     }));
-    const onPursuit = activeStep(chordsQuest)?.idx === tubeRace.index;
-    const recovered = state.quests.chords === "hasItem" || isRelayPowered("chords");
-    $("chords-lead-title").textContent = recovered ? "Tube recovered" : onPursuit ? "Connection found · West Cargo Impound" : "Next step";
-    $("chords-lead-text").textContent = recovered ? "The Bureau confiscated the Vintage Tube as part of Quiet Hours."
-      : onPursuit ? (state.tubeAtFinish ? "The crate is outside the impound gate. Collect it and return to Tumble." : chordsInvestigation.conclusion)
-      : (state.quests.chords === "active" ? "Review all three pieces of evidence to find Vale's route." : "Talk to Tumble at Wash & Spin.");
-    $("chords-track").textContent = state.tubeAtFinish ? "Track the Vintage Tube" : "Track the pursuit";
-    $("chords-track").hidden = !onPursuit;
+    const step = activeStep(quest)?.step;
+    const onRun = step?.type === "challenge";
+    const recovery = step?.type === "recovery";
+    const recovered = state.quests[quest.stem] === "hasItem" || isRelayPowered(quest.stem);
+    const deduction = ready && step === investigation && investigation.deduction;
+    const salvage = recovery && openSalvage && step.sequence;
+    const needsTube = quest === chordsQuest && state.tubeAtFinish;
+    $("case-lead-title").textContent = salvage ? step.title : recovered ? "Equipment recovered"
+      : onRun ? investigation.lead || "Connection found · West Cargo Impound"
+      : deduction ? "Triangulate the signal" : recovery ? "Recovery site marked" : "Next step";
+    $("case-lead-text").textContent = salvage ? step.instruction
+      : recovered ? `${quest.itemName} recovered. ${isRelayPowered(quest.stem) ? "The relay is ready to tune." : "Return it to " + quest.npc + "."}`
+      : needsTube ? "The crate is outside the impound gate. Collect it and return to Tumble."
+      : onRun ? investigation.conclusion
+      : recovery ? step.hint + ". Borrow a launch at the original pier if you are on land."
+      : deduction ? deduction.prompt
+      : step === investigation ? "Review the evidence to reveal the next objective." : `Talk to ${quest.npc} to start the investigation.`;
+    $("case-track").textContent = needsTube ? "Track the Vintage Tube" : recovery
+      ? (vehicle === "boat" ? "Track the recovery site" : "Track the launch")
+      : quest === chordsQuest ? "Track the pursuit" : "Track the launch";
+    $("case-track").hidden = !onRun && !recovery;
+    $("case-actions").replaceChildren();
+    $("case-feedback").textContent = "";
+    $("case-bearings").hidden = !deduction;
+    if (deduction) {
+      drawBearings(investigation);
+      for (const option of deduction.options) addCaseAction(option.label, () => {
+        if (option.label !== deduction.answer) {
+          $("case-feedback").textContent = "The three bearings do not meet there. Check their intersection.";
+          return;
+        }
+        advanceQuest(quest, null, null, true);
+        refreshAtlasDestinations();
+        renderRelayCase(quest);
+      });
+    }
+    if (salvage) {
+      for (const control of step.controls) addCaseAction(control, () => {
+        if (control !== salvage[salvageInput.length]) {
+          salvageInput = [];
+          $("case-feedback").textContent = "The float reset. Check the diagram and start again.";
+          return;
+        }
+        salvageInput.push(control);
+        if (salvageInput.length < salvage.length) {
+          $("case-feedback").textContent = `${salvageInput.join(" · ")} · ${salvageInput.length}/${salvage.length}`;
+          return;
+        }
+        openSalvage = false;
+        advanceQuest(quest, player.x, player.y, true);
+        refreshAtlasDestinations();
+        renderRelayCase(quest);
+        showDialogue("DJ STATIC", "The coil powered a Bureau transmitter. Take it back to Late Shift.", "dj");
+      });
+    }
   }
 
   function openClueBoard(caseId) {
@@ -4648,6 +4788,7 @@
   for (const dialog of [atlas, $("transit-dialog"), vehicleDialog]) {
     dialog.addEventListener("close", () => {
       mode = "roam";
+      if (dialog === atlas) openSalvage = false;
       if (dialogOpener?.isConnected && !warpBusy) dialogOpener.focus({ preventScroll: true });
       dialogOpener = null;
       mapDirty = true;
@@ -4658,14 +4799,16 @@
   $("tab-atlas").addEventListener("click", () => setAtlasTab(false));
   $("tab-clues").addEventListener("click", () => setAtlasTab(true));
   $("clue-notice-open").addEventListener("click", () => openClueBoard(clueNoticeCase));
-  for (const caseId of ["chords", "bureau"]) {
+  for (const caseId of [...investigations.map((q) => q.stem), "bureau"]) {
     $("clue-case-" + caseId).addEventListener("click", () => {
       clueCase = caseId;
       renderClueBoard();
     });
   }
-  $("chords-track").addEventListener("click", () => {
-    state.waypoint = "quest-chords";
+  $("case-track").addEventListener("click", () => {
+    const quest = questForStem(clueCase);
+    state.waypoint = activeStep(quest)?.step.type === "recovery" && vehicle !== "boat"
+      ? `launch-${clueCase}` : `quest-${clueCase}`;
     saveState();
     atlas.close();
   });
@@ -4716,7 +4859,7 @@
   });
   $("atlas-travel").addEventListener("click", () => {
     const selected = atlasMarkers.find((marker) => marker.id === atlasDestination.value);
-    if (selected) fastTravelToMarker(selected);
+    if (selected && selected.travelable !== false) fastTravelToMarker(selected);
   });
   atlasCanvas.addEventListener("dblclick", (event) => {
     if (!hasGlobalFastTravel()) return;
@@ -4914,7 +5057,7 @@
     if (!started) { if (k === "enter" || k === " ") $("enter-btn").click(); return; }
     if ((k === "enter" || k === " ") && e.target?.closest?.("button, a, input, select, summary")) return;
     keys.add(k); if (e.repeat) return;
-    if (k === "c") openClueBoard($("clue-notice").hidden ? "chords" : clueNoticeCase);
+    if (k === "c") openClueBoard($("clue-notice").hidden ? clueCase : clueNoticeCase);
     else if (challenge && k === "r") restartChallenge();
     else if (challenge && k === "escape" && !helpOpen) finishChallenge();
     else if (k === "shift") triggerDash();
