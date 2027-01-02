@@ -160,7 +160,7 @@ window.createCityTerrain = function createCityTerrain({
   // SE coast flows into Driftwood Cove with zero pinched pocket and shares the southern beach arc.
   const SALTPINE = { x: -1960, y: 4040, w: 2660, h: 3460 };
   const saltpineCurve = window.CityLandscape.curve([
-    [-1960, 4040], [-920, 4040], [490, 4040],
+    [-1960, 4040], [-920, 4040], [450, 4040], [456, 4120], [468, 4215],
     [475, 4295], [370, 4490], [240, 4750], [175, 5070],
     [165, 5370], [225, 5685], [385, 5955], [610, 6105],
     [660, 6520], [640, 7060], [545, 7420],

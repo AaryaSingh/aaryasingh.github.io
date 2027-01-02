@@ -483,12 +483,12 @@ window.expandPirateCity = function expandPirateCity(world) {
   });
   station("sub-north", "North Shore", 4920, -195, shoreCol);
 
-  // Repurpose the central-northeast TEA bodega (just 1 block NE of 00.00 FM Plaza!) into `SPRING BOOTS` shop!
+  // Repurpose the central-northeast TEA bodega (just 1 block NE of 00.00 FM Plaza!) into `AIR & SOLE` shop!
   const bootBldg = BUILDINGS.find((b) => b.x === 4845 && b.y === 2510);
-  if (bootBldg) { bootBldg.sign = "BOOTS"; bootBldg.accent = "#d4ee91"; bootBldg.kind = "arcade"; }
+  if (bootBldg) { bootBldg.sign = "AIR & SOLE"; bootBldg.accent = "#d4ee91"; bootBldg.kind = "arcade"; }
   const bootDoor = bootBldg
-    ? { x: bootBldg.x + bootBldg.w / 2, y: bootBldg.y + bootBldg.h + 20, label: "SPRING BOOTS" }
-    : { x: 4990, y: 2650, label: "SPRING BOOTS" };
+    ? { x: bootBldg.x + bootBldg.w / 2, y: bootBldg.y + bootBldg.h + 20, label: "AIR & SOLE" }
+    : { x: 4990, y: 2650, label: "AIR & SOLE" };
   NPCS.push({
     name: "Cobbler Pip", x: 4910, y: 2678, color: "#d4ee91", coat: "#3b4730",
     voice: {
@@ -578,14 +578,14 @@ window.expandPirateCity = function expandPirateCity(world) {
       { kind: "turntable", x: 386, y: 128, w: 160, h: 44, c: lakeCol },
       { kind: "bench", x: 210, y: 238, w: 240, h: 32, c: "#675142" },
     ], { x: 330, y: 286, art: "paper", label: "Read the lake log", note: "Snowmelt from Ironcrag Peaks stays quiet at dawn, carrying bass notes cleanly across the entire basin." }),
-    room("boot-shop", "Springstep Kicks", bootDoor, "#d4ee91", [
-      { kind: "board", x: 188, y: 22, w: 284, h: 28, c: "#d4ee91", label: "SPRINGS & FLIGHT GEAR" },
+    room("boot-shop", "Air & Sole", bootDoor, "#d4ee91", [
+      { kind: "board", x: 188, y: 22, w: 284, h: 28, c: "#d4ee91", label: "BOOTS & FLIGHT GEAR" },
       { kind: "crate", x: 86, y: 120, w: 170, h: 52, c: "#3b543a", label: "COIL SOLES" },
-      { kind: "crate", x: 404, y: 120, w: 170, h: 52, c: "#3b543a", label: "LIME LACES" },
+      { kind: "crate", x: 404, y: 120, w: 170, h: 52, c: "#3b543a", label: "TWIN THRUSTERS" },
       { kind: "bench", x: 218, y: 240, w: 224, h: 30, c: "#6a4c3e" },
     ], [
       { x: 264, y: 281, art: "boots", boots: true, label: "Equip Spring Boots", note: "Spring Boots equipped. Press Space or tap Jump outdoors. You can clear the north wall and jump over traffic." },
-      { x: 394, y: 281, art: "jetpack", jetpack: true, label: "Equip Jetpack", note: "Jetpack equipped. Hold J or Fly outdoors. Release to land. Fuel refills on the ground." },
+      { x: 394, y: 281, art: "jetpack", jetpack: true, label: "Equip Jetpack", note: "Jetpack equipped. Hold J (or Fly) to soar — works even mid-jump! Hold Shift in the air for jet boost. Fuel refills quickly on the ground." },
     ]),
     room("car-shop", "Neon Tune-Up Garage", carDoor, "#ff85bc", [
       { kind: "board", x: 184, y: 22, w: 292, h: 28, c: "#ff85bc", label: "GARAGE · TIERS & CUSTOM SHOP" },

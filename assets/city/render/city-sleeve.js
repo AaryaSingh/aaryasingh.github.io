@@ -95,7 +95,7 @@ window.CitySleeve = (() => {
         ? `Includes Side C cassette & ${tapeCount}/${FIELD_TAPES.length} field recordings.`
         : `${tapeCount}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
       if (state.broadcasted && !state.hasJetpack) {
-        caption += " Collect your jetpack at Springstep Kicks.";
+        caption += " Collect your jetpack at Air & Sole.";
       }
       elements.caption.textContent = caption;
     }

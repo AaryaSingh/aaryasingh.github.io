@@ -1,6 +1,6 @@
 /* Anechoic Chamber — procedural multi-stage HD-2D stealth breakout minigame.
- * Generates fresh fiberglass baffle rooms, patrol routes, camera phases,
- * and confiscated headphones across 2–3 escalating airlock stages per run.
+ * Synthesizes fresh fiberglass baffle layouts with BFS reachability verification,
+ * collision-free guard routes, stage-distinct palettes, live wall cameras, and acoustic HUD.
  */
 "use strict";
 
@@ -8,90 +8,279 @@ window.CityChamber = (() => {
   const W = 640, H = 400;
   const WALL = 34;
   const PLAYER_R = 11;
+  const CLEAR_PAD = PLAYER_R + 4;
+  const CELL = 16;
+  const COLS = Math.floor((W - WALL * 2) / CELL);
+  const ROWS = Math.floor((H - WALL * 2) / CELL);
   const EXIT = { x: W - WALL - 12, y: H / 2, w: 30, h: 74 };
   const SPAWN = { x: 74, y: H / 2 };
 
-  const LAYOUTS = [
-    // 0: Twin Gates
-    (j) => [
-      { x: 146, y: 74 + j(8), w: 50, h: 98 },
-      { x: 146, y: 226 - j(8), w: 50, h: 98 },
-      { x: 294 + j(10), y: 140 + j(10), w: 58, h: 118 },
-      { x: 448, y: 66 + j(10), w: 48, h: 102 },
-      { x: 448, y: 230 - j(10), w: 48, h: 102 },
-    ],
-    // 1: Zigzag Chicane
-    (j) => [
-      { x: 152, y: WALL + 18, w: 48, h: 146 + j(16) },
-      { x: 274 + j(12), y: H - WALL - 166 - j(14), w: 52, h: 148 + j(14) },
-      { x: 396 - j(8), y: WALL + 16, w: 48, h: 142 + j(14) },
-      { x: 492, y: H - WALL - 134, w: 44, h: 118 },
-    ],
-    // 2: Courtyard Pods
-    (j) => [
-      { x: 156, y: 74 + j(8), w: 88, h: 52 },
-      { x: 156, y: 274 - j(8), w: 88, h: 52 },
-      { x: 294, y: 164 + j(12), w: 54, h: 72 },
-      { x: 394, y: 74 + j(8), w: 88, h: 52 },
-      { x: 394, y: 274 - j(8), w: 88, h: 52 },
-    ],
-    // 3: Long Baffles
-    (j) => [
-      { x: 156, y: 122 + j(10), w: 124, h: 42 },
-      { x: 156, y: 236 - j(10), w: 124, h: 42 },
-      { x: 364 + j(10), y: 92, w: 46, h: 98 },
-      { x: 364 + j(10), y: 210, w: 46, h: 98 },
-      { x: 472, y: 164 + j(12), w: 46, h: 72 },
-    ],
+  const STAGE_THEMES = [
+    { name: "HOLDING", accent: "#ffbd59", floorA: "#1d1a2c", floorB: "#181525", trim: "#5c5178", pillarTop: "#352e4d", wedgeHi: "#483f61" },
+    { name: "ACOUSTIC", accent: "#5ce1d6", floorA: "#16202a", floorB: "#121a23", trim: "#466575", pillarTop: "#243947", wedgeHi: "#345464" },
+    { name: "ISOLATION", accent: "#ff765c", floorA: "#241724", floorB: "#1c121e", trim: "#6e4756", pillarTop: "#422739", wedgeHi: "#5e364d" },
   ];
-
-  const GUARD_ROUTES = [
-    [
-      { name: "WARDEN A", coat: "#2c2838", accent: "#ffbd59", color: "#ffbd59", waypoints: [{ x: 246, y: 76 }, { x: 246, y: 324 }] },
-      { name: "WARDEN B", coat: "#2b2c3d", accent: "#ff8c66", color: "#ff8c66", waypoints: [{ x: 544, y: 326 }, { x: 400, y: 326 }, { x: 400, y: 74 }, { x: 544, y: 74 }] },
-    ],
-    [
-      { name: "WARDEN A", coat: "#2c2838", accent: "#ffbd59", color: "#ffbd59", waypoints: [{ x: 228, y: 82 }, { x: 228, y: 318 }, { x: 356, y: 318 }] },
-      { name: "WARDEN B", coat: "#2b2c3d", accent: "#ff8c66", color: "#ff8c66", waypoints: [{ x: 468, y: 74 }, { x: 468, y: 240 }, { x: 548, y: 240 }, { x: 548, y: 74 }] },
-    ],
-    [
-      { name: "WARDEN A", coat: "#2c2838", accent: "#ffbd59", color: "#ffbd59", waypoints: [{ x: 266, y: 62 }, { x: 266, y: 338 }] },
-      { name: "WARDEN B", coat: "#2b2c3d", accent: "#ff8c66", color: "#ff8c66", waypoints: [{ x: 374, y: 336 }, { x: 526, y: 336 }, { x: 526, y: 64 }, { x: 374, y: 64 }] },
-    ],
-    [
-      { name: "WARDEN A", coat: "#2c2838", accent: "#ffbd59", color: "#ffbd59", waypoints: [{ x: 324, y: 68 }, { x: 324, y: 332 }] },
-      { name: "WARDEN B", coat: "#2b2c3d", accent: "#ff8c66", color: "#ff8c66", waypoints: [{ x: 544, y: 80 }, { x: 544, y: 320 }, { x: 444, y: 320 }] },
-    ],
-  ];
-
-  const EXTRA_GUARD = {
-    name: "INSPECTOR",
-    coat: "#1f2230", accent: "#d8dce6", color: "#d8dce6",
-    waypoints: [{ x: 382, y: 200 }, { x: 224, y: 200 }],
-    speed: 96, coneLen: 162, coneHalf: 0.42, pingRadius: 68,
-  };
 
   function jitter(amp) {
     return Math.round((Math.random() * 2 - 1) * amp);
   }
 
+  function mirrorPillars(list, flipY) {
+    if (!flipY) return list;
+    return list.map((p) => ({ x: p.x, y: H - p.y - p.h, w: p.w, h: p.h }));
+  }
+
+  // 6 distinct parametric architectural archetypes (mirrored + jittered -> wide variety)
+  const ARCHETYPES = [
+    // 0: Twin Gates
+    (j) => [
+      { x: 146 + j(8), y: 74 + j(8), w: 48, h: 96 + j(8) },
+      { x: 146 + j(8), y: 230 + j(6), w: 48, h: 96 + j(8) },
+      { x: 294 + j(12), y: 136 + j(14), w: 56, h: 118 + j(10) },
+      { x: 446 + j(10), y: 66 + j(8), w: 48, h: 102 + j(8) },
+      { x: 446 + j(10), y: 232 + j(8), w: 48, h: 100 + j(8) },
+    ],
+    // 1: Zigzag Chicane
+    (j) => [
+      { x: 150 + j(10), y: WALL + 16, w: 48, h: 148 + j(18) },
+      { x: 274 + j(12), y: H - WALL - 166 - j(16), w: 52, h: 150 + j(14) },
+      { x: 398 + j(10), y: WALL + 16, w: 48, h: 144 + j(16) },
+      { x: 492 + j(8), y: H - WALL - 134 - j(10), w: 44, h: 118 + j(10) },
+    ],
+    // 2: Courtyard Pods
+    (j) => [
+      { x: 152 + j(10), y: 72 + j(10), w: 88, h: 52 },
+      { x: 152 + j(10), y: 274 + j(10), w: 88, h: 52 },
+      { x: 292 + j(14), y: 162 + j(18), w: 56, h: 74 },
+      { x: 396 + j(10), y: 72 + j(10), w: 88, h: 52 },
+      { x: 396 + j(10), y: 274 + j(10), w: 88, h: 52 },
+    ],
+    // 3: Long Baffles
+    (j) => [
+      { x: 146 + j(8), y: 112 + j(10), w: 118 + j(8), h: 42 },
+      { x: 146 + j(8), y: 246 + j(10), w: 118 + j(8), h: 42 },
+      { x: 334 + j(10), y: 86 + j(8), w: 46, h: 96 },
+      { x: 334 + j(10), y: 218 + j(8), w: 46, h: 96 },
+      { x: 446 + j(10), y: 162 + j(14), w: 44, h: 72 },
+    ],
+    // 4: Crossfade Split (3 horizontal stealth lanes)
+    (j) => [
+      { x: 140 + j(8), y: 158 + j(12), w: 70, h: 78 },
+      { x: 262 + j(10), y: WALL + 24 + j(8), w: 62, h: 78 },
+      { x: 262 + j(10), y: H - WALL - 102 + j(8), w: 62, h: 78 },
+      { x: 374 + j(8), y: 148 + j(16), w: 54, h: 98 },
+      { x: 478 + j(4), y: 66 + j(8), w: 36, h: 76 },
+    ],
+    // 5: Studio Pillars (staggered acoustic diffuser grid)
+    (j) => [
+      { x: 158 + j(8), y: 88 + j(10), w: 44, h: 66 },
+      { x: 158 + j(8), y: 244 + j(10), w: 44, h: 66 },
+      { x: 266 + j(10), y: 164 + j(14), w: 48, h: 74 },
+      { x: 374 + j(10), y: 74 + j(10), w: 46, h: 84 },
+      { x: 374 + j(10), y: 240 + j(10), w: 46, h: 84 },
+      { x: 476 + j(8), y: 154 + j(16), w: 44, h: 86 },
+    ],
+  ];
+
+  const CANONICAL_FALLBACK = [
+    { x: 154, y: 78, w: 48, h: 92 },
+    { x: 154, y: 230, w: 48, h: 92 },
+    { x: 298, y: 150, w: 54, h: 100 },
+    { x: 452, y: 78, w: 48, h: 92 },
+    { x: 452, y: 230, w: 48, h: 92 },
+  ];
+
+  function pointDistToRect(px, py, r) {
+    const cx = Math.max(r.x, Math.min(px, r.x + r.w));
+    const cy = Math.max(r.y, Math.min(py, r.y + r.h));
+    return Math.hypot(px - cx, py - cy);
+  }
+
+  function isCircleClear(x, y, pillars, pad = CLEAR_PAD) {
+    if (x < WALL + pad || x > W - WALL - pad || y < WALL + pad || y > H - WALL - pad) return false;
+    for (const p of pillars) {
+      if (pointDistToRect(x, y, p) < pad) return false;
+    }
+    return true;
+  }
+
+  function rectsHaveGap(a, b, minGap) {
+    const dx = Math.max(0, Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w)));
+    const dy = Math.max(0, Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h)));
+    return Math.hypot(dx, dy) >= minGap;
+  }
+
+  function clampPillars(pillars) {
+    return pillars.map((p) => {
+      const w = Math.max(32, Math.round(p.w));
+      const h = Math.max(36, Math.round(p.h));
+      const x = Math.max(WALL + 96, Math.min(W - WALL - 90 - w, Math.round(p.x)));
+      const y = Math.max(WALL + 14, Math.min(H - WALL - 14 - h, Math.round(p.y)));
+      return { x, y, w, h };
+    });
+  }
+
+  function buildReachableGrid(pillars, pad = CLEAR_PAD) {
+    const blocked = new Uint8Array(COLS * ROWS);
+    for (let gy = 0; gy < ROWS; gy++) {
+      for (let gx = 0; gx < COLS; gx++) {
+        const cx = WALL + gx * CELL + CELL * 0.5;
+        const cy = WALL + gy * CELL + CELL * 0.5;
+        if (!isCircleClear(cx, cy, pillars, pad)) blocked[gy * COLS + gx] = 1;
+      }
+    }
+    const toCell = (px, py) => ({
+      gx: Math.max(0, Math.min(COLS - 1, Math.floor((px - WALL) / CELL))),
+      gy: Math.max(0, Math.min(ROWS - 1, Math.floor((py - WALL) / CELL))),
+    });
+    const start = toCell(SPAWN.x, SPAWN.y);
+    const seen = new Uint8Array(COLS * ROWS);
+    const q = [start.gy * COLS + start.gx];
+    seen[q[0]] = 1;
+    let head = 0;
+    while (head < q.length) {
+      const cur = q[head++];
+      const gx = cur % COLS, gy = (cur / COLS) | 0;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [dx, dy] of dirs) {
+        const nx = gx + dx, ny = gy + dy;
+        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+        const ni = ny * COLS + nx;
+        if (blocked[ni] || seen[ni]) continue;
+        seen[ni] = 1;
+        q.push(ni);
+      }
+    }
+    return { seen, blocked, toCell };
+  }
+
+  function verifyLayout(pillars) {
+    for (let i = 0; i < pillars.length; i++) {
+      const a = pillars[i];
+      if (pointDistToRect(SPAWN.x, SPAWN.y, a) < 42) return null;
+      if (pointDistToRect(EXIT.x, EXIT.y, a) < 44) return null;
+      for (let j = i + 1; j < pillars.length; j++) {
+        if (!rectsHaveGap(a, pillars[j], 34)) return null;
+      }
+    }
+    const grid = buildReachableGrid(pillars, CLEAR_PAD);
+    const exitCell = grid.toCell(EXIT.x - 18, EXIT.y);
+    if (!grid.seen[exitCell.gy * COLS + exitCell.gx]) return null;
+    return grid;
+  }
+
+  function pickPickupSpot(pillars, grid, stage) {
+    const preferTop = stage % 2 === 1;
+    let best = null, bestScore = -Infinity;
+    for (let tries = 0; tries < 40; tries++) {
+      const cx = 200 + Math.floor(Math.random() * 270);
+      const cy = preferTop ? 92 + Math.floor(Math.random() * 82) : H - 86 - Math.floor(Math.random() * 82);
+      if (!isCircleClear(cx, cy, pillars, 22)) continue;
+      const cell = grid.toCell(cx, cy);
+      if (!grid.seen[cell.gy * COLS + cell.gx]) continue;
+      const dSpawn = Math.hypot(cx - SPAWN.x, cy - SPAWN.y);
+      const dExit = Math.hypot(cx - EXIT.x, cy - EXIT.y);
+      if (dSpawn < 145 || dExit < 110) continue;
+      const score = Math.min(dSpawn, dExit) + Math.random() * 20;
+      if (score > bestScore) { bestScore = score; best = { x: cx, y: cy }; }
+    }
+    if (best) return best;
+    // Scan reachable grid as guaranteed fallback
+    for (let gy = 1; gy < ROWS - 1; gy++) {
+      for (let gx = Math.floor(COLS * 0.3); gx < Math.floor(COLS * 0.78); gx++) {
+        if (!grid.seen[gy * COLS + gx]) continue;
+        const x = WALL + gx * CELL + CELL * 0.5;
+        const y = WALL + gy * CELL + CELL * 0.5;
+        if (Math.hypot(x - SPAWN.x, y - SPAWN.y) > 120) return { x, y };
+      }
+    }
+    return { x: 320, y: 66 };
+  }
+
+  // Synthesize collision-free patrol lanes directly inside verified open corridors
+  function synthesizeGuardRoutes(pillars, needExtra) {
+    const inflated = pillars.map((p) => ({ x: p.x - 13, y: p.y - 13, w: p.w + 26, h: p.h + 26 }));
+    const openCols = [];
+    for (let x = 200; x <= 556; x += 14) {
+      let bestRun = null, runStart = null;
+      for (let y = WALL + 24; y <= H - WALL - 24; y += 12) {
+        const ok = isCircleClear(x, y, pillars, 15);
+        if (ok && runStart === null) runStart = y;
+        if ((!ok || y + 12 > H - WALL - 24) && runStart !== null) {
+          const runEnd = ok ? y : y - 12;
+          if (!bestRun || runEnd - runStart > bestRun.end - bestRun.start) {
+            bestRun = { x, start: runStart, end: runEnd };
+          }
+          runStart = null;
+        }
+      }
+      if (bestRun && bestRun.end - bestRun.start >= 136) openCols.push(bestRun);
+    }
+
+    const pickBand = (minX, maxX, fallback) => {
+      const cands = openCols.filter((c) => c.x >= minX && c.x <= maxX);
+      if (!cands.length) return fallback;
+      const c = cands[Math.floor(Math.random() * cands.length)];
+      return [{ x: c.x, y: c.start + 6 }, { x: c.x, y: c.end - 6 }];
+    };
+
+    const routeA = pickBand(200, 320, [{ x: 246, y: 74 }, { x: 246, y: 326 }]);
+    const minBX = Math.max(390, routeA[0].x + 110);
+    const routeB = pickBand(minBX, 560, [{ x: Math.min(544, Math.max(460, minBX)), y: 326 }, { x: Math.min(544, Math.max(460, minBX)), y: 74 }]);
+    // Ensure route B starts on opposite side vertically for varied sightline rhythm
+    const routeBOrdered = [routeB[routeB.length - 1], routeB[0]];
+
+    const routes = [
+      { name: "WARDEN A", coat: "#2c2838", accent: "#ffbd59", color: "#ffbd59", waypoints: routeA },
+      { name: "WARDEN B", coat: "#2b2c3d", accent: "#ff8c66", color: "#ff8c66", waypoints: routeBOrdered },
+    ];
+
+    if (needExtra) {
+      // Horizontal mid-corridor sweep (or best clear vertical column if horizontal is blocked)
+      let extraWps = null;
+      for (const yTry of [H / 2, H / 2 - 72, H / 2 + 72, 92, H - 92]) {
+        let best = null, start = null;
+        for (let x = 185; x <= 535; x += 12) {
+          const ok = isCircleClear(x, yTry, pillars, 15);
+          if (ok && start === null) start = x;
+          if ((!ok || x + 12 > 535) && start !== null) {
+            const end = ok ? x : x - 12;
+            if (!best || end - start > best.end - best.start) best = { start, end };
+            start = null;
+          }
+        }
+        if (best && best.end - best.start >= 130 && hasLineOfSight(best.start, yTry, best.end, yTry, inflated)) {
+          extraWps = [{ x: best.end - 4, y: yTry }, { x: best.start + 4, y: yTry }];
+          break;
+        }
+      }
+      if (!extraWps) extraWps = pickBand(290, 440, [{ x: 356, y: 68 }, { x: 356, y: 332 }]);
+      routes.push({
+        name: "INSPECTOR", coat: "#1f2230", accent: "#d8dce6", color: "#d8dce6",
+        waypoints: extraWps,
+      });
+    }
+    return routes;
+  }
+
+  function themeFor(stageNum) {
+    return STAGE_THEMES[(Math.max(1, stageNum) - 1) % STAGE_THEMES.length];
+  }
+
   function buildBg(stageNum, annex) {
     if (typeof document === "undefined") return null;
+    const th = themeFor(stageNum);
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const ctx = c.getContext("2d");
 
     ctx.fillStyle = "#0b0912";
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "rgba(84, 72, 108, 0.16)";
-    ctx.lineWidth = 1;
-    for (let x = WALL; x < W - WALL; x += 28) { ctx.beginPath(); ctx.moveTo(x, WALL); ctx.lineTo(x, H - WALL); ctx.stroke(); }
-    for (let y = WALL; y < H - WALL; y += 28) { ctx.beginPath(); ctx.moveTo(WALL, y); ctx.lineTo(W - WALL, y); ctx.stroke(); }
 
     for (let y = WALL; y < H - WALL; y += 16) {
       for (let x = WALL; x < W - WALL; x += 16) {
         const alt = ((x + y) / 16) % 2 === 0;
-        ctx.fillStyle = alt ? "#1d1a2c" : "#181525";
+        ctx.fillStyle = alt ? th.floorA : th.floorB;
         ctx.fillRect(x, y, 16, 16);
         ctx.fillStyle = "rgba(255, 240, 210, 0.032)";
         ctx.fillRect(x, y, 15, 1); ctx.fillRect(x, y, 1, 15);
@@ -101,11 +290,18 @@ window.CityChamber = (() => {
       }
     }
 
+    // Center acoustic floor guide line leading eye from Spawn toward Exit
+    ctx.strokeStyle = `${th.accent}24`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 10]);
+    ctx.beginPath(); ctx.moveTo(SPAWN.x + 28, H / 2); ctx.lineTo(EXIT.x - 16, H / 2); ctx.stroke();
+    ctx.setLineDash([]);
+
     ctx.fillStyle = "#2b263d";
     for (let x = WALL + 64; x < W - WALL; x += 128) {
       ctx.fillRect(x, WALL, 8, H - WALL * 2);
       ctx.fillStyle = "#484060"; ctx.fillRect(x, WALL, 2, H - WALL * 2);
-      for (let y = WALL + 12; y < H - WALL; y += 32) { ctx.fillStyle = "#5c5377"; ctx.fillRect(x + 4, y, 2, 2); }
+      for (let y = WALL + 12; y < H - WALL; y += 32) { ctx.fillStyle = th.trim; ctx.fillRect(x + 4, y, 2, 2); }
       ctx.fillStyle = "#2b263d";
     }
 
@@ -119,7 +315,7 @@ window.CityChamber = (() => {
     const drawHazard = (rx, ry, rw, rh) => {
       ctx.save(); ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
       ctx.fillStyle = "#251f33"; ctx.fillRect(rx, ry, rw, rh);
-      ctx.fillStyle = "rgba(255, 189, 89, 0.36)";
+      ctx.fillStyle = `${th.accent}5c`;
       for (let sx = rx - rh; sx < rx + rw + rh; sx += 14) {
         ctx.beginPath(); ctx.moveTo(sx, ry + rh); ctx.lineTo(sx + 7, ry + rh); ctx.lineTo(sx + 7 + rh, ry); ctx.lineTo(sx + rh, ry); ctx.closePath(); ctx.fill();
       }
@@ -137,16 +333,20 @@ window.CityChamber = (() => {
     const drawWedgeH = (x, yBase, dir) => {
       ctx.fillStyle = dir > 0 ? "#282236" : "#1f1b2c";
       ctx.beginPath(); ctx.moveTo(x, yBase); ctx.lineTo(x + 9, yBase + dir * 18); ctx.lineTo(x + 9, yBase); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = dir > 0 ? "#483f61" : "#38304d";
+      ctx.fillStyle = dir > 0 ? th.wedgeHi : "#38304d";
       ctx.beginPath(); ctx.moveTo(x + 18, yBase); ctx.lineTo(x + 9, yBase + dir * 18); ctx.lineTo(x + 9, yBase); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#625782"; ctx.fillRect(x + 8, yBase + dir * 16, 2, 2);
+      ctx.fillStyle = th.accent; ctx.globalAlpha = 0.45;
+      ctx.fillRect(x + 8, yBase + dir * 16, 2, 2);
+      ctx.globalAlpha = 1;
     };
     const drawWedgeV = (xBase, y, dir) => {
       ctx.fillStyle = dir > 0 ? "#282236" : "#1f1b2c";
       ctx.beginPath(); ctx.moveTo(xBase, y); ctx.lineTo(xBase + dir * 16, y + 9); ctx.lineTo(xBase, y + 9); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = dir > 0 ? "#483f61" : "#38304d";
+      ctx.fillStyle = dir > 0 ? th.wedgeHi : "#38304d";
       ctx.beginPath(); ctx.moveTo(xBase, y + 18); ctx.lineTo(xBase + dir * 16, y + 9); ctx.lineTo(xBase, y + 9); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#625782"; ctx.fillRect(xBase + dir * 14, y + 8, 2, 2);
+      ctx.fillStyle = th.accent; ctx.globalAlpha = 0.45;
+      ctx.fillRect(xBase + dir * 14, y + 8, 2, 2);
+      ctx.globalAlpha = 1;
     };
     for (let x = WALL - 8; x < W - WALL + 4; x += 18) { drawWedgeH(x, WALL - 12, 1); drawWedgeH(x, H - WALL + 12, -1); }
     for (let y = WALL - 6; y < H - WALL + 2; y += 18) {
@@ -154,14 +354,14 @@ window.CityChamber = (() => {
       if (Math.abs(y + 9 - EXIT.y) > EXIT.h / 2 + 4) drawWedgeV(W - WALL + 10, y, -1);
     }
 
-    ctx.strokeStyle = "#5c5178"; ctx.lineWidth = 2; ctx.strokeRect(2, 2, W - 4, H - 4);
+    ctx.strokeStyle = th.trim; ctx.lineWidth = 2; ctx.strokeRect(2, 2, W - 4, H - 4);
     for (const [bx, by] of [[10, 10], [W - 10, 10], [10, H - 10], [W - 10, H - 10]]) {
       ctx.fillStyle = "#7a6e99"; ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#171422"; ctx.fillRect(bx - 1, by - 1, 2, 2);
     }
     ctx.font = "700 10px 'Fredoka', ui-rounded, sans-serif";
-    ctx.fillStyle = "rgba(255, 189, 89, 0.38)"; ctx.textAlign = "center";
-    ctx.fillText(annex ? "ANNEX" : "HOLDING", 64, SPAWN.y - 26);
+    ctx.fillStyle = `${th.accent}78`; ctx.textAlign = "center";
+    ctx.fillText(annex ? "ANNEX" : th.name, 64, SPAWN.y - 26);
     ctx.fillText(`BAY 0${stageNum}`, 64, SPAWN.y + 32);
     return c;
   }
@@ -215,53 +415,62 @@ window.CityChamber = (() => {
   }
 
   function buildStage(stage, totalStages, hardMode, annex, usedLayouts) {
-    const pool = LAYOUTS.map((_, i) => i).filter((i) => !usedLayouts.includes(i));
-    const idx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : Math.floor(Math.random() * LAYOUTS.length);
-    usedLayouts.push(idx);
-    const pillars = LAYOUTS[idx](jitter);
-    const speedBump = (stage - 1) * 10 + (hardMode ? 8 : 0);
-    const baseDefs = GUARD_ROUTES[idx].map((g, i) => ({
-      ...g,
-      speed: 82 + i * 7 + speedBump + Math.floor(Math.random() * 8),
-      coneLen: 168 + (stage - 1) * 8 + i * 4,
-      coneHalf: 0.42 + (stage - 1) * 0.015,
-      pingRadius: 68 + (stage - 1) * 5,
-    }));
-    if (hardMode || stage >= 2) {
-      baseDefs.push({
-        ...EXTRA_GUARD,
-        speed: 90 + (stage - 1) * 8,
-      });
+    let chosenIdx = 0;
+    let pillars = CANONICAL_FALLBACK.map((p) => ({ ...p }));
+    let grid = verifyLayout(pillars);
+
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const pool = ARCHETYPES.map((_, i) => i).filter((i) => !usedLayouts.includes(i));
+      const idx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : Math.floor(Math.random() * ARCHETYPES.length);
+      const flipY = Math.random() < 0.5;
+      const cand = clampPillars(mirrorPillars(ARCHETYPES[idx](jitter), flipY));
+      const checked = verifyLayout(cand);
+      if (checked) {
+        chosenIdx = idx;
+        pillars = cand;
+        grid = checked;
+        break;
+      }
     }
+    usedLayouts.push(chosenIdx);
+
+    const speedBump = (stage - 1) * 9 + (hardMode ? 8 : 0);
+    const needExtra = hardMode || stage >= 2;
+    const baseDefs = synthesizeGuardRoutes(pillars, needExtra).map((g, i) => ({
+      ...g,
+      speed: (g.name === "INSPECTOR" ? 90 : 80 + i * 7) + speedBump + Math.floor(Math.random() * 8),
+      coneLen: 164 + (stage - 1) * 8 + (i % 2) * 5,
+      coneHalf: 0.4 + (stage - 1) * 0.015,
+      pingRadius: 64 + (stage - 1) * 5,
+    }));
+
     const cams = [
-      { x: 190 + jitter(24), y: WALL + 2, phase: Math.random() * 4 },
-      { x: 430 + jitter(24), y: WALL + 2, phase: Math.random() * 4 },
+      { x: 190 + jitter(20), y: WALL + 2, phase: Math.random() * 4, len: 108, half: 0.23, alert: false },
+      { x: 438 + jitter(20), y: WALL + 2, phase: Math.random() * 4, len: 108, half: 0.23, alert: false },
     ];
-    if (stage >= 2 || hardMode) cams.push({ x: 315 + jitter(20), y: WALL + 2, phase: Math.random() * 4 });
-    // Ensure pickup item never overlaps a baffle
-    let hx = 315 + jitter(38), hy = stage % 2 === 1 ? 66 : 332;
-    const itemBox = { x: hx, y: hy };
-    for (const p of pillars) resolveRect(itemBox, p, 22);
-    hx = Math.max(WALL + 30, Math.min(W - WALL - 46, itemBox.x));
-    hy = Math.max(WALL + 28, Math.min(H - WALL - 28, itemBox.y));
+    if (stage >= 2 || hardMode) {
+      cams.push({ x: 314 + jitter(18), y: WALL + 2, phase: Math.random() * 4, len: 102, half: 0.21, alert: false });
+    }
+
+    const headphones = pickPickupSpot(pillars, grid, stage);
 
     const guards = baseDefs.map((def, i) => ({
       def,
-      idx: i % def.waypoints.length,
-      x: def.waypoints[i % def.waypoints.length].x,
-      y: def.waypoints[i % def.waypoints.length].y,
-      angle: i % 2 === 0 ? Math.PI / 2 : Math.PI,
-      scanAngle: i % 2 === 0 ? Math.PI / 2 : Math.PI,
+      idx: 0,
+      x: def.waypoints[0].x,
+      y: def.waypoints[0].y,
+      angle: i % 2 === 0 ? Math.PI / 2 : -Math.PI / 2,
+      scanAngle: i % 2 === 0 ? Math.PI / 2 : -Math.PI / 2,
       lure: null, alert: false, sweep: i * 1.9, walk: i * 1.2, ping: (i * 0.43) % 1,
     }));
     for (const g of guards) for (const p of pillars) resolveRect(g, p, 12);
 
     return {
-      layoutIdx: idx,
+      layoutIdx: chosenIdx,
       pillars,
       guards,
       cams,
-      headphones: { x: hx, y: hy },
+      headphones,
       bgCache: buildBg(stage, annex),
     };
   }
@@ -291,7 +500,7 @@ window.CityChamber = (() => {
         vx: 4 + (i % 5) * 1.5, vy: -2 + (i % 3) * 2, s: 1 + (i % 2), a: 0.16 + (i % 4) * 0.08,
       })),
       alert: 0, dbLevel: 0.05, caughtFlash: 0, stageFlash: 0,
-      gotHeadphones: false,
+      gotHeadphones: false, inCover: false,
       escapes: 0, caughtCount: 0,
     };
   }
@@ -308,8 +517,7 @@ window.CityChamber = (() => {
     run.player.x = SPAWN.x; run.player.y = SPAWN.y;
     run.player.facing = 0; run.player.dashCd = 0; run.player.dashTime = 0;
     run.ripples.length = 0; run.prints.length = 0;
-    run.alert = 0; run.stageFlash = 0.72;
-    if (run.annex) run.gotHeadphones = run.stage < run.totalStages ? run.gotHeadphones : run.gotHeadphones;
+    run.alert = 0; run.stageFlash = 0.72; run.inCover = false;
   }
 
   function triggerDecoy(run) {
@@ -317,8 +525,8 @@ window.CityChamber = (() => {
     run.decoyCd = 2.6;
     run.dbLevel = 0.95;
     const { x, y } = run.player;
-    run.ripples.push({ x, y, r: 8, maxR: 120, life: 0.75, max: 0.75, color: "#91e9ed" });
-    run.ripples.push({ x, y, r: 2, maxR: 84, life: 0.52, max: 0.52, color: "#d4ee91" });
+    run.ripples.push({ x, y, r: 8, maxR: 135, life: 0.78, max: 0.78, color: "#91e9ed" });
+    run.ripples.push({ x, y, r: 2, maxR: 88, life: 0.54, max: 0.54, color: "#d4ee91" });
     let lured = false;
     for (const g of run.guards) {
       if (Math.hypot(g.x - x, g.y - y) < 285) { g.lure = { x, y, timer: 2.5 }; lured = true; }
@@ -381,6 +589,7 @@ window.CityChamber = (() => {
     }
 
     let seen = false;
+    let camSeen = false;
     for (const g of run.guards) {
       const def = g.def;
       let tx, ty, spd = def.speed;
@@ -406,7 +615,7 @@ window.CityChamber = (() => {
       const pdx = p.x - g.x, pdy = p.y - g.y, pd = Math.hypot(pdx, pdy);
       let hit = false;
       const clearLOS = hasLineOfSight(g.x, g.y, p.x, p.y, run.pillars);
-      if (clearLOS && pd <= (def.pingRadius || 68)) hit = true;
+      if (clearLOS && pd <= (def.pingRadius || 64)) hit = true;
       else if (clearLOS && pd < def.coneLen) {
         if (Math.abs(normAngle(Math.atan2(pdy, pdx) - g.scanAngle)) <= def.coneHalf) hit = true;
       }
@@ -414,14 +623,35 @@ window.CityChamber = (() => {
       if (hit) seen = true;
     }
 
-    if (seen) { run.alert = Math.min(1, run.alert + dt * 1.42); run.dbLevel = Math.max(run.dbLevel, 0.72 + run.alert * 0.28); }
-    else { run.alert = Math.max(0, run.alert - dt * 1.05); run.dbLevel = Math.max(0.05, run.dbLevel - dt * 1.4); }
+    // Live sweeping wall cameras (narrow north-lane sensors matching their visual cones!)
+    run.camClock = (run.camClock || 0) + dt;
+    for (const cm of (run.cams || [])) {
+      const scan = Math.PI / 2 + Math.sin(run.camClock * 1.4 + cm.phase) * 0.44;
+      cm.scanAngle = scan;
+      const cdx = p.x - cm.x, cdy = p.y - cm.y, cd = Math.hypot(cdx, cdy);
+      const hit = cd < (cm.len || 108) &&
+        Math.abs(normAngle(Math.atan2(cdy, cdx) - scan)) <= (cm.half || 0.23) &&
+        hasLineOfSight(cm.x, cm.y + 4, p.x, p.y, run.pillars);
+      cm.alert = hit;
+      if (hit) camSeen = true;
+    }
+
+    run.inCover = !seen && !camSeen && run.pillars.some((r) => pointDistToRect(p.x, p.y, r) <= 24);
+
+    if (seen || camSeen) {
+      run.alert = Math.min(1, run.alert + dt * (seen ? 1.42 : 0.72));
+      run.dbLevel = Math.max(run.dbLevel, 0.68 + run.alert * 0.32);
+    } else {
+      run.alert = Math.max(0, run.alert - dt * 1.05);
+      run.dbLevel = Math.max(0.05, run.dbLevel - dt * 1.4);
+    }
 
     let caught = false;
     if (run.alert >= 1) {
       run.alert = 0; run.caughtFlash = 0.75; run.caughtCount++;
       p.x = SPAWN.x; p.y = SPAWN.y;
       for (const g of run.guards) { g.lure = null; g.alert = false; }
+      for (const cm of (run.cams || [])) cm.alert = false;
       caught = true;
     }
 
@@ -436,7 +666,7 @@ window.CityChamber = (() => {
         escaped = true;
       }
     }
-    return { escaped, stageClear, caught, gotGear, seen };
+    return { escaped, stageClear, caught, gotGear, seen: seen || camSeen };
   }
 
   function drawUnitSprite(ctx, x, y, opts, walkPhase, facing) {
@@ -457,6 +687,7 @@ window.CityChamber = (() => {
 
   function draw(canvas, run, now) {
     const ctx = canvas.getContext("2d");
+    const th = themeFor(run.stage);
     if (!run.bgCache) run.bgCache = buildBg(run.stage, run.annex);
     if (run.bgCache) ctx.drawImage(run.bgCache, 0, 0);
     else { ctx.fillStyle = "#181525"; ctx.fillRect(0, 0, W, H); }
@@ -482,6 +713,16 @@ window.CityChamber = (() => {
     ctx.globalAlpha = 1;
     ctx.strokeStyle = exitOpen ? "#d4ee91" : "#ffbd59"; ctx.lineWidth = 2.5;
     ctx.strokeRect(EXIT.x - 6, EXIT.y - EXIT.h / 2, EXIT.w, EXIT.h);
+    // Subtle animated directional chevron beckoning toward the open airlock
+    if (exitOpen) {
+      const shift = Math.sin(now * 6) * 4;
+      ctx.strokeStyle = "rgba(212, 238, 145, 0.68)"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(EXIT.x - 26 + shift, EXIT.y - 8);
+      ctx.lineTo(EXIT.x - 17 + shift, EXIT.y);
+      ctx.lineTo(EXIT.x - 26 + shift, EXIT.y + 8);
+      ctx.stroke();
+    }
     ctx.fillStyle = exitOpen ? "#d4ee91" : "#ffbd59";
     ctx.font = "700 10px 'Fredoka', ui-rounded, sans-serif"; ctx.textAlign = "center";
     ctx.fillText(run.stage < run.totalStages ? `NEXT ${run.stage + 1}/${run.totalStages}` : exitOpen ? "EXIT" : "LOCKED", EXIT.x + 9, EXIT.y - EXIT.h / 2 - 10);
@@ -492,20 +733,43 @@ window.CityChamber = (() => {
       ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
 
+    // Wall camera sweep cones (narrow, ray-occluded by baffles!)
+    for (const cm of (run.cams || [])) {
+      const scan = cm.scanAngle ?? (Math.PI / 2 + Math.sin(now * 1.4 + cm.phase) * 0.44);
+      const len = cm.len || 108, half = cm.half || 0.23;
+      const cg = ctx.createRadialGradient(cm.x, cm.y + 4, 4, cm.x, cm.y + 4, len);
+      if (cm.alert) { cg.addColorStop(0, "rgba(255, 92, 76, 0.46)"); cg.addColorStop(1, "rgba(255, 92, 76, 0.04)"); }
+      else { cg.addColorStop(0, "rgba(255, 118, 92, 0.22)"); cg.addColorStop(1, "rgba(255, 118, 92, 0.02)"); }
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.moveTo(cm.x, cm.y + 4);
+      for (let i = 0; i <= 14; i++) {
+        const a = scan - half + (2 * half * i) / 14;
+        const d = rayCastDist(cm.x, cm.y + 4, a, len, run.pillars);
+        ctx.lineTo(cm.x + Math.cos(a) * d, cm.y + 4 + Math.sin(a) * d);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Guard 360° sonar rings + ray-occluded flashlight beams
     for (const g of run.guards) {
-      const pingR = (g.def.pingRadius || 68) * (0.35 + g.ping * 0.65);
-      const pingA = (1 - g.ping) * (g.alert ? 0.5 : 0.28);
+      const basePing = g.def.pingRadius || 64;
+      const pingR = basePing * (0.3 + g.ping * 0.7);
+      const pingA = (1 - g.ping) * (g.alert ? 0.56 : 0.34);
       ctx.save();
       ctx.fillStyle = g.alert ? "rgba(255, 118, 92, 0.14)" : "rgba(255, 189, 89, 0.06)";
-      ctx.beginPath(); ctx.arc(g.x, g.y, g.def.pingRadius || 68, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(g.x, g.y, basePing, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = g.alert ? "rgba(255,118,92,0.52)" : "rgba(255,189,89,0.24)";
+      ctx.lineWidth = 1.1; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(g.x, g.y, basePing, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
       ctx.strokeStyle = g.alert ? `rgba(255,118,92,${pingA})` : `rgba(255,189,89,${pingA})`;
-      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(g.x, g.y, pingR, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.7; ctx.beginPath(); ctx.arc(g.x, g.y, pingR, 0, Math.PI * 2); ctx.stroke();
 
       const scan = g.scanAngle ?? g.angle;
       const rays = 36;
       const grad = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, g.def.coneLen);
-      if (g.alert) { grad.addColorStop(0, "rgba(255,118,92,0.52)"); grad.addColorStop(1, "rgba(255,118,92,0.03)"); }
-      else { grad.addColorStop(0, "rgba(255,214,130,0.42)"); grad.addColorStop(1, "rgba(255,189,89,0.02)"); }
+      if (g.alert) { grad.addColorStop(0, "rgba(255,118,92,0.54)"); grad.addColorStop(1, "rgba(255,118,92,0.04)"); }
+      else { grad.addColorStop(0, "rgba(255,214,130,0.44)"); grad.addColorStop(1, "rgba(255,189,89,0.02)"); }
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.moveTo(g.x, g.y);
       for (let i = 0; i <= rays; i++) {
@@ -517,16 +781,19 @@ window.CityChamber = (() => {
     }
 
     for (const p of run.pillars) {
+      const playerNear = run.inCover && pointDistToRect(run.player.x, run.player.y, p) <= 24;
       ctx.fillStyle = "rgba(0,0,0,0.52)"; ctx.fillRect(p.x + 7, p.y + 9, p.w, p.h);
       ctx.fillStyle = "#262038"; ctx.fillRect(p.x, p.y + p.h - 10, p.w, 10);
-      ctx.fillStyle = "#352e4d"; ctx.fillRect(p.x, p.y, p.w, p.h - 10);
-      ctx.fillStyle = "#483f66";
+      ctx.fillStyle = th.pillarTop; ctx.fillRect(p.x, p.y, p.w, p.h - 10);
+      ctx.fillStyle = th.wedgeHi;
       for (let sy = p.y + 4; sy < p.y + p.h - 14; sy += 10) {
         for (let sx = p.x + 4; sx < p.x + p.w - 6; sx += 10) {
           ctx.beginPath(); ctx.moveTo(sx, sy + 8); ctx.lineTo(sx + 4, sy); ctx.lineTo(sx + 8, sy + 8); ctx.closePath(); ctx.fill();
         }
       }
-      ctx.strokeStyle = "#706594"; ctx.lineWidth = 1.6; ctx.strokeRect(p.x, p.y, p.w, p.h - 10);
+      ctx.strokeStyle = playerNear ? "#91e9ed" : th.trim;
+      ctx.lineWidth = playerNear ? 2.2 : 1.6;
+      ctx.strokeRect(p.x, p.y, p.w, p.h - 10);
     }
 
     if (!run.gotHeadphones) {
@@ -545,10 +812,11 @@ window.CityChamber = (() => {
     }
 
     for (const cm of (run.cams || [])) {
-      const pan = Math.sin(now * 1.4 + cm.phase) * 0.45;
+      const pan = (cm.scanAngle ?? Math.PI / 2) - Math.PI / 2;
       ctx.save(); ctx.translate(cm.x, cm.y); ctx.rotate(pan);
       ctx.fillStyle = "#50466c"; ctx.fillRect(-6, -2, 12, 8);
-      ctx.fillStyle = "#ff765c"; ctx.beginPath(); ctx.arc(0, 6, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cm.alert ? "#ffeb66" : "#ff765c";
+      ctx.beginPath(); ctx.arc(0, 6, 2.4, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
@@ -558,13 +826,20 @@ window.CityChamber = (() => {
     ].sort((a, b) => a.y - b.y);
     for (const item of actors) {
       if (item.kind === "player") {
-        drawUnitSprite(ctx, item.obj.x, item.obj.y, { coat: "#45335c", accent: "#ff85bc", headphones: true }, item.obj.walk, item.obj.facing);
+        drawUnitSprite(ctx, item.obj.x, item.obj.y, { coat: "#45335c", accent: run.inCover ? "#91e9ed" : "#ff85bc", headphones: true }, item.obj.walk, item.obj.facing);
+        if (run.inCover) {
+          ctx.strokeStyle = "rgba(145, 233, 237, 0.72)";
+          ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.ellipse(item.obj.x, item.obj.y + 4, 13, 6, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+        }
       } else {
         const g = item.obj;
         drawUnitSprite(ctx, g.x, g.y, { coat: g.def.coat, accent: g.alert ? "#ff765c" : g.def.accent }, g.walk, g.angle);
-        if (g.alert) {
-          ctx.fillStyle = "#ff765c"; ctx.font = "800 13px 'Fredoka', ui-rounded, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText("!", g.x, g.y - 36);
+        if (g.alert || g.lure) {
+          ctx.fillStyle = g.alert ? "#ff765c" : "#ffe06e";
+          ctx.font = "800 13px 'Fredoka', ui-rounded, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(g.alert ? "!" : "?", g.x, g.y - 36);
         }
       }
     }
@@ -574,11 +849,28 @@ window.CityChamber = (() => {
       ctx.fillRect(m.x, m.y, m.s, m.s);
     }
 
-    // Top-right stage badge + acoustic dB oscilloscope
+    // Top-left live acoustic dB meter oscilloscope
+    ctx.fillStyle = "rgba(18, 13, 30, 0.85)";
+    ctx.fillRect(WALL + 6, 6, 98, 20);
+    ctx.strokeStyle = th.trim; ctx.lineWidth = 1; ctx.strokeRect(WALL + 6, 6, 98, 20);
+    ctx.strokeStyle = run.dbLevel > 0.6 ? "#ff765c" : "#91e9ed";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const wx = WALL + 12 + i * 4;
+      const amp = run.dbLevel * 7 * Math.sin(now * 18 + i * 0.9);
+      if (i === 0) ctx.moveTo(wx, 16 + amp); else ctx.lineTo(wx, 16 + amp);
+    }
+    ctx.stroke();
+    ctx.fillStyle = run.dbLevel > 0.6 ? "#ff765c" : th.accent;
+    ctx.font = "700 9px monospace"; ctx.textAlign = "right";
+    ctx.fillText(`${Math.round(run.dbLevel * 99)}dB`, WALL + 100, 19);
+
+    // Top-right stage badge
     ctx.fillStyle = "rgba(18, 13, 30, 0.85)";
     ctx.fillRect(W - WALL - 92, 6, 86, 20);
-    ctx.strokeStyle = "#5c5178"; ctx.lineWidth = 1; ctx.strokeRect(W - WALL - 92, 6, 86, 20);
-    ctx.fillStyle = "#d4ee91"; ctx.font = "700 10px monospace"; ctx.textAlign = "center";
+    ctx.strokeStyle = th.trim; ctx.lineWidth = 1; ctx.strokeRect(W - WALL - 92, 6, 86, 20);
+    ctx.fillStyle = th.accent; ctx.font = "700 10px monospace"; ctx.textAlign = "center";
     ctx.fillText(`STAGE ${run.stage}/${run.totalStages}`, W - WALL - 49, 20);
 
     if (run.caughtFlash > 0) {

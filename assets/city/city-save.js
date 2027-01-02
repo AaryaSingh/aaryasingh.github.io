@@ -47,6 +47,7 @@ window.CitySave = (() => {
       eco: false,
       showFps: false,
       look: "peach",
+      audioOffsetMs: 0,
     };
   }
 
@@ -89,13 +90,16 @@ window.CitySave = (() => {
       if (typeof merged.tubeAtFinish !== "boolean") merged.tubeAtFinish = false;
       merged.bureauTickets = safeNonNegInt(merged.bureauTickets);
       merged.arrests = Math.min(2, safeNonNegInt(merged.arrests));
+      merged.audioOffsetMs = Number.isFinite(merged.audioOffsetMs)
+        ? Math.max(-200, Math.min(250, Math.round(merged.audioOffsetMs)))
+        : 0;
       if (typeof merged.waypoint !== "string") merged.waypoint = null;
       if (typeof merged.prologueSeen !== "boolean") {
         merged.prologueSeen = Object.keys(merged.captured).length > 0 || !!merged.broadcasted;
       }
       merged.quests = safeObj(merged.quests);
       merged.questProgress = safeObj(merged.questProgress);
-      const VALID_Q = new Set(["idle", "active", "hasItem", "powered"]);
+      const VALID_Q = new Set(window.CityClues?.VALID_QUEST_STATUSES || ["idle", "active", "hasItem", "powered"]);
       // Backwards-compat: any relay already captured in older saves is already powered ON!
       for (const d of STEM_DISTRICTS) {
         const q = QUESTS.find((qq) => qq.stem === d.stem);

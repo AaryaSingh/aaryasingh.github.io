@@ -271,7 +271,7 @@
       <li><kbd>Shift</kbd> Dash on foot or boost a vehicle during free travel.</li>
       <li><kbd>E</kbd> Use the action on the screen.</li>
       <li><kbd>Space</kbd> Jump over the north wall (with Spring Boots).</li>
-      <li><kbd>J</kbd> Hold to fly with the jetpack. Release to land.</li>
+      <li><kbd>J</kbd> Hold to soar with the jetpack (works mid-jump). Hold <kbd>Shift</kbd> for air boost.</li>
       <li><kbd>H</kbd> Sound the horn.</li>
       <li><kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> Press the key when the note reaches the line.</li>
       <li><kbd>1</kbd>–<kbd>6</kbd> Switch a track on or off.</li>
@@ -282,6 +282,10 @@
     <label class="vol-row" for="vol-slider">
       <span>Volume</span>
       <input type="range" id="vol-slider" min="0" max="100" value="65">
+    </label>
+    <label class="vol-row" for="offset-slider" title="Compensate for speaker or Bluetooth delay during rhythm tuning">
+      <span>Audio offset <small id="offset-val">0 ms</small></span>
+      <input type="range" id="offset-slider" min="-200" max="250" step="5" value="0">
     </label>
     <div class="help-actions">
       <button type="button" id="quality-btn">Quality: High</button>
@@ -446,28 +450,31 @@
   </section>
 </div>
 
-<script src="assets/city/city-audio.js?v=20270102t" defer></script>
-<script src="assets/city/world/city-expansion.js?v=20270104e" defer></script>
+<script src="assets/city/city-audio.js?v=20270104o" defer></script>
+<script src="assets/city/world/city-expansion.js?v=20270104q" defer></script>
 <script src="assets/city/world/city-landscape.js?v=20270104g" defer></script>
-<script src="assets/city/world/city-terrain.js?v=20270104d" defer></script>
+<script src="assets/city/world/city-terrain.js?v=20270104n" defer></script>
 <script src="assets/city/world/city-world.js?v=20270104i" defer></script>
 <script src="assets/city/render/city-art.js?v=20270104e" defer></script>
-<script src="assets/city/render/city-graphics.js?v=20270104h" defer></script>
+<script src="assets/city/render/city-graphics.js?v=20270104n" defer></script>
 <script src="assets/city/render/city-map.js?v=20270104c" defer></script>
-<script src="assets/city/gameplay/city-challenges.js?v=20270104b" defer></script>
-<script src="assets/city/gameplay/city-bureau.js?v=20270104j" defer></script>
-<script src="assets/city/gameplay/city-chamber.js?v=20270104c" defer></script>
-<script src="assets/city/city-save.js?v=20270104j" defer></script>
-<script src="assets/city/gameplay/city-tuner.js?v=20270104c" defer></script>
+<script src="assets/city/gameplay/city-challenges.js?v=20270104p" defer></script>
+<script src="assets/city/gameplay/city-bureau.js?v=20270104l" defer></script>
+<script src="assets/city/gameplay/city-chamber.js?v=20270104p" defer></script>
+<script src="assets/city/gameplay/city-clues.js?v=20270104o" defer></script>
+<script src="assets/city/city-save.js?v=20270104o" defer></script>
+<script src="assets/city/gameplay/city-tuner-config.js?v=20270104o" defer></script>
+<script src="assets/city/gameplay/city-tuner-engine.js?v=20270104o" defer></script>
+<script src="assets/city/gameplay/city-tuner.js?v=20270104p" defer></script>
 <script src="assets/city/gameplay/city-motion.js?v=20270101r" defer></script>
 <script src="assets/city/render/city-interiors.js?v=20270104h" defer></script>
 <script src="assets/city/render/city-finale.js?v=20270103p" defer></script>
-<script src="assets/city/render/city-sleeve.js?v=20270104k" defer></script>
+<script src="assets/city/render/city-sleeve.js?v=20270104q" defer></script>
 <script src="assets/city/world/city-cutscenes.js?v=20270104k" defer></script>
 <script src="assets/city/gameplay/city-dialogue.js?v=20270104k" defer></script>
-<script src="assets/city/gameplay/city-optics.js?v=20270104a" defer></script>
-<script src="assets/city/gameplay/city-tasks.js?v=20270104j" defer></script>
-<script src="assets/city/gameplay/city-arcade.js?v=20270104j" defer></script>
-<script src="assets/city/city.js?v=20270104k" defer></script>
+<script src="assets/city/gameplay/city-optics.js?v=20270104p" defer></script>
+<script src="assets/city/gameplay/city-tasks.js?v=20270104p" defer></script>
+<script src="assets/city/gameplay/city-arcade.js?v=20270104p" defer></script>
+<script src="assets/city/city.js?v=20270104q" defer></script>
 </body>
 </html>

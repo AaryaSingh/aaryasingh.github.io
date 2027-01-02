@@ -464,65 +464,164 @@ window.CityBureau = (() => {
     return null;
   }
 
-  function drawPatrol(ctx, u, bounds, now, eco) {
+  function drawPatrolField(ctx, u, bounds, now, eco) {
     const def = u.def;
     const pingR = def.pingRadius || 235;
-    const cull = Math.max(def.coneLen, pingR) + 50;
+    const cull = Math.max(def.coneLen, pingR) + 54;
     if (u.x + cull < bounds.minX || u.x - cull > bounds.maxX || u.y + cull < bounds.minY || u.y - cull > bounds.maxY) return;
 
-    // 360° active radar ping perimeter + animated expanding pulse ring!
     const pp = u.pingPhase || 0;
+    const isAlert = !!u.alert;
+    const isBeamAlert = !!u.alertBeam && isAlert;
+    const isLure = !!u.lure && !isAlert;
+    const ringRgb = isAlert ? "255, 96, 80" : isLure ? "128, 232, 238" : "255, 196, 98";
+    const coneRgb = isBeamAlert ? "255, 92, 76" : isAlert ? "255, 148, 92" : isLure ? "128, 232, 238" : "255, 224, 152";
+
+    // 1. Ground-plane 360° radar ping perimeter (slower lock zone)
     ctx.save();
     ctx.translate(u.x, u.y);
+    if (!eco) {
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, pingR);
+      grad.addColorStop(0, `rgba(${ringRgb}, ${isAlert ? 0.17 : 0.08})`);
+      grad.addColorStop(0.75, `rgba(${ringRgb}, ${isAlert ? 0.11 : 0.045})`);
+      grad.addColorStop(1, `rgba(${ringRgb}, ${isAlert ? 0.22 : 0.1})`);
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = `rgba(${ringRgb}, ${isAlert ? 0.12 : 0.055})`;
+    }
     ctx.beginPath();
     ctx.arc(0, 0, pingR, 0, Math.PI * 2);
-    ctx.fillStyle = u.alert
-      ? "rgba(255, 92, 76, 0.14)"
-      : u.lure
-        ? "rgba(145, 233, 237, 0.08)"
-        : "rgba(255, 189, 89, 0.065)";
     ctx.fill();
-    ctx.strokeStyle = u.alert ? "rgba(255, 92, 76, 0.72)" : u.lure ? "rgba(145, 233, 237, 0.4)" : "rgba(255, 189, 89, 0.34)";
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([8, 6]);
+
+    // Dashed outer perimeter + crisp 4-cardinal range ticks
+    ctx.strokeStyle = `rgba(${ringRgb}, ${isAlert ? 0.85 : isLure ? 0.56 : 0.48})`;
+    ctx.lineWidth = isAlert ? 2.1 : 1.7;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, pingR, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (!eco) {
-      const waveR = 18 + pp * (pingR - 18);
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (pingR - 9), Math.sin(a) * (pingR - 9));
+      ctx.lineTo(Math.cos(a) * (pingR + 4), Math.sin(a) * (pingR + 4));
+      ctx.stroke();
+    }
+
+    // Dual expanding sonar ripples (1 lightweight outline in Eco so timing remains readable!)
+    const ringCount = eco ? 1 : 2;
+    for (let i = 0; i < ringCount; i++) {
+      const ph = (pp + i * 0.5) % 1;
+      const waveR = 16 + ph * (pingR - 16);
       ctx.beginPath();
       ctx.arc(0, 0, waveR, 0, Math.PI * 2);
-      ctx.strokeStyle = u.alert
-        ? `rgba(255, 92, 76, ${0.72 * (1 - pp)})`
-        : `rgba(255, 189, 89, ${0.46 * (1 - pp)})`;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = `rgba(${ringRgb}, ${((isAlert ? 0.72 : 0.46) * (1 - ph)).toFixed(3)})`;
+      ctx.lineWidth = eco ? 1.5 : 2.1;
+      ctx.stroke();
+    }
+
+    // Subtle 360° phosphor rotating sweep arm
+    if (!eco) {
+      const sweepAng = (now * 2.1 + (u.sweepPhase || 0) * 0.35) % (Math.PI * 2);
+      ctx.fillStyle = `rgba(${ringRgb}, ${isAlert ? 0.14 : 0.08})`;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, pingR, sweepAng - 0.38, sweepAng);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${ringRgb}, ${isAlert ? 0.62 : 0.34})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(sweepAng) * pingR, Math.sin(sweepAng) * pingR);
       ctx.stroke();
     }
     ctx.restore();
 
-    // Long high-gain forward sweep beam (faster lock inside beam!)
+    // 2. High-gain forward search beam (fast lock zone — visually distinct from 360° ping!)
+    const scanAngle = u.scanAngle ?? u.angle;
     ctx.save();
     ctx.translate(u.x, u.y);
-    ctx.rotate(u.scanAngle ?? u.angle);
+    ctx.rotate(scanAngle);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, def.coneLen, -def.coneHalf, def.coneHalf);
     ctx.closePath();
-    ctx.fillStyle = u.alert
-      ? "rgba(255, 118, 92, 0.3)"
-      : u.lure
-        ? "rgba(145, 233, 237, 0.16)"
-        : "rgba(220, 228, 240, 0.14)";
-    ctx.fill();
     if (!eco) {
-      ctx.strokeStyle = u.alert ? "rgba(255,118,92,0.75)" : "rgba(255,189,89,0.34)";
-      ctx.lineWidth = 1.5; ctx.stroke();
+      const cGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, def.coneLen);
+      cGrad.addColorStop(0, `rgba(${coneRgb}, ${isBeamAlert ? 0.44 : 0.28})`);
+      cGrad.addColorStop(0.65, `rgba(${coneRgb}, ${isBeamAlert ? 0.26 : 0.15})`);
+      cGrad.addColorStop(1, `rgba(${coneRgb}, 0.04)`);
+      ctx.fillStyle = cGrad;
+    } else {
+      ctx.fillStyle = `rgba(${coneRgb}, ${isBeamAlert ? 0.28 : 0.15})`;
     }
-    ctx.restore();
+    ctx.fill();
 
-    // Pixel sprite via CityArt (fallback crisp rect if uninitialized)
+    // Crisp leading beam rims + midpoint range arc
+    ctx.strokeStyle = `rgba(${coneRgb}, ${isBeamAlert ? 0.9 : isAlert ? 0.72 : 0.56})`;
+    ctx.lineWidth = isBeamAlert ? 2.2 : 1.7;
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${coneRgb}, ${isBeamAlert ? 0.52 : 0.28})`;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, def.coneLen * 0.55, -def.coneHalf * 0.94, def.coneHalf * 0.94);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Tip chevron along beam axis so fast-lock direction reads at a glance
+    ctx.strokeStyle = `rgba(${coneRgb}, ${isBeamAlert ? 0.92 : 0.62})`;
+    ctx.lineWidth = 1.8;
+    const tip = def.coneLen - 16;
+    ctx.beginPath();
+    ctx.moveTo(tip - 8, -8);
+    ctx.lineTo(tip, 0);
+    ctx.lineTo(tip - 8, 8);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPatrolUnit(ctx, u, bounds, now, eco, player = null, jamPct = 0) {
+    const def = u.def;
+    const pingR = def.pingRadius || 235;
+    const cull = Math.max(def.coneLen, pingR) + 54;
+    if (u.x + cull < bounds.minX || u.x - cull > bounds.maxX || u.y + cull < bounds.minY || u.y - cull > bounds.maxY) return;
+
+    const isAlert = !!u.alert;
+    const isLure = !!u.lure && !isAlert;
+
+    // Subtle rooftop-piercing warning perimeter & lock tether when player is inside/near alert
+    if (player && isAlert) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 96, 80, 0.32)";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.arc(u.x, u.y, pingR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 118, 92, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(u.x, u.y - 6);
+      ctx.lineTo(player.x, player.y - (player.z || 0) - 14);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Grounded contact shadow + crisp vehicle sprite
+    const bobY = def.kind === "sweep" ? Math.sin(now * 2.1) * 2 : 0;
     ctx.save();
-    ctx.translate(u.x, u.y + (def.kind === "sweep" ? Math.sin(now * 2.1) * 2 : 0));
+    ctx.translate(u.x, u.y + bobY);
     ctx.rotate(u.angle);
+    ctx.fillStyle = "rgba(7, 5, 16, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 31, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
     if (window.CityArt?.vehicle) {
       ctx.drawImage(window.CityArt.vehicle(def.kind, def.color), -34, -20, 68, 40);
     } else {
@@ -531,20 +630,44 @@ window.CityBureau = (() => {
     }
     ctx.restore();
 
-    // Subtle status badge above patrol unit
-    const tag = u.alert ? "!" : u.lure ? "?" : "";
-    ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+    // High-contrast status badge + circular capture-lock gauge when alert
+    ctx.save();
     ctx.textAlign = "center";
-    if (tag) {
-      ctx.fillStyle = "#17142a";
-      ctx.beginPath(); ctx.arc(u.x, u.y - 34, 9, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = u.alert ? "#ff765c" : "#ffe06e"; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = u.alert ? "#ff765c" : "#ffe06e";
-      ctx.fillText(tag, u.x, u.y - 31);
+    if (isAlert || isLure) {
+      const bx = u.x, by = u.y - 35;
+      ctx.fillStyle = "rgba(20, 15, 34, 0.92)";
+      ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isAlert ? "rgba(255, 118, 92, 0.35)" : "#ffe06e";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (isAlert && jamPct > 0.01) {
+        ctx.strokeStyle = "#ff5c4c";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(bx, by, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, jamPct));
+        ctx.stroke();
+      }
+      ctx.font = "800 11px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      ctx.fillStyle = isAlert ? "#ff765c" : "#ffe06e";
+      ctx.fillText(isAlert ? "!" : "?", bx, by + 4);
     } else {
-      ctx.fillStyle = "rgba(216,220,230,0.78)";
-      ctx.fillText(def.name, u.x, u.y - 24);
+      ctx.font = "700 8.5px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      const tw = ctx.measureText(def.name).width;
+      const pw = tw + 10, ph = 14, px = u.x - pw / 2, py = u.y - 35;
+      ctx.fillStyle = "rgba(18, 14, 30, 0.78)";
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = eco ? "rgba(255, 189, 89, 0.4)" : "rgba(255, 189, 89, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px, py, pw, ph);
+      ctx.fillStyle = "#ebe6f2";
+      ctx.fillText(def.name, u.x, py + 10);
     }
+    ctx.restore();
+  }
+
+  function drawPatrol(ctx, u, bounds, now, eco, player = null, jamPct = 0) {
+    drawPatrolField(ctx, u, bounds, now, eco);
+    drawPatrolUnit(ctx, u, bounds, now, eco, player, jamPct);
   }
 
   function drawPoster(ctx, poster, tagged, bounds, now) {
@@ -647,7 +770,7 @@ window.CityBureau = (() => {
 
   return {
     POSTERS, PATROL_DEFS, CLUES, POSTER_LISTENERS,
-    createState, syncPatrolCount, lure, update, drawPatrol, drawPoster,
+    createState, syncPatrolCount, lure, update, drawPatrol, drawPatrolField, drawPatrolUnit, drawPoster,
     isClueFound, hasBroadcastEvidence, clueCount, listenersCount, drawClueBoard,
   };
 })();

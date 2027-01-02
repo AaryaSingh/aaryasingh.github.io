@@ -15,11 +15,13 @@
   const bureau = window.CityBureau;
   const chamber = window.CityChamber;
   const motion = window.CityMotion;
+  const clueLogic = window.CityClues;
+  const tunerConfig = window.CityTunerConfig;
   const WIDEST_ZOOM = 0.72;
   const MARGIN_X = 70, MARGIN_Y = 90;
 
   const { defaultState, loadState, writeState } = window.CitySave;
-  const LANE_KEYS = { d: 0, f: 1, j: 2, k: 3 };
+  const LANE_KEYS = Object.fromEntries((tunerConfig?.lanes || []).map((l) => [l.key, l.id]));
   const $ = (id) => document.getElementById(id);
 
   const canvas = $("world");
@@ -38,6 +40,8 @@
     audio,
     rgba: (color, alpha) => gfx.rgba(color, alpha),
     onFinish: finishTuning,
+    config: tunerConfig,
+    getLatencyOffsetSec: () => (state.audioOffsetMs || 0) / 1000,
   });
   const arcade = window.createCityArcade({
     getBest: () => state.arcadeBest,
@@ -141,16 +145,17 @@
     return out;
   }
   function activeNpcSteps(name) {
-    const out = [];
-    for (const q of QUESTS) {
-      const a = activeStep(q);
-      if (!a) continue;
-      if ((a.step.type === "turnIn" || a.step.type === "npc") && a.step.npc === name) {
-        out.push({ quest: q, ...a });
-      }
-    }
-    out.sort((x, y) => (x.step.type === "turnIn" ? -1 : 1) - (y.step.type === "turnIn" ? -1 : 1));
-    return out;
+    return clueLogic.activeNpcSteps(QUESTS, activeStep, name);
+  }
+  function getNpcState(npc) {
+    return clueLogic.resolveNpcState(npc, {
+      state,
+      quests: QUESTS,
+      clues,
+      activeStepFn: activeStep,
+      questForNpcFn: questForNpc,
+      allCaptured: capturedCount() === STEM_DISTRICTS.length,
+    });
   }
   function advanceQuest(q, fxX, fxY, skipDialogue = false) {
     if (!q || state.quests[q.stem] === "powered") return;
@@ -542,7 +547,11 @@
   const playerCar = { x: PLAYER_CAR_START.x, y: PLAYER_CAR_START.y, angle: PLAYER_CAR_START.angle, speed: 0, boost: 0, hornCd: 0 };
   const playerBoat = { x: PLAYER_BOAT_START.x, y: PLAYER_BOAT_START.y, angle: PLAYER_BOAT_START.angle, speed: 0, boost: 0, hornCd: 0 };
   const wakes = [];       // boat foam rings
-  const tireGlows = [];   // twin angled car burnout ribbons
+  const boatWakePts = []; // world-space Kelvin V-wake ribbon pairs
+  const tireGlows = [];   // connected twin car boost ribbon nodes
+  let tireRibbonBreak = true;
+  let boatWakeBreak = true;
+  let boatWakeTimer = 0;
   const carGhosts = [];   // faded custom-sprite dash afterimages
   const bureauFlee = [];  // retreating Bureau vehicles after defeated races/skirmishes
   let carGhostTimer = 0;
@@ -704,10 +713,7 @@
   }
 
   function clueFound(clue) {
-    if (clue.source === "poster") return !!state.posters[clue.id];
-    if (clue.source === "exhibit") return !!state.exhibits[clue.id];
-    if (clue.source === "landmark") return !!state.landmarks[clue.id];
-    return !!state.evidence[clue.id];
+    return clueLogic.isClueFound(state, clue);
   }
 
   function coreClues(quest) {
@@ -723,10 +729,7 @@
   }
 
   function cluePosition(clue) {
-    if (clue.interiorId) return DOORS.find((door) => door.interiorId === clue.interiorId)?.door;
-    if (clue.source === "poster") return bureau.POSTERS.find((poster) => poster.id === clue.id);
-    if (clue.source === "landmark") return LANDMARKS.find((site) => site.id === clue.id);
-    return clue;
+    return clueLogic.cluePosition(clue, { doors: DOORS, posters: bureau.POSTERS, landmarks: LANDMARKS });
   }
 
   function notifyBureauClue(id, fallback) {
@@ -753,19 +756,7 @@
   }
 
   function collectClue(clue) {
-    if (clue.source === "exhibit") {
-      if (state.exhibits[clue.id]) return;
-      state.exhibits[clue.id] = true;
-    } else if (clue.source === "landmark") {
-      if (state.landmarks[clue.id]) return;
-      state.landmarks[clue.id] = true;
-    } else if (clue.source === "poster") {
-      if (state.posters[clue.id]) return;
-      state.posters[clue.id] = true;
-    } else {
-      if (state.evidence[clue.id]) return;
-      state.evidence[clue.id] = true;
-    }
+    if (!clueLogic.markClueFound(state, clue)) return;
     saveState();
     syncDeckUI();
     audio.fx("item");
@@ -778,8 +769,7 @@
   }
 
   function interviewClueForNpc(npcName) {
-    return clues.find((clue) => clue.interviewNpc === npcName && !clueFound(clue) &&
-      activeStep(clue.quest)?.step.type === "investigation");
+    return clueLogic.interviewClueForNpc(clues, state, activeStep, npcName);
   }
 
   function runClueTask(clue) {
@@ -1298,6 +1288,7 @@
       wakes.push({ x: playerBoat.x, y: playerBoat.y, r: 12, life: 0.7, max: 0.7 });
       return;
     }
+    if (player.flying) return;
     if (player.dashCooldown > 0) return;
     const bp = audio.clockInfo().beatPhase;
     const onBeat = audio.running && (bp < 0.22 || bp > 0.78);
@@ -1328,6 +1319,8 @@
       vehicle = "boat";
       player.x = playerBoat.x; player.y = playerBoat.y; player.facing = playerBoat.angle;
       wakes.length = 0;
+      boatWakePts.length = 0;
+      boatWakeBreak = true;
       resetPlayerTrail(player.x, player.y);
       cam.x = player.x; cam.y = player.y;
       showToast("Fast travel · Harbor Launch", 2.0);
@@ -1726,31 +1719,54 @@
 
   function triggerJump() {
     if (!canUseGear() || !state.hasJumpBoots || player.z > 0 || player.vz > 0) return;
+    if (pointOnDeck(player.x, player.y)) {
+      player.takeoffX = player.x;
+      player.takeoffY = player.y;
+    }
     player.vz = 430;
     audio.fx("jump");
     burstSparks(player.x, player.y, "#d4ee91", 8);
   }
 
   function startJetpack() {
-    if (!canUseGear() || !state.hasJetpack || player.fuel < 0.18 || player.z > 0 || player.vz > 0) return;
+    if (!canUseGear() || !state.hasJetpack || player.fuel < 0.06) return;
+    if (!player.flying && player.z <= 0.5 && pointOnDeck(player.x, player.y)) {
+      player.takeoffX = player.x;
+      player.takeoffY = player.y;
+    }
+    const wasFlying = player.flying;
     player.flying = true;
-    player.fuel -= 0.12;
-    player.takeoffX = player.x;
-    player.takeoffY = player.y;
-    player.vz = 240;
-    audio.fx("syncdash");
+    if (!wasFlying) {
+      player.fuel = Math.max(0, player.fuel - 0.04);
+      player.vz = Math.max(player.vz, 270);
+      audio.fx("syncdash");
+      if (!reduceMotion) burstSparks(player.x, player.y, "#79d8f0", 12);
+    }
   }
 
   function updateAltitude(dt) {
+    const boosting = keys.has("shift");
     player.thrust = player.flying && !helpOpen && keys.has("j") && player.fuel > 0;
     if (player.thrust) {
-      player.fuel = Math.max(0, player.fuel - dt / 1.55);
-      player.vz = Math.min(260, player.vz + 720 * dt);
-      player.z = Math.min(108, player.z + player.vz * dt);
-      if (player.z >= 108) player.vz = 0;
+      player.fuel = Math.max(0, player.fuel - dt / (boosting ? 2.25 : 3.6));
+      const maxVz = boosting ? 345 : 295;
+      player.vz = Math.min(maxVz, player.vz + (boosting ? 980 : 840) * dt);
+      player.z = Math.min(148, player.z + player.vz * dt);
+      if (player.z >= 148) player.vz = 0;
+      if (!reduceMotion && Math.random() < (boosting ? 0.72 : 0.42)) {
+        burstSparks(
+          player.x + (Math.random() - 0.5) * 14,
+          player.y - player.z + 6,
+          boosting ? "#ffdb99" : "#79d8f0",
+          boosting ? 2 : 1
+        );
+      }
     } else if (player.z > 0 || player.vz > 0) {
+      if (player.flying && player.vz < 0) player.fuel = Math.min(1, player.fuel + dt * 0.06);
       player.z = Math.max(0, player.z + player.vz * dt);
-      player.vz -= (player.flying ? 620 : 1080) * dt;
+      // Gentle hover-glide descent when flying so releasing J feels silky instead of plunging!
+      player.vz -= (player.flying ? 340 : 1080) * dt;
+      if (player.flying && player.vz < -220) player.vz = -220;
     }
   }
 
@@ -1787,6 +1803,7 @@
     if (fuelHud.hidden !== fuelHidden) fuelHud.hidden = fuelHidden;
     const fuel = Math.round(player.fuel * 100);
     if (fuelMeter.value !== fuel) fuelMeter.value = fuel;
+    fuelMeter.style.accentColor = fuel < 18 ? "#ff765c" : fuel < 35 ? "#ffbd59" : "#79d8f0";
   }
 
   function resetPlayerTrail(x, y) {
@@ -1977,6 +1994,8 @@
       if (!keepLoan && previousBoat) Object.assign(playerBoat, previousBoat);
       previousBoat = null;
       wakes.length = 0;
+      boatWakePts.length = 0;
+      boatWakeBreak = true;
       if (keepLoan && float) {
         placeLoanBoat({ x: float.x, y: float.y, angle: Math.atan2(float.dy, float.dx) });
       } else {
@@ -2390,19 +2409,8 @@
     }
     for (const n of NPCS) {
       if (Math.hypot(player.x - n.x, player.y - n.y) < 64) {
-        const hits = activeNpcSteps(n.name);
-        if (hits.length) {
-          return { type: "npc", target: n, key: "E", text: hits[0].step.prompt };
-        }
-        const iClue = interviewClueForNpc(n.name);
-        if (iClue) {
-          return { type: "npc", target: n, key: "E", text: iClue.prompt };
-        }
-        const ownQ = questForNpc(n.name);
-        const promptLabel = (ownQ && (state.quests[ownQ.stem] || "idle") === "idle")
-          ? `Quest: ${n.name} (${ownQ.stem.toUpperCase()})`
-          : `Talk to ${n.name}`;
-        return { type: "npc", target: n, key: "E", text: promptLabel };
+        const npcState = getNpcState(n);
+        return { type: "npc", target: n, key: "E", text: npcState.prompt };
       }
     }
     return null;
@@ -2527,7 +2535,7 @@
           audio.fx("toggle");
           showDialogue(
             activeInterior.name,
-            `Springstep Kicks are locked until the full broadcast is ready! Connect all ${STEM_DISTRICTS.length} relays (${cap}/${STEM_DISTRICTS.length}) to unlock the Spring Boots.`,
+            `Spring Boots at Air & Sole are locked until the full broadcast is ready! Connect all ${STEM_DISTRICTS.length} relays (${cap}/${STEM_DISTRICTS.length}) to unlock them.`,
             "archive"
           );
           return;
@@ -2604,25 +2612,22 @@
     else if (nearby.type === "ferry") openTransit(nearby.target, "ferry");
     else if (nearby.type === "npc") {
       const n = nearby.target;
-      const hits = activeNpcSteps(n.name);
-      const ownQ = questForNpc(n.name);
-      if (hits.length) {
-        const hit = hits[0];
-        if (hit.step.type === "turnIn") {
-          if (hit.quest.turnInCards?.length) showConversation(hit.quest.turnInCards);
-          else showDialogue(n.name, hit.quest.turnInLine);
-          powerOnRelay(hit.quest);
-        } else {
-          advanceQuest(hit.quest, n.x, n.y);
-          if (ownQ && (state.quests[ownQ.stem] || "idle") === "idle") {
-            showToast(`Talk to ${n.name} again to start the ${ownQ.stem.toUpperCase()} relay quest!`, 3.2);
-          }
+      const npcState = getNpcState(n);
+      if (npcState.id === "turnIn") {
+        const hit = npcState.turnInHit;
+        if (hit.quest.turnInCards?.length) showConversation(hit.quest.turnInCards);
+        else showDialogue(n.name, hit.quest.turnInLine);
+        powerOnRelay(hit.quest);
+      } else if (npcState.id === "questStep") {
+        advanceQuest(npcState.npcStepHit.quest, n.x, n.y);
+        if (npcState.ownQuest && (state.quests[npcState.ownQuest.stem] || "idle") === "idle") {
+          showToast(`Talk to ${n.name} again to start the ${npcState.ownQuest.stem.toUpperCase()} relay quest!`, 3.2);
         }
-      } else if (interviewClueForNpc(n.name)) {
-        runClueTask(interviewClueForNpc(n.name));
-      } else if (ownQ && (state.quests[ownQ.stem] || "idle") === "idle") {
+      } else if (npcState.id === "interviewClue") {
+        runClueTask(npcState.interviewClue);
+      } else if (npcState.id === "questStart") {
         audio.fx("toggle");
-        beginQuest(ownQ);
+        beginQuest(npcState.ownQuest);
       } else {
         audio.fx("toggle");
         speakActor(n);
@@ -2794,6 +2799,13 @@
       wakes[i].r += 34 * dt;
       if ((wakes[i].life -= dt) <= 0) wakes.splice(i, 1);
     }
+    for (let i = boatWakePts.length - 1; i >= 0; i--) {
+      const wp = boatWakePts[i];
+      wp.life -= dt;
+      wp.lx += wp.plx * dt; wp.ly += wp.ply * dt;
+      wp.rx += wp.prx * dt; wp.ry += wp.pry * dt;
+      if (wp.life <= 0) boatWakePts.splice(i, 1);
+    }
     for (let i = tireGlows.length - 1; i >= 0; i--) {
       if ((tireGlows[i].life -= dt) <= 0) tireGlows.splice(i, 1);
     }
@@ -2939,16 +2951,16 @@
       if (playerCar.boost > 0) {
         const ca = Math.cos(playerCar.angle), sa = Math.sin(playerCar.angle);
         const px = -sa, py = ca;
-        const streakCol = playerCar.syncBoost ? "#79f2e6" : "#ffbd59";
-        if (tireGlows.length < 76) {
-          for (const side of [-10, 10]) {
-            tireGlows.push({
-              x: playerCar.x - ca * 22 + px * side,
-              y: playerCar.y - sa * 22 + py * side,
-              angle: playerCar.angle, life: 0.42, max: 0.42,
-              w: playerCar.syncBoost ? 18 : 13, h: playerCar.syncBoost ? 4 : 3, c: streakCol,
-            });
-          }
+        const bx = playerCar.x - ca * 24, by = playerCar.y - sa * 24;
+        const last = tireGlows[tireGlows.length - 1];
+        if (tireRibbonBreak || !last || Math.hypot(bx - (last.lx + last.rx) * 0.5, by - (last.ly + last.ry) * 0.5) > 8) {
+          tireGlows.push({
+            lx: bx + px * -10, ly: by + py * -10,
+            rx: bx + px * 10, ry: by + py * 10,
+            life: 0.42, max: 0.42, sync: !!playerCar.syncBoost, brk: tireRibbonBreak,
+          });
+          tireRibbonBreak = false;
+          if (tireGlows.length > 52) tireGlows.shift();
         }
         carGhostTimer -= dt;
         if (carGhostTimer <= 0 && carGhosts.length < 6) {
@@ -2956,6 +2968,7 @@
           carGhosts.push({ x: playerCar.x, y: playerCar.y, angle: playerCar.angle, life: 0.24, max: 0.24, sync: !!playerCar.syncBoost });
         }
       } else {
+        tireRibbonBreak = true;
         carGhostTimer = 0;
       }
       for (const ft of FIELD_TAPES) {
@@ -3016,8 +3029,33 @@
       player.vx = Math.cos(playerBoat.angle) * playerBoat.speed;
       player.vy = Math.sin(playerBoat.angle) * playerBoat.speed;
       for (const s of scarf) { s.x = playerBoat.x; s.y = playerBoat.y - 12; }
-      if (Math.abs(playerBoat.speed) > 45 && wakes.length < 36 && Math.random() < 0.4) {
-        wakes.push({ x: playerBoat.x - Math.cos(playerBoat.angle) * 22, y: playerBoat.y - Math.sin(playerBoat.angle) * 22, r: 8, life: 0.7, max: 0.7 });
+      if (Math.abs(playerBoat.speed) > 22) {
+        boatWakeTimer -= dt;
+        if (boatWakeTimer <= 0) {
+          boatWakeTimer = 0.045;
+          const ca = Math.cos(playerBoat.angle), sa = Math.sin(playerBoat.angle);
+          const nx = -sa, ny = ca;
+          const spd = Math.min(1, Math.abs(playerBoat.speed) / 260);
+          const spread = 11 + spd * 4;
+          const drift = 22 + spd * 26;
+          boatWakePts.push({
+            lx: playerBoat.x - ca * 22 - nx * spread, ly: playerBoat.y - sa * 22 - ny * spread,
+            rx: playerBoat.x - ca * 22 + nx * spread, ry: playerBoat.y - sa * 22 + ny * spread,
+            plx: -nx * drift, ply: -ny * drift, prx: nx * drift, pry: ny * drift,
+            life: 0.85, max: 0.85, spd, brk: boatWakeBreak,
+          });
+          boatWakeBreak = false;
+          if (boatWakePts.length > 42) boatWakePts.shift();
+        }
+        if (Math.abs(playerBoat.speed) > 55 && wakes.length < 36 && Math.random() < 0.28) {
+          wakes.push({ x: playerBoat.x - Math.cos(playerBoat.angle) * 28, y: playerBoat.y - Math.sin(playerBoat.angle) * 28, r: 7, life: 0.65, max: 0.65 });
+        }
+      } else {
+        boatWakeBreak = true;
+        boatWakeTimer = 0;
+        if (wakes.length < 24 && Math.random() < 0.03) {
+          wakes.push({ x: playerBoat.x, y: playerBoat.y, r: 18, life: 1.0, max: 1.0 });
+        }
       }
       const curD = currentDistrict(player.x, player.y);
       if (curD.id !== lastDistrictId) {
@@ -3043,7 +3081,8 @@
       if (touchVec.active) { ix += touchVec.x; iy += touchVec.y; }
 
       const mag = Math.hypot(ix, iy);
-      const speed = player.dashTime > 0 ? (player.syncDash ? 540 : 470) : player.flying ? 365 : 290;
+      const jetBoost = player.flying && player.thrust && keys.has("shift");
+      const speed = player.dashTime > 0 ? (player.syncDash ? 540 : 470) : player.flying ? (jetBoost ? 565 : 445) : 290;
       if (mag > 0.05) {
         const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
         player.vx = nx * speed; player.vy = ny * speed;
@@ -3121,7 +3160,7 @@
 
     if (challenge && mode === "roam" && !helpOpen) updateChallenge(dt);
     if (mode === "roam" && !player.flying && player.z === 0 && player.vz <= 0 && player.fuel < 1) {
-      player.fuel = Math.min(1, player.fuel + dt * 0.55);
+      player.fuel = Math.min(1, player.fuel + dt * 0.78);
     }
     syncGearHud();
 
@@ -3250,6 +3289,25 @@
     updateSpatialAudio();
   }
 
+  const occlAlphas = new WeakMap();
+  const gantryKey = {};
+  let renderDt = 1 / 60;
+  function stepOcclAlpha(key, occluded, minAlpha = 0.42) {
+    const target = occluded ? minAlpha : 1;
+    const prev = occlAlphas.has(key) ? occlAlphas.get(key) : 1;
+    const next = Math.abs(target - prev) < 0.008 ? target : prev + (target - prev) * Math.min(1, 1 - Math.exp(-13 * renderDt));
+    occlAlphas.set(key, next);
+    return next;
+  }
+  function getFocusPoint() {
+    if (vehicle === "car") return { x: playerCar.x, y: playerCar.y, z: 0 };
+    if (vehicle === "boat") return { x: playerBoat.x, y: playerBoat.y, z: 0 };
+    return { x: player.x, y: player.y, z: player.z || 0 };
+  }
+  function isBehindBox(fx, fy, x1, y1, x2, y2, sortY) {
+    return fy < sortY && fx > x1 && fx < x2 && fy > y1 && fy < y2;
+  }
+
   function render() {
     const pulseScale = musicPulseScale();
     const beatActive = pulseScale > 0;
@@ -3350,6 +3408,26 @@
         ctx.strokeStyle = "#b8f4ff"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(wk.x, wk.y, wk.r, 0, Math.PI * 2); ctx.stroke();
       }
+      // World-space diverging Kelvin V-wake foam ribbons trailing behind the moving launch!
+      if (boatWakePts.length > 1) {
+        ctx.save();
+        ctx.lineCap = "butt"; ctx.lineJoin = "round";
+        for (let i = 1; i < boatWakePts.length; i++) {
+          const a = boatWakePts[i - 1], b = boatWakePts[i];
+          if (b.brk) continue;
+          const t = Math.max(0, b.life / b.max);
+          const outerW = 2 + (1 - t) * 5.5 + b.spd * 2;
+          ctx.strokeStyle = `rgba(128, 224, 240, ${(t * 0.32).toFixed(3)})`;
+          ctx.lineWidth = outerW;
+          ctx.beginPath(); ctx.moveTo(a.lx, a.ly); ctx.lineTo(b.lx, b.ly); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(a.rx, a.ry); ctx.lineTo(b.rx, b.ry); ctx.stroke();
+          ctx.strokeStyle = `rgba(232, 252, 255, ${(t * 0.56).toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.1, outerW * 0.38);
+          ctx.beginPath(); ctx.moveTo(a.lx, a.ly); ctx.lineTo(b.lx, b.ly); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(a.rx, a.ry); ctx.lineTo(b.rx, b.ry); ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.globalAlpha = 1;
       if (playerBoat.x + 80 > minX && playerBoat.x - 80 < maxX && playerBoat.y + 80 > minY && playerBoat.y - 80 < maxY) {
         const bob = Math.sin(now * 2.2) * 2.2;
@@ -3359,21 +3437,24 @@
           ctx.fillStyle = playerBoat.boost > 0 ? "rgba(212,238,145,0.28)" : "rgba(121,242,230,0.2)";
           ctx.beginPath(); ctx.ellipse(-18, 0, 26 + Math.sin(now * 8) * 3, 16, 0, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.drawImage(CityArt.customVehicle("boat", bOpts), -42, -26, 84, 52);
-        // Live V-wake foam chevrons trailing behind the moving launch!
-        if (vehicle === "boat" && Math.abs(playerBoat.speed) > 35 && !reduceMotion) {
+        // Soft curved bow spray whiskers slicing water at speed
+        if (Math.abs(playerBoat.speed) > 35 && !reduceMotion) {
           const sp = Math.min(1, Math.abs(playerBoat.speed) / 260);
-          ctx.strokeStyle = `rgba(216, 248, 255, ${0.42 * sp})`;
-          ctx.lineWidth = 2.6;
-          for (let w = 0; w < 2; w++) {
-            const d = 34 + w * 18 + ((now * 58) % 18);
-            const spread = 12 + w * 10 + sp * 10;
-            ctx.beginPath();
-            ctx.moveTo(-d + 16, -spread * 0.65); ctx.lineTo(-d, -spread);
-            ctx.moveTo(-d + 16, spread * 0.65); ctx.lineTo(-d, spread);
-            ctx.stroke();
-          }
+          ctx.strokeStyle = `rgba(226, 250, 255, ${(0.52 * sp).toFixed(3)})`;
+          ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(28, -2); ctx.quadraticCurveTo(8, -14 - sp * 4, -18, -19 - sp * 8);
+          ctx.moveTo(28, 2); ctx.quadraticCurveTo(8, 14 + sp * 4, -18, 19 + sp * 8);
+          ctx.stroke();
+          // Crisp stern prop-wash froth
+          ctx.fillStyle = `rgba(224, 248, 255, ${(0.34 * sp).toFixed(3)})`;
+          ctx.beginPath(); ctx.ellipse(-34 - ((now * 28) % 6), 0, 9 + sp * 8, 4.5 + sp * 2, 0, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.drawImage(CityArt.customVehicle("boat", bOpts), -42, -26, 84, 52);
+        // Crisp bow nav lamps (red port / emerald starboard) + warm stern lantern
+        ctx.fillStyle = "#ff5c6c"; ctx.beginPath(); ctx.arc(14, -13, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#5cf2a4"; ctx.beginPath(); ctx.arc(14, 13, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffe29a"; ctx.beginPath(); ctx.arc(-28, 0, 2.4, 0, Math.PI * 2); ctx.fill();
         if (vehicle === "boat") {
           ctx.fillStyle = "#f9f0db"; ctx.beginPath(); ctx.arc(-5, 0, 5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#ff85bc"; ctx.fillRect(-7, -5, 3, 2.5); ctx.fillRect(-7, 2.5, 3, 2.5);
@@ -3841,14 +3922,26 @@
       ctx.restore();
     }
 
-    // High-fidelity Neon Cruiser twin burnout ribbons & faded sprite dash ghosts
-    for (const tg of tireGlows) {
-      const a = tg.life / tg.max;
+    // Smooth continuous Neon Cruiser twin boost ribbons & faded sprite dash ghosts
+    if (tireGlows.length > 1) {
       ctx.save();
-      ctx.globalAlpha = a * 0.62;
-      ctx.translate(tg.x, tg.y); ctx.rotate(tg.angle);
-      ctx.fillStyle = tg.c || "#d4ee91";
-      ctx.fillRect(-(tg.w || 12) / 2, -(tg.h || 3) / 2, tg.w || 12, tg.h || 3);
+      ctx.lineCap = "butt"; ctx.lineJoin = "round";
+      for (let i = 1; i < tireGlows.length; i++) {
+        const a = tireGlows[i - 1], b = tireGlows[i];
+        if (b.brk) continue;
+        const t = Math.max(0, b.life / b.max);
+        const rgb = b.sync ? "121, 242, 230" : "255, 189, 89";
+        const core = b.sync ? "236, 255, 252" : "255, 246, 198";
+        const ow = (b.sync ? 6.4 : 4.8) * t;
+        ctx.strokeStyle = `rgba(${rgb}, ${(t * 0.56).toFixed(3)})`;
+        ctx.lineWidth = ow;
+        ctx.beginPath(); ctx.moveTo(a.lx, a.ly); ctx.lineTo(b.lx, b.ly); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(a.rx, a.ry); ctx.lineTo(b.rx, b.ry); ctx.stroke();
+        ctx.strokeStyle = `rgba(${core}, ${(t * 0.72).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1, ow * 0.36);
+        ctx.beginPath(); ctx.moveTo(a.lx, a.ly); ctx.lineTo(b.lx, b.ly); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(a.rx, a.ry); ctx.lineTo(b.rx, b.ry); ctx.stroke();
+      }
       ctx.restore();
     }
     const cOpts = customVehicleOpts("car");
@@ -3926,7 +4019,16 @@
     }
     ctx.globalAlpha = 1;
 
+    // Dead Air Bureau ground/water radar ping fields sit beneath HD-2D buildings & tall props!
+    const pBounds = { minX, maxX, minY, maxY };
+    if (!state.broadcasted) {
+      for (const u of bureauState.units) bureau.drawPatrolField(ctx, u, pBounds, now, state.eco);
+    }
+
     // BAND 2: Y-SORTED HD-2D DEPTH PASS
+    const focusPt = getFocusPoint();
+    const focusVisY = focusPt.y - focusPt.z;
+    let occluded = false;
     renderables.length = 0;
     if (challenge?.kind === "bus") {
       const bus = challenge.bus;
@@ -4002,7 +4104,13 @@
       const o = item.obj;
       if (item.type === "bldg") {
         const sp = gfx.getBuildingSprite(o);
-        ctx.drawImage(sp.canvas, sp.drawX, sp.drawY, sp.canvas.width*2, sp.canvas.height*2);
+        const bw = sp.canvas.width * 2, bh = sp.canvas.height * 2;
+        const padX = o.kind === "skyscraper" ? -14 : -10;
+        const behindBldg = isBehindBox(focusPt.x, focusPt.y, sp.drawX - padX, sp.drawY + 8, sp.drawX + bw + padX, o.y + o.h, o.y + o.h);
+        if (behindBldg) occluded = true;
+        const ba = stepOcclAlpha(o, behindBldg, o.kind === "skyscraper" ? 0.5 : 0.43);
+        if (ba < 0.995) { ctx.save(); ctx.globalAlpha = ba; }
+        ctx.drawImage(sp.canvas, sp.drawX, sp.drawY, bw, bh);
         if (o.kind === "laundromat") {
           for (let i = 0; i < 4; i++) {
             const wx = o.x + 36 + i * 54, wy = o.y + o.h / 2 - o.hgt, a = now * 3.8 + i;
@@ -4022,17 +4130,25 @@
           const baseY = o.y + o.h - 2 * Math.max(48, Math.round(o.hgt / 2)) - o.h - 50;
           ctx.fillStyle = "#ff5d8f"; ctx.beginPath(); ctx.arc(sx, baseY, 4.2, 0, Math.PI * 2); ctx.fill();
         }
+        if (ba < 0.995) ctx.restore();
       } else if (item.type === "bus") {
         challenges.drawBus(ctx, o);
       } else if (item.type === "landmark") {
+        const behindLm = isBehindBox(focusPt.x, focusPt.y, o.x - 42, o.y - 122, o.x + 42, o.y - 15, o.y - 15);
+        if (behindLm) occluded = true;
+        const la = stepOcclAlpha(o, behindLm, 0.48);
+        if (la < 0.995) { ctx.save(); ctx.globalAlpha = la; }
         ctx.drawImage(CityArt.landmark(o.icon, o.color), o.x - 60, o.y - 132, 120, 134);
+        if (la < 0.995) ctx.restore();
       } else if (item.type === "gantry") {
+        const behindG = !vehicle && player.y < gy && player.y > gy - 225 && Math.abs(player.x - gx - 77) < 112;
+        if (behindG) occluded = true;
         ctx.save();
-        if (!vehicle && player.y < gy && player.y > gy - 225 &&
-            Math.abs(player.x - gx - 77) < 112) ctx.globalAlpha = 0.38;
+        ctx.globalAlpha = stepOcclAlpha(gantryKey, behindG, 0.38);
         ctx.drawImage(gfx.getGantry(), gx - 344, gy - 234);
         ctx.restore();
       } else if (item.type === "tower") {
+        if (isBehindBox(focusPt.x, focusPt.y, TOWER.x - 112, TOWER.y - 590, TOWER.x + 112, TOWER.y + 18, TOWER.y + 18)) occluded = true;
         drawBroadcastSpire(now, kick);
       } else if (item.type === "inspector") {
         ctx.drawImage(gfx.getBlobShadow(), o.x - 23, o.y - 6, 46, 16);
@@ -4047,11 +4163,26 @@
           ctx.fillText("INSPECTOR MUTE", o.x, o.y - 62);
         }
       } else if (item.type === "lighthouse") {
+        const behindLh = isBehindBox(focusPt.x, focusPt.y, LIGHTHOUSE.x - 46, LIGHTHOUSE.y - 134, LIGHTHOUSE.x + 46, LIGHTHOUSE.y + 10, LIGHTHOUSE.y + 10);
+        if (behindLh) occluded = true;
+        ctx.save();
+        ctx.globalAlpha = stepOcclAlpha(LIGHTHOUSE, behindLh, 0.45);
         drawLighthouse(now, kick);
+        ctx.restore();
       } else if (item.type === "torii") {
+        const behindTr = isBehindBox(focusPt.x, focusPt.y, o.x - 52, o.y - 62, o.x + 52, o.y, o.y);
+        if (behindTr) occluded = true;
+        ctx.save();
+        ctx.globalAlpha = stepOcclAlpha(o, behindTr, 0.52);
         drawToriiGate(o.x, o.y);
+        ctx.restore();
       } else if (item.type === "dome") {
+        const behindDm = isBehindBox(focusPt.x, focusPt.y, o.x - 48, o.y - 76, o.x + 48, o.y + 10, o.y + 10);
+        if (behindDm) occluded = true;
+        ctx.save();
+        ctx.globalAlpha = stepOcclAlpha(OBSERVATORY_SCOPE, behindDm, 0.46);
         drawObservatoryDome(o.x, o.y, kick);
+        ctx.restore();
       } else if (item.type === "vending") {
         ctx.drawImage(gfx.getBlobShadow(), o.x - 18, o.y - 6, 36, 18);
         ctx.fillStyle = "#19132b"; ctx.fillRect(o.x - 11, o.y - 26, 22, 30);
@@ -4108,6 +4239,8 @@
         ctx.beginPath(); ctx.moveTo(bx - 4.5, by); ctx.lineTo(bx + 4.5, by);
         ctx.moveTo(bx, by - 4.5); ctx.lineTo(bx, by + 4.5); ctx.stroke();
       } else if (item.type === "tree") {
+        const trR = o.r * 2.15;
+        if (isBehindBox(focusPt.x, focusPt.y, o.x - trR * 0.9, o.y - trR * 2, o.x + trR * 0.9, o.y, o.y)) occluded = true;
         drawLayeredTree(o, now, kick);
       } else if (item.type === "npc") {
         const grooving = !reduceMotion && beatActive && nearConnectedRelay(o.x, o.y);
@@ -4117,20 +4250,15 @@
           name: o.name, coat: o.coat, accent: o.color, hair: "#1e162e", headphones: true,
           bob, tilt, walk: 0, dir: o.x > player.x ? -1 : 1,
         });
-        const npcHits = activeNpcSteps(o.name);
-        const ownQ = questForNpc(o.name);
-        const ownIdle = ownQ && (state.quests[ownQ.stem] || "idle") === "idle";
-        if (npcHits.length || ownIdle) {
+        const npcState = getNpcState(o);
+        if (npcState.badge) {
           const qb = Math.sin(now * 5) * 3;
-          const isTurnIn = npcHits.length && npcHits[0].step.type === "turnIn";
-          const isClue = npcHits.length && npcHits[0].step.type === "npc";
-          const mc = isTurnIn ? "#ffe5a3" : isClue ? npcHits[0].quest.itemColor : ownQ.itemColor;
           ctx.fillStyle = "#17142a";
           ctx.beginPath(); ctx.arc(o.x, o.y - 57 + qb, 10, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = mc; ctx.lineWidth = 2; ctx.stroke();
-          ctx.fillStyle = mc;
+          ctx.strokeStyle = npcState.badgeColor; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = npcState.badgeColor;
           ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(isTurnIn ? "★" : isClue ? "▸" : "!", o.x, o.y - 53 + qb);
+          ctx.fillText(npcState.badge, o.x, o.y - 53 + qb);
         } else if (Math.hypot(player.x - o.x, player.y - o.y) < 155) {
           ctx.font = "700 9px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; ctx.textAlign = "center";
           ctx.fillStyle = state.broadcasted ? "#ffe2a8" : o.color;
@@ -4203,20 +4331,41 @@
     const viewBounds = { minX, maxX, minY, maxY };
     for (const p of bureau.POSTERS) bureau.drawPoster(ctx, p, !!state.posters[p.id], viewBounds, now);
 
-    // Silhouette ring when occluded behind tall building roof or tree canopy
-    let occluded = false;
-    for (const b of BUILDINGS) {
-      if (player.x > b.x - 8 && player.x < b.x + b.w + 8 && player.y < b.y && player.y > b.y - b.hgt - 14) { occluded = true; break; }
-    }
-    if (!occluded) {
-      for (const tr of TREES) {
-        if (Math.hypot(player.x - tr.x, player.y - (tr.y - tr.r*2)) < tr.r*2 && player.y < tr.y) { occluded = true; break; }
+    // X-ray silhouette + directional foot ring when occluded behind tall HD-2D props/buildings/canopies
+    if (occluded) {
+      const ox = focusPt.x, oy = focusVisY;
+      ctx.save();
+      if (!vehicle) {
+        ctx.fillStyle = "rgba(18, 12, 32, 0.42)";
+        ctx.beginPath(); ctx.ellipse(ox, oy - 14, 15, 22, 0, 0, Math.PI * 2); ctx.fill();
+        if (CityArt?.person) {
+          const sp = CityArt.person({ coat: "#ff9ed0", accent: "#f9f0db", hair: "#2b1c40", headphones: true }, 0, Math.sin(player.facing) < -0.6);
+          ctx.save();
+          ctx.globalAlpha = 0.56;
+          ctx.translate(Math.round(ox), Math.round(oy));
+          if (Math.cos(player.facing) < 0) ctx.scale(-1, 1);
+          ctx.drawImage(sp, -20, -48, 40, 52);
+          ctx.restore();
+        }
+        ctx.strokeStyle = "#f9f0db";
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.ellipse(ox, oy, 12, 6, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        // Tiny facing chevron at feet
+        const fx = ox + Math.cos(player.facing) * 16, fy = oy + Math.sin(player.facing) * 8;
+        ctx.fillStyle = "#ff85bc";
+        ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = vehicle === "boat" ? "#79d8f0" : "#ffd166";
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.ellipse(ox, oy, 28, 14, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
       }
-    }
-    if (occluded && !vehicle) {
-      ctx.globalAlpha = 0.52; ctx.strokeStyle = "#f9f0db"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(player.x, player.y - player.z - 14, 11, 16, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     for (const sl of STRING_LIGHTS) {
@@ -4318,10 +4467,22 @@
         ctx.drawImage(hl, 18, -44, 175 * boostK, 88);
         ctx.restore();
       }
-      if (playerBoat.x + 240 > minX && playerBoat.x - 240 < maxX && playerBoat.y + 240 > minY && playerBoat.y - 240 < maxY && !isUnderBridge(playerBoat.x, playerBoat.y)) {
+      if (playerBoat.x + 280 > minX && playerBoat.x - 280 < maxX && playerBoat.y + 280 > minY && playerBoat.y - 280 < maxY && !isUnderBridge(playerBoat.x, playerBoat.y)) {
+        const bBoost = playerBoat.boost > 0 ? 1.24 : 1;
+        const activeK = vehicle === "boat" ? 1 : 0.45;
         ctx.save(); ctx.translate(playerBoat.x, playerBoat.y); ctx.rotate(playerBoat.angle);
-        ctx.globalAlpha = (vehicle === "boat" ? 0.56 : 0.22) * Math.min(1.2, bMul);
-        ctx.drawImage(hl, 22, -48, 195, 96);
+        // Wide harbor deck wash + brighter narrow bow spotlight cone
+        ctx.globalAlpha = 0.36 * activeK * Math.min(1.2, bMul);
+        ctx.drawImage(hl, 20, -64, 210 * bBoost, 128);
+        ctx.globalAlpha = 0.64 * activeK * Math.min(1.2, bMul);
+        ctx.drawImage(hl, 28, -28, 250 * bBoost, 56);
+        // Port (red), Starboard (emerald) bow navigation lamp halos + warm stern lantern glow
+        ctx.globalAlpha = 0.58 * activeK;
+        ctx.drawImage(gfx.getGlow("#ff5c6c"), 14 - 20, -13 - 20, 40, 40);
+        ctx.drawImage(gfx.getGlow("#5cf2a4"), 14 - 20, 13 - 20, 40, 40);
+        ctx.globalAlpha = 0.62 * activeK;
+        ctx.drawImage(gfx.getGlow("#ffd88a"), -28 - 28, -28, 56, 56);
+        ctx.globalAlpha = 0.24 * activeK;
         ctx.drawImage(gfx.getGlow("#79d8f0"), -4, -36, 72, 72);
         ctx.restore();
       }
@@ -4336,10 +4497,9 @@
       ctx.restore();
     }
 
-    // Dead Air Bureau roaming patrols & searchlight cones (retire once liberated!)
+    // Dead Air Bureau unit sprites, rooftop-piercing alert rims & lock gauges (above shafts so readable!)
     if (!state.broadcasted) {
-      const pBounds = { minX, maxX, minY, maxY };
-      for (const u of bureauState.units) bureau.drawPatrol(ctx, u, pBounds, now, state.eco);
+      for (const u of bureauState.units) bureau.drawPatrolUnit(ctx, u, pBounds, now, state.eco, focusPt, bureauState.jam);
     }
 
     if (!state.eco && !reduceMotion) {
@@ -4530,22 +4690,43 @@
     // Draw the shadow at ground height and the sprite at its actual height.
     const jumpLift = player.z || 0;
     if (jumpLift > 0.5) {
-      const shS = Math.max(0.45, 1 - jumpLift / 135);
+      const shS = Math.max(0.42, 1 - jumpLift / 190);
       ctx.drawImage(gfx.getBlobShadow(), player.x - 16 * shS, player.y - 6 * shS, 32 * shS, 14 * shS);
+      if (player.flying && player.thrust && !state.eco) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.08, 0.34 - jumpLift / 500);
+        ctx.drawImage(gfx.getGlow(keys.has("shift") ? "#ffdb99" : "#79d8f0"), player.x - 32, player.y - 20, 64, 40);
+        ctx.restore();
+      }
     }
     ctx.save();
     ctx.translate(player.x, player.y - jumpLift);
     ctx.rotate(lean);
-    if (player.flying) {
+    if (player.flying || (state.hasJetpack && jumpLift > 0.5)) {
       const packX = -facingX * 12;
-      ctx.fillStyle = "#222a45"; ctx.fillRect(packX - 5, -28, 10, 21);
-      ctx.fillStyle = "#72c2dc"; ctx.fillRect(packX - 4, -25, 8, 13);
-      ctx.fillStyle = "#ebfaf3"; ctx.fillRect(packX - 2, -26, 2, 13);
+      const fuelFrac = Math.max(0, Math.min(1, player.fuel));
+      const coreCol = fuelFrac < 0.2 ? "#ff765c" : fuelFrac < 0.4 ? "#ffbd59" : "#79d8f0";
+      const boosting = player.thrust && keys.has("shift");
+      // Metallic dual-pod jetpack frame + live fuel core indicator
+      ctx.fillStyle = "#181d34"; ctx.fillRect(packX - 7, -29, 14, 22);
+      ctx.fillStyle = "#3c4a6b"; ctx.fillRect(packX - 6, -28, 5, 19); ctx.fillRect(packX + 1, -28, 5, 19);
+      ctx.fillStyle = "#101424"; ctx.fillRect(packX - 2, -26, 4, 15);
+      const fillH = Math.max(2, Math.round(13 * fuelFrac));
+      ctx.fillStyle = coreCol; ctx.fillRect(packX - 1.5, -12 - fillH, 3, fillH);
+      ctx.fillStyle = "#ebfaf3"; ctx.fillRect(packX - 1, -25, 1, Math.min(10, fillH));
+      // Twin thruster nozzles
+      ctx.fillStyle = "#5c6882"; ctx.fillRect(packX - 6, -8, 5, 3); ctx.fillRect(packX + 1, -8, 5, 3);
       if (player.thrust) {
-        const height = reduceMotion ? 13 : 11 + Math.round(beatPhase * 8);
-        ctx.fillStyle = "#5ac6e1"; ctx.fillRect(packX - 4, -10, 8, height);
-        ctx.fillStyle = "#ffdb99"; ctx.fillRect(packX - 2, -8, 4, height - 3);
-        ctx.fillStyle = "#fff8de"; ctx.fillRect(packX - 1, -7, 2, height - 4);
+        const baseLen = boosting ? 20 : 13;
+        const height = reduceMotion ? baseLen : baseLen + Math.round(Math.abs(Math.sin(beatPhase * Math.PI * 6)) * (boosting ? 11 : 7));
+        for (const nx of [-5.5, 1.5]) {
+          ctx.fillStyle = boosting ? "#ff85bc" : "#5ac6e1";
+          ctx.fillRect(packX + nx, -6, 4, height);
+          ctx.fillStyle = "#ffdb99";
+          ctx.fillRect(packX + nx + 0.5, -6, 3, Math.max(3, height - 4));
+          ctx.fillStyle = "#fffbe6";
+          ctx.fillRect(packX + nx + 1, -6, 2, Math.max(2, height - 8));
+        }
       }
     }
     drawStandingCharacter(0, 0, {
@@ -4588,11 +4769,13 @@
 
   function drawLayeredTree(tr, now) {
     const sway = reduceMotion || state.eco ? 0 : Math.round(Math.sin(now*1.5+tr.x)*1.2);
-    const r=tr.r*2.15;
-    const overlap = Math.abs(player.x-tr.x)<r && player.y < tr.y && player.y > tr.y-r*2;
-    if (overlap) ctx.globalAlpha=0.43;
-    ctx.drawImage(CityArt.tree(tr.kind,tr.x%3),tr.x-r+sway,tr.y-r*2,r*2,r*2.25);
-    if (overlap) ctx.globalAlpha=1;
+    const r = tr.r * 2.15;
+    const fp = getFocusPoint();
+    const overlap = isBehindBox(fp.x, fp.y, tr.x - r * 0.9, tr.y - r * 2, tr.x + r * 0.9, tr.y, tr.y);
+    const ta = stepOcclAlpha(tr, overlap, 0.4);
+    if (ta < 0.995) ctx.globalAlpha = ta;
+    ctx.drawImage(CityArt.tree(tr.kind, tr.x % 3), tr.x - r + sway, tr.y - r * 2, r * 2, r * 2.25);
+    if (ta < 0.995) ctx.globalAlpha = 1;
   }
 
   function drawRecoveryFloats(bounds, now) {
@@ -4676,9 +4859,13 @@
       ctx.restore();
     }
 
-    // Fade smoothly if player walks north behind the soaring spire silhouette
-    if (player.y < y && player.y > y - 590 && Math.abs(player.x - x) < 112) ctx.globalAlpha = 0.42;
+    // Smoothly fade if player/car moves north behind the soaring spire silhouette
+    const spireFp = getFocusPoint();
+    const behindSpire = isBehindBox(spireFp.x, spireFp.y, x - 112, y - 590, x + 112, y + 18, y + 18);
+    const spireAlpha = stepOcclAlpha(TOWER, behindSpire, 0.42);
+    ctx.globalAlpha = spireAlpha;
     ctx.drawImage(CityArt.tower(), -160, -604, 320, 640);
+    ctx.globalAlpha = 1;
 
     // Expanding harmonic radio waves radiating from the soaring mast finial!
     if (!state.eco && !reduceMotion) {
@@ -5240,8 +5427,8 @@
     add("tape-runner", "landmark", arcadeDoor, "Tape Runner · Sky Arcade", "#d4ee91",
       { detail: "Play the green cabinet inside Sky Arcade." });
     if (state.broadcasted && !state.hasJetpack && gearShop) {
-      add("jetpack-shop", "landmark", gearShop.door, "Jetpack · Springstep Kicks", "#79d8f0",
-        { detail: "Visit Springstep Kicks to collect your postgame jetpack." });
+      add("jetpack-shop", "landmark", gearShop.door, "Jetpack · Air & Sole", "#79d8f0",
+        { detail: "Visit Air & Sole to collect your postgame jetpack." });
     }
     for (const place of LANDMARKS) {
       const done = !!state.landmarks[place.id];
@@ -5939,7 +6126,7 @@
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
     const frameSeconds = (now - lastFrame) / 1000;
-    lastFrame = now; update(dt, frameSeconds); render(); requestAnimationFrame(frame);
+    lastFrame = now; renderDt = dt; update(dt, frameSeconds); render(); requestAnimationFrame(frame);
   }
 
   $("enter-btn").addEventListener("click", () => {
@@ -5990,7 +6177,22 @@
     $("mute-btn").textContent = next ? "Sound off" : "Sound on";
     $("mute-btn").setAttribute("aria-pressed", String(next));
   });
+  const offsetSlider = $("offset-slider");
+  const offsetVal = $("offset-val");
+  function syncOffsetUI() {
+    const ms = Number.isFinite(state.audioOffsetMs) ? state.audioOffsetMs : 0;
+    if (offsetSlider) offsetSlider.value = String(ms);
+    if (offsetVal) offsetVal.textContent = `${ms > 0 ? "+" : ""}${ms} ms`;
+  }
+  syncOffsetUI();
   $("vol-slider").addEventListener("input", (e) => audio.setVolume(Number(e.target.value) / 100));
+  if (offsetSlider) {
+    offsetSlider.addEventListener("input", (e) => {
+      state.audioOffsetMs = Math.max(-200, Math.min(250, Math.round(Number(e.target.value) || 0)));
+      syncOffsetUI();
+      saveState();
+    });
+  }
   $("sleeve-open-btn").addEventListener("click", () => { toggleHelp(false); openSleeve(); });
   $("replay-intro-btn").addEventListener("click", () => { toggleHelp(false); startPrologue(); });
   $("replay-finale-btn").addEventListener("click", () => { toggleHelp(false); startFinaleCutscene(false); });
@@ -6020,8 +6222,10 @@
     player.z = 0; player.vz = 0; player.flying = false; player.thrust = false;
     openDecoder = false; openSalvage = false; arcadeTrace = false; deductionCooldownUntil = 0; tubeDropAt = -Infinity; jamTipShown = false;
     mode = "roam";
-    playerCar.x = PLAYER_CAR_START.x; playerCar.y = PLAYER_CAR_START.y; playerCar.angle = PLAYER_CAR_START.angle; playerCar.speed = 0;
-    playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
+    playerCar.x = PLAYER_CAR_START.x; playerCar.y = PLAYER_CAR_START.y; playerCar.angle = PLAYER_CAR_START.angle; playerCar.speed = 0; playerCar.boost = 0;
+    playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0; playerBoat.boost = 0;
+    tireGlows.length = 0; tireRibbonBreak = true; carGhosts.length = 0;
+    wakes.length = 0; boatWakePts.length = 0; boatWakeBreak = true;
     for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
     lastQuestText = null;
     if (chamberDialog.open) chamberDialog.close();
@@ -6038,6 +6242,7 @@
     bureauState = bureau.createState(); lastJamPct = -1; $("bureau-jam").hidden = true; audio.updateBureauHum(0);
     mirrorPass = 0; mirrorAngles = [false, false, true];
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
+    syncOffsetUI();
     resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y;
     player.fuel = 1; resetPlayerTrail(player.x, player.y); toggleHelp(false);
     showToast("City reset. Talk to the people near each relay.", 3.2);

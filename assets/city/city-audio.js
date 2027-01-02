@@ -768,6 +768,12 @@
     }
 
     get currentTime() { return this.ctx ? this.ctx.currentTime : 0; }
+    get latencyInfo() {
+      if (!this.ctx) return { baseLatency: 0, outputLatency: 0, total: 0 };
+      const baseLatency = Number.isFinite(this.ctx.baseLatency) && this.ctx.baseLatency > 0 ? this.ctx.baseLatency : 0;
+      const outputLatency = Number.isFinite(this.ctx.outputLatency) && this.ctx.outputLatency > 0 ? this.ctx.outputLatency : 0;
+      return { baseLatency, outputLatency, total: baseLatency + outputLatency };
+    }
 
     scheduler() {
       if (!this.ctx || !this.running) return;
