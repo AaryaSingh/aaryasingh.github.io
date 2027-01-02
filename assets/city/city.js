@@ -3324,6 +3324,7 @@
     // Draw boats first so that they pass under bridge decks.
     if (maxY > CANAL_Y - 12) {
       renderCanalWater(now, kick, minX, maxX, minY, maxY);
+      drawWestCargoShips(minX, maxX, minY, maxY);
       if (challenge?.kind === "harbor" || challenge?.kind === "boat-race") {
         challenges.drawBuoys(ctx, challenge, challengeBounds);
       }
@@ -4721,6 +4722,32 @@
       ctx.save(); ctx.translate(bx, by + bob); ctx.rotate(bt.angle + Math.sin(now * 1.1 + bt.x) * 0.03);
       ctx.drawImage(CityArt.vehicle("boat",bt.c),-29,-17,58,34);
       ctx.restore();
+    }
+  }
+
+  function drawWestCargoShips(minX, maxX, minY, maxY) {
+    const ships = [
+      { x: 650, y: 4405, angle: 0, bounds: [578, 722, 4279, 4531] },
+      { x: 870, y: 4610, angle: Math.PI / 2, bounds: [744, 996, 4538, 4682] },
+    ];
+    const moorings = [
+      [[780, 4345, 718, 4365], [780, 4465, 718, 4445]],
+      [[800, 4505, 800, 4538], [970, 4505, 940, 4538]],
+    ];
+    for (let i = 0; i < ships.length; i++) {
+      const ship = ships[i];
+      const [left, right, top, bottom] = ship.bounds;
+      if (right < minX - 24 || left > maxX + 24 || bottom < minY - 24 || top > maxY + 24) continue;
+      for (const [x1, y1, x2, y2] of moorings[i]) {
+        ctx.strokeStyle = "#1a1625"; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo((x1 + x2) / 2, (y1 + y2) / 2 + 4); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = "#d6b17e"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo((x1 + x2) / 2, (y1 + y2) / 2 + 4); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.fillStyle = "#f0d19a"; ctx.fillRect(x1 - 3, y1 - 3, 6, 6);
+      }
+      ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.angle);
+      ctx.globalAlpha = 0.2; ctx.fillStyle = "#071423"; ctx.beginPath(); ctx.ellipse(4, 5, 79, 135, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.drawImage(CityArt.cargoShip(), -72, -126, 144, 252); ctx.restore();
     }
   }
 

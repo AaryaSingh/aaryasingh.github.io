@@ -1516,6 +1516,34 @@
     return canvas;
   }
 
+  function cargoShip() {
+    const { canvas, rect, line } = painter(72, 126, 418);
+    // Top-down freighter with a stepped bow and three rows of containers.
+    rect(14, 7, 44, 112, "#100e20");
+    rect(17, 5, 38, 112, "#1b2032");
+    rect(21, 2, 30, 112, "#273447");
+    rect(25, 0, 22, 112, "#33485a");
+    rect(18, 12, 3, 96, "#68929a");
+    rect(51, 12, 3, 96, "#101b2b");
+    rect(23, 8, 26, 99, "#9a7459");
+    rect(25, 10, 22, 95, "#d0a06a");
+    const boxes = ["#a55155", "#4d7180", "#d08a49", "#76618e", "#4f8278", "#ba6255", "#4b657c", "#c49a5a", "#657c91"];
+    for (let i = 0; i < boxes.length; i++) {
+      const col = i % 3, row = Math.floor(i / 3), x = 25 + col * 8, y = 17 + row * 25;
+      rect(x - 1, y - 1, 8, 22, "#211d2d");
+      rect(x, y, 6, 20, boxes[i]);
+      rect(x + 1, y + 2, 1, 16, "#ffffff35");
+      for (let rib = 5; rib < 19; rib += 5) rect(x + 1, y + rib, 4, 1, "#201b2d66");
+    }
+    rect(27, 91, 18, 14, "#202b3c");
+    rect(29, 93, 14, 9, "#60869a");
+    rect(31, 94, 3, 4, "#f7d99a"); rect(38, 94, 3, 4, "#f7d99a");
+    rect(32, 107, 8, 5, "#e7d4af");
+    line(21, 110, 17, 116, "#d8b67f", 2); line(51, 110, 55, 116, "#d8b67f", 2);
+    rect(31, 4, 10, 2, "#ffe5a3");
+    return canvas;
+  }
+
   const sprites = new Map();
   function cached(key,paint) {
     if(!sprites.has(key)) sprites.set(key,paint());
@@ -1539,6 +1567,7 @@
     landmark:(kind, color) => cached(kind+color, () => landmark(kind, color)),
     receiver:color => cached("radio"+color,()=>receiver(color)),
     lighthouse: () => cached("lighthouse",lighthouse),
+    cargoShip: () => cached("west-cargo-ship", cargoShip),
     tower: () => cached("spire",spire),
     tree: (kind,i) => cached(kind+i,()=>tree(kind,i)),
     person(o,phase,back) {
