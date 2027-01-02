@@ -23,6 +23,11 @@
     return c;
   }
 
+  function freeCanvas(c) {
+    if (c) { c.width = 0; c.height = 0; }
+    return null;
+  }
+
   const POST_PROFILES = {
     peach: {
       id: "peach",
@@ -78,18 +83,63 @@
       this.patterns = {
         asphalt: this._makeNoiseTile("#171429", "#262040", "#0c0a17", 128, 1200, 11),
         sidewalk: CityArt.stone(),
-        brick: this._makeBrickTile("#271b34", "#352445", "#150f1e", 64),
+        brick: this._makeBrickTile("#392e4a", "#473a5c", "#231c30", 64),
         park: this._makeNoiseTile("#20443e", "#255040", "#10211f", 128, 950, 37),
         wood: this._makeWoodTile("#3b282b", "#4f3638", "#221518", 64),
         stone: this._makeBrickTile("#2e2942", "#3a3352", "#161326", 64),
       };
+      // Pre-filter Saltpine homes & precompute organic island coastlines once (avoids per-chunk scans & trig!)
+      this._saltpineHomes = (world.BUILDINGS || []).filter((b) => b.x < 200 && b.y >= 4300 && b.y <= 7200);
+      this._islandCache = (world.ISLANDS || [world.ISLAND]).map((isl, idx) => {
+        const seed = (idx + 1) * 1.7 + isl.x * 0.001;
+        const isRound = isl.id === "juniper" || isl.id === "needle" || isl.id === "far-lantern";
+        const icx = isl.x + isl.w / 2, icy = isl.y + isl.h / 2;
+        const irx = isl.id === "juniper" ? 660 : Math.max(isl.w, isl.h) * 0.52;
+        const iry = isl.id === "juniper" ? 600 : Math.max(isl.w, isl.h) * 0.49;
+        return {
+          isl,
+          haloPoly: isl.id === "driftwood"
+            ? world.terrain.driftwoodHalo
+            : isRound
+              ? world.organicEllipsePoly(icx, icy, irx + 30, iry + 30, seed, 0.04, 48)
+              : world.organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 30, 30),
+          foamPoly: isl.id === "driftwood"
+            ? world.terrain.driftwoodFoam
+            : isRound
+              ? world.organicEllipsePoly(icx, icy, irx + 14, iry + 14, seed, 0.04, 48)
+              : world.organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26),
+          landPoly: world.terrain.islandShapes.get(isl.id).points,
+        };
+      });
+    }
+
+    _clearChunks() {
+      for (const old of this.groundChunks.values()) freeCanvas(old);
+      this.groundChunks.clear();
+    }
+
+    _trimBuildings(limit) {
+      while (this.buildingSprites.size && this.buildingBytes > limit) {
+        const [key, old] = this.buildingSprites.entries().next().value;
+        this.buildingBytes -= old.bytes;
+        freeCanvas(old.canvas);
+        this.buildingSprites.delete(key);
+      }
     }
 
     setEco(on) {
       if (this.eco === !!on) return;
       this.eco = !!on;
-      this.groundChunks.clear();
-      this.postOverlay = null;
+      this._clearChunks();
+      this.postOverlay = freeCanvas(this.postOverlay);
+      if (this.eco) {
+        this.bloomA = freeCanvas(this.bloomA); this.bloomCtxA = null;
+        this.bloomB = freeCanvas(this.bloomB); this.bloomCtxB = null;
+        this.dofTop = freeCanvas(this.dofTop); this.dofTopCtx = null;
+        this.dofBot = freeCanvas(this.dofBot); this.dofBotCtx = null;
+        this.dofRaw = freeCanvas(this.dofRaw); this.dofRawCtx = null;
+        this._trimBuildings(6 * 1024 * 1024);
+      }
     }
 
     setPostProfile(name) {
@@ -441,23 +491,31 @@
 
     getPostOverlay(vw, vh) {
       const pid = this.post.id;
-      if (this.postOverlay && this.poW === vw && this.poH === vh && this.poId === pid && this.poEco === this.eco) return this.postOverlay;
-      this.poW = vw; this.poH = vh; this.poId = pid; this.poEco = this.eco;
-      const c = makeCanvas(Math.max(1, vw), Math.max(1, vh));
+      const scale = this.eco ? 0.25 : 0.5; // Half-res smooth gradients save 75–94% RAM with zero visual loss!
+      const ow = Math.max(64, Math.round(vw * scale));
+      const oh = Math.max(40, Math.round(vh * scale));
+      if (this.postOverlay && this.poW === ow && this.poH === oh && this.poId === pid && this.poEco === this.eco) return this.postOverlay;
+      freeCanvas(this.postOverlay);
+      this.poW = ow; this.poH = oh; this.poId = pid; this.poEco = this.eco;
+      const c = makeCanvas(ow, oh);
       const g = c.getContext("2d");
       g.fillStyle = this.post.ambientWarm;
-      g.fillRect(0, 0, vw, vh);
+      g.fillRect(0, 0, ow, oh);
       if (!this.eco) {
         g.fillStyle = this.post.desatWash;
-        g.fillRect(0, 0, vw, vh);
+        g.fillRect(0, 0, ow, oh);
         if (this.post.dofStrength > 0) {
           g.globalAlpha = this.post.dofStrength;
-          g.drawImage(this.getDofMask(vw, vh), 0, 0);
+          const dm = this.getDofMask(ow, oh);
+          g.drawImage(dm, 0, 0);
+          this.dofMask = freeCanvas(this.dofMask);
           g.globalAlpha = 1;
         }
       }
       g.globalAlpha = this.post.vignetteStrength;
-      g.drawImage(this.getVignette(vw, vh), 0, 0);
+      const vg = this.getVignette(ow, oh);
+      g.drawImage(vg, 0, 0);
+      this.vignette = freeCanvas(this.vignette);
       g.globalAlpha = 1;
       this.postOverlay = c;
       return c;
@@ -516,10 +574,12 @@
       this.chunkLimit = Math.max(MAX_CHUNKS, count);
       const target = this.eco ? CHUNK / 2 : CHUNK;
       const pixels = Math.floor(target * Math.sqrt(MAX_CHUNKS / this.chunkLimit));
-      if (pixels !== this.chunkPixels) this.groundChunks.clear();
+      if (pixels !== this.chunkPixels) this._clearChunks();
       this.chunkPixels = pixels;
       while (this.groundChunks.size > this.chunkLimit) {
-        this.groundChunks.delete(this.groundChunks.keys().next().value);
+        const oldestKey = this.groundChunks.keys().next().value;
+        freeCanvas(this.groundChunks.get(oldestKey));
+        this.groundChunks.delete(oldestKey);
       }
     }
 
@@ -565,13 +625,15 @@
         wg.addColorStop(1, "#131c34");
         g.fillStyle = wg;
         g.fillRect(x0, Math.max(y0, CANAL_Y), CHUNK, CHUNK);
-        for (let i=0;i<450;i++){
-          const x=x0+Math.floor(hash(i*47+x0)*244)*2;
-          const y=y0+Math.floor(hash(i*31+y0)*256)*2;
-          if (y<CANAL_Y) continue;
-          g.fillStyle = i%4 ? "#08224142" : "#70ddde36";
-          g.fillRect(x,y,4+(i%10)*2,2);
-          if (i%5===0) g.fillRect(x+8,y+4,8,2);
+        for (let wy = Math.floor(Math.max(y0, CANAL_Y) / 64) * 64; wy < y0 + CHUNK; wy += 64) {
+          for (let wx = Math.floor(x0 / 64) * 64; wx < x0 + CHUNK; wx += 64) {
+            const h1 = hash(wx * 13 + wy * 37), h2 = hash(wx * 29 + wy * 11);
+            const x = wx + Math.floor(h1 * 48), y = wy + Math.floor(h2 * 52);
+            if (y < CANAL_Y || x < x0 - 16 || x >= x0 + CHUNK + 16 || y < y0 - 4 || y >= y0 + CHUNK + 4) continue;
+            g.fillStyle = h1 > 0.3 ? "#08224142" : "#70ddde36";
+            g.fillRect(x, y, 6 + Math.floor(h2 * 14), 2);
+            if (h1 > 0.78) g.fillRect(x + 8, y + 4, 8, 2);
+          }
         }
       }
       const { terrain, streets, organicIslandPoly, organicEllipsePoly, tracePoly } = this.W;
@@ -587,13 +649,14 @@
 
       // Rich mountain-adjacent terrain across West Foothills & Mirror Lake west bank (stepped granite ledges, scree, boulders, alpine trails!)
       if (x0 < 20 && y0 < CANAL_Y + 40 && y0 + CHUNK > NORTH_SHORE_Y + 80) {
-        // Winding tan mountain hiking trail linking Lookout <-> Timberline <-> Pine Cabin <-> Ranger Post
-        if (y0 + CHUNK > 2100 && y0 < 3800 && x0 < -300) {
+        // Winding tan mountain hiking trail linking Lookout <-> Timberline <-> Foothills Road cleanly!
+        if (y0 + CHUNK > 2100 && y0 < 3800 && x0 < -260) {
           g.save();
           g.strokeStyle = "rgba(168,142,108,0.48)"; g.lineWidth = 22; g.lineCap = "round"; g.lineJoin = "round";
-          g.beginPath(); g.moveTo(-1480, 2960); g.quadraticCurveTo(-1360, 2560, -1220, 2380);
-          g.moveTo(-1480, 2960); g.quadraticCurveTo(-1180, 3020, -820, 2980);
-          g.moveTo(-1480, 2960); g.quadraticCurveTo(-1420, 3320, -1320, 3580);
+          g.beginPath();
+          g.moveTo(-1380, 2992); g.quadraticCurveTo(-1360, 2560, -1220, 2380);
+          g.moveTo(-1380, 2992); g.quadraticCurveTo(-1180, 3048, -1080, 3082);
+          g.moveTo(-1380, 2992); g.quadraticCurveTo(-1420, 3320, -1320, 3580);
           g.stroke();
           g.strokeStyle = "rgba(218,194,158,0.28)"; g.lineWidth = 4; g.setLineDash([8, 12]); g.stroke();
           g.restore();
@@ -712,6 +775,19 @@
         g.restore();
         tracePoly(g, tarn.water.points);
         g.strokeStyle = "rgba(184, 240, 236, 0.55)"; g.lineWidth = 2.5; g.stroke();
+        // Shoreline cattail reeds & mossy river pebbles around every alpine pond
+        for (let i = 0; i < 10; i++) {
+          const ang = hash(i * 43 + tarn.x) * Math.PI * 2;
+          const rx = tarn.x + Math.cos(ang) * (tarn.rx + 4);
+          const ry = tarn.y + Math.sin(ang) * (tarn.ry + 4);
+          g.fillStyle = i % 2 === 0 ? "#4e7c58" : "#6c877d";
+          if (i % 2 === 0) {
+            g.fillRect(rx - 1, ry - 9, 2, 10); g.fillRect(rx + 2, ry - 6, 2, 7);
+            g.fillStyle = "#6e4631"; g.fillRect(rx - 1, ry - 10, 2, 4);
+          } else {
+            g.beginPath(); g.ellipse(rx, ry, 5, 3, ang, 0, Math.PI * 2); g.fill();
+          }
+        }
       }
 
       // Strokes keep bends and joined intersections consistent at every tile edge.
@@ -740,6 +816,30 @@
         for (const road of roadPaint) {
           landscape.path(g, road.points);
           g.strokeStyle = fill; g.lineWidth = road.width + width; g.stroke();
+        }
+      }
+      // Subtle dual tire-wear track sheen along wide arterial roads
+      g.strokeStyle = "rgba(8, 6, 18, 0.16)";
+      for (const road of arterial) {
+        if (road.width < 90) continue;
+        landscape.path(g, road.points);
+        g.lineWidth = road.width * 0.62; g.stroke();
+      }
+      g.strokeStyle = asphalt;
+      for (const road of arterial) {
+        if (road.width < 90) continue;
+        landscape.path(g, road.points);
+        g.lineWidth = road.width * 0.34; g.stroke();
+      }
+      // Occasional curb storm-drain grates along arterial roads
+      g.fillStyle = "#161426";
+      for (const r of ROADS) {
+        if (r.orient !== "h" || r.h < 90) continue;
+        for (let gx = Math.floor(Math.max(x0, r.x + 80) / 360) * 360; gx < Math.min(x0 + CHUNK, r.x + r.w - 80); gx += 360) {
+          if (r.y + r.h - 10 < y0 || r.y + r.h - 10 > y0 + CHUNK) continue;
+          g.fillRect(gx, r.y + r.h - 10, 14, 5);
+          g.fillStyle = "#484463"; g.fillRect(gx + 3, r.y + r.h - 10, 2, 5); g.fillRect(gx + 9, r.y + r.h - 10, 2, 5);
+          g.fillStyle = "#161426";
         }
       }
       // Dashed centerlines across arterial and wide local roads
@@ -809,6 +909,10 @@
           g.globalAlpha = 0.88; g.fillRect(p.x, p.y, p.w, p.h); g.globalAlpha = 1;
         }
         // Soft inner curb bevel + baked pixel grass tufts & wildflowers on parks!
+        if (p.style === "tile" || p.style === "plaza") {
+          g.fillStyle = "rgba(170, 155, 195, 0.14)";
+          g.fillRect(p.x, p.y, p.w, p.h);
+        }
         if (p.style === "park") {
           g.fillStyle = "rgba(8, 16, 14, 0.35)";
           g.fillRect(p.x + 2, p.y + 2, p.w - 4, 6);
@@ -1023,23 +1127,25 @@
       const maxShoreY = terrain.maxShoreY || (CANAL_Y + 52);
       if (y0 + CHUNK > CANAL_Y - terrain.deepestCove - 45) {
         if (y0 < maxShoreY + 55) {
-          // Warm sandy Grand Harbor beach strictly along open harbor coast (x=455..13605, connecting seamlessly to Saltpine NE & east coast!)
-          const harborBank = terrain.southBank.filter(([x]) => x >= 455 && x <= 13605);
+          // Warm sandy Grand Harbor beach clipped flush at Saltpine's NE headland & merging seamlessly into SE cape!
+          const harborBank = terrain.southBank.filter(([x]) => x >= 460 && x <= 13605);
           g.save();
           if (harborBank.length > 1) {
+            g.save();
+            g.beginPath(); g.rect(470, 4150, 13200, 380); g.clip();
             landscape.path(g, harborBank);
             g.lineCap = "round"; g.lineJoin = "round";
             g.strokeStyle = "#d9ba84"; g.lineWidth = 136; g.stroke();
             g.strokeStyle = "#c9a770"; g.lineWidth = 52; g.stroke();
+            g.restore();
           }
-          for (let i = 0; i < 60; i++) {
-            const bx = x0 + Math.floor(hash(i * 29 + x0) * CHUNK);
-            if (bx < 455 || bx > 13605) continue;
-            const sy = terrain.southShoreY(bx);
-            const by = Math.floor(sy - 6 - hash(i * 43 + y0) * 58);
+          for (let wx = Math.floor(Math.max(x0, 380) / 48) * 48; wx < Math.min(x0 + CHUNK, 13605); wx += 48) {
+            const sy = terrain.southShoreY(wx);
+            const h1 = hash(wx * 29 + 17), h2 = hash(wx * 43 + 7);
+            const by = Math.floor(sy - 6 - h2 * 56);
             if (by < y0 || by >= y0 + CHUNK) continue;
-            g.fillStyle = i % 7 === 0 ? "#f7e6c4" : i % 3 === 0 ? "#b8915c" : "#ebd09f";
-            g.fillRect(bx, by, i % 5 === 0 ? 6 : 3, 2);
+            g.fillStyle = h1 > 0.85 ? "#f7e6c4" : h1 > 0.45 ? "#ebd09f" : "#b8915c";
+            g.fillRect(wx + Math.floor(h1 * 20), by, h2 > 0.7 ? 6 : 3, 2);
           }
           // Public timber boardwalk running smoothly south of Harbor Service Road
           if (streets.waterfront.length > 1) {
@@ -1056,11 +1162,12 @@
           wg.addColorStop(1, "#131c34");
           g.fillStyle = wg;
           g.fillRect(x0, y0, CHUNK, CHUNK);
-          for (let i = 0; i < 120; i++) {
-            const wx = x0 + Math.floor(hash(i * 47 + x0) * 244) * 2;
-            const wy = y0 + Math.floor(hash(i * 31 + y0) * 256) * 2;
-            g.fillStyle = i % 4 ? "#08224142" : "#70ddde36";
-            g.fillRect(wx, wy, 4 + (i % 10) * 2, 2);
+          for (let wy = Math.floor(y0 / 64) * 64; wy < y0 + CHUNK; wy += 64) {
+            for (let wx = Math.floor(x0 / 64) * 64; wx < x0 + CHUNK; wx += 64) {
+              const h1 = hash(wx * 47 + wy * 31), h2 = hash(wx * 19 + wy * 59);
+              g.fillStyle = h1 > 0.25 ? "#08224142" : "#70ddde36";
+              g.fillRect(wx + Math.floor(h1 * 40), wy + Math.floor(h2 * 40), 6 + Math.floor(h2 * 14), 2);
+            }
           }
           if (harborBank.length > 1) {
             landscape.path(g, harborBank);
@@ -1092,7 +1199,7 @@
         const dwShape = terrain.islandShapes.get("driftwood");
         const inSp = sp && x0 < sp.x + sp.w + 180 && x0 + CHUNK > sp.x - 40 && y0 < sp.y + sp.h + 100 && y0 + CHUNK > sp.y - 40;
         const isSeaSaltpine = (px, py) => px > -1920 && py >= 4290 &&
-          (py >= 7385 || !(dwShape && terrain.inShape(dwShape, px + 8, py + 4)));
+          (py >= 7385 || !(dwShape && terrain.inShape(dwShape, px + 18, py + 12)));
         const traceSaltpineOcean = (ctx) => {
           ctx.beginPath();
           let down = false;
@@ -1106,49 +1213,40 @@
           // Outer turquoise ocean halo & foam strictly along open-water east/south coastline
           g.lineJoin = "round"; g.lineCap = "round";
           traceSaltpineOcean(g);
-          g.strokeStyle = "rgba(86, 206, 208, 0.34)"; g.lineWidth = 76; g.stroke();
-          g.strokeStyle = "#c2f2ee"; g.lineWidth = 28; g.stroke();
-          // Solid matte coastal-pine turf with wide feathered north fade into Ironcrag Foothills
+          g.strokeStyle = "rgba(86, 206, 208, 0.34)"; g.lineWidth = 64; g.stroke();
+          g.strokeStyle = "#c2f2ee"; g.lineWidth = 22; g.stroke();
+          // Seamless gradient reaching opaque #2f473f before y=4275 to hide groundTint's canalY cutoff!
           tracePoly(g, spPoly);
-          const nGrad = g.createLinearGradient(0, 3920, 0, 4440);
+          const nGrad = g.createLinearGradient(0, 4040, 0, 4275);
           nGrad.addColorStop(0, "rgba(47, 71, 63, 0)");
-          nGrad.addColorStop(1, "rgba(47, 71, 63, 1)");
+          nGrad.addColorStop(0.45, "rgba(47, 71, 63, 0.62)");
+          nGrad.addColorStop(0.85, "rgba(47, 71, 63, 0.96)");
+          nGrad.addColorStop(1, "#2f473f");
           g.fillStyle = nGrad; g.fill();
           g.save(); g.clip();
-          g.fillStyle = "#2f473f";
-          g.fillRect(sp.x - 10, 4438, sp.w + 40, sp.h + 100);
           // Feathered turf-to-sand rim strictly along open-water east/south curves (never on Driftwood border!)
           traceSaltpineOcean(g);
           g.strokeStyle = "rgba(155, 148, 102, 0.52)"; g.lineWidth = 42; g.stroke();
           g.strokeStyle = "#d9ba84"; g.lineWidth = 22; g.stroke();
-          // Dramatic stepped coastal rock cliffs & lookout deck at South Pine Bluffs!
+          // Dramatic stepped coastal rock cliffs & lookout deck at South Pine Bluffs (covering all sand below cliff!)
           if (y0 + CHUNK > 7130 && y0 < 7520 && x0 < 560 && x0 + CHUNK > -1960) {
-            // Churning breaker shadow & surf line at base of the cliffs
-            g.fillStyle = "rgba(12, 20, 36, 0.52)";
-            g.fillRect(-1940, 7385, 2460, 56);
-            // Sea stacks poking out of the surf below the bluff
-            for (const [sx, sy, sr] of [[-1620, 7442, 24], [-1180, 7458, 18], [-640, 7452, 22], [-180, 7444, 16]]) {
-              g.fillStyle = "#c2f2ee66"; g.beginPath(); g.ellipse(sx, sy + 6, sr + 10, sr * 0.48, 0, 0, Math.PI * 2); g.fill();
-              g.fillStyle = "#3a4154"; g.beginPath(); g.ellipse(sx, sy, sr, sr * 0.62, 0, 0, Math.PI * 2); g.fill();
-              g.fillStyle = "#767f94"; g.beginPath(); g.ellipse(sx - 4, sy - 4, sr * 0.52, sr * 0.28, -0.2, 0, Math.PI * 2); g.fill();
-            }
-            // Layered coastal slate cliff terraces with vertical fracture cracks
+            // Layered coastal slate cliff terraces reaching cleanly down past spPoly edge (zero sand sliver!)
             const cliffTop = (bx) => 7300 + Math.sin(bx * 0.008) * 14 + Math.cos(bx * 0.021) * 7;
-            for (const [offY, h, col] of [[0, 26, "#858ea3"], [20, 38, "#596278"], [50, 48, "#394054"], [86, 34, "#232838"]]) {
+            for (const [offY, h, col] of [[0, 28, "#858ea3"], [20, 42, "#596278"], [52, 54, "#394054"], [90, 96, "#232838"]]) {
               g.fillStyle = col;
-              g.beginPath(); g.moveTo(-1940, cliffTop(-1940) + offY);
-              for (let bx = -1940; bx <= 500; bx += 40) g.lineTo(bx, cliffTop(bx) + offY);
-              g.lineTo(500, cliffTop(500) + offY + h);
-              for (let bx = 500; bx >= -1940; bx -= 40) g.lineTo(bx, cliffTop(bx) + offY + h);
+              g.beginPath(); g.moveTo(-1980, cliffTop(-1980) + offY);
+              for (let bx = -1980; bx <= 560; bx += 40) g.lineTo(bx, cliffTop(bx) + offY);
+              g.lineTo(560, cliffTop(560) + offY + h);
+              for (let bx = 560; bx >= -1980; bx -= 40) g.lineTo(bx, cliffTop(bx) + offY + h);
               g.closePath(); g.fill();
             }
             g.strokeStyle = "rgba(18, 20, 30, 0.55)"; g.lineWidth = 2;
-            for (let fx = -1880; fx < 460; fx += 68) {
+            for (let fx = -1920; fx < 520; fx += 68) {
               const fy = cliffTop(fx);
-              g.beginPath(); g.moveTo(fx, fy + 8); g.lineTo(fx + ((fx % 3) - 1) * 8, fy + 92); g.stroke();
+              g.beginPath(); g.moveTo(fx, fy + 8); g.lineTo(fx + ((fx % 3) - 1) * 8, fy + 106); g.stroke();
             }
             // Overhanging wild pine-grass lip right along top edge
-            for (let gx = -1920; gx < 470; gx += 46) {
+            for (let gx = -1940; gx < 520; gx += 46) {
               g.fillStyle = gx % 92 === 0 ? "#4c7258" : "#355743";
               g.beginPath(); g.ellipse(gx, cliffTop(gx) + 4, 28, 10, 0, 0, Math.PI * 2); g.fill();
             }
@@ -1161,35 +1259,63 @@
             for (let rx = -1068; rx <= -784; rx += 32) g.fillRect(rx, 7304, 5, 10);
           }
           g.restore();
-          // Matte moss/pine tufts across Saltpine Reserve
-          for (let i = 0; i < 120; i++) {
-            const gx = sp.x + Math.floor(hash(i * 37 + x0) * (sp.w - 20));
-            const gy = sp.y + Math.floor(hash(i * 53 + y0) * (sp.h - 20));
-            if (gx < x0 - 10 || gx > x0 + CHUNK + 10 || gy < y0 - 10 || gy > y0 + CHUNK + 10) continue;
-            if (gx > 340 && gy > 5960) continue;
-            g.fillStyle = i % 7 === 0 ? "#4d6b57" : i % 3 === 0 ? "#385449" : "#253a33";
-            g.fillRect(gx, gy, i % 5 === 0 ? 10 : 5, 3);
+          // Organic rock sea stacks emerging cleanly in the ocean surf below South Pine Bluffs
+          if (y0 + CHUNK > 7390 && y0 < 7560 && x0 < 520 && x0 + CHUNK > -1920) {
+            for (const [sx, sy, srx, sry, seed] of [
+              [-1580, 7462, 42, 19, 1.3], [-1180, 7482, 54, 24, 2.7], [-610, 7466, 36, 17, 4.1], [-120, 7478, 52, 23, 5.5], [290, 7468, 34, 16, 6.9],
+            ]) {
+              tracePoly(g, organicEllipsePoly(sx, sy + 2, srx + 12, sry + 8, seed, 0.16, 20));
+              g.fillStyle = "rgba(194,242,238,0.40)"; g.fill();
+              tracePoly(g, organicEllipsePoly(sx, sy, srx, sry, seed, 0.18, 20));
+              g.fillStyle = "#2b3346"; g.fill();
+              tracePoly(g, organicEllipsePoly(sx - 5, sy - 4, srx * 0.62, sry * 0.52, seed + 0.6, 0.18, 16));
+              g.fillStyle = "#5d677e"; g.fill();
+              tracePoly(g, organicEllipsePoly(sx - 8, sy - 6, srx * 0.28, sry * 0.24, seed + 1.2, 0.15, 12));
+              g.fillStyle = "#8792aa"; g.fill();
+            }
+          }
+          // Deterministic world-space moss/pine tufts & cozy stone yard walkways for Saltpine Reserve homes!
+          for (const b of this._saltpineHomes) {
+            if (b.x + b.w + 480 < x0 || b.x - 160 > x0 + CHUNK || b.y + b.h + 140 < y0 || b.y - 60 > y0 + CHUNK) continue;
+            const doorX = b.x + b.w / 2, doorY = b.y + b.h + 6;
+            const roadX = -820;
+            // Warm cream garden patio mat + stepping stones leading toward the avenue
+            g.fillStyle = "rgba(18, 28, 26, 0.35)";
+            g.beginPath(); g.roundRect(doorX - 30, doorY - 4, 60, 22, 6); g.fill();
+            g.fillStyle = "#c9bfa8";
+            g.beginPath(); g.roundRect(doorX - 28, doorY - 6, 56, 20, 6); g.fill();
+            const dir = doorX < roadX ? 1 : -1;
+            const dist = Math.min(360, Math.abs(roadX - doorX) - 48);
+            for (let s = 26; s < dist; s += 32) {
+              const sx = doorX + dir * s, sy = doorY + 18 + Math.sin(s * 0.04) * 5;
+              g.fillStyle = "#9da39a";
+              g.beginPath(); g.ellipse(sx, sy, 10, 6, 0, 0, Math.PI * 2); g.fill();
+              g.fillStyle = "#d9d1be";
+              g.beginPath(); g.ellipse(sx - 1, sy - 1, 7, 4, 0, 0, Math.PI * 2); g.fill();
+            }
+            // Flanking low garden hedges with pastel wildflowers around each home
+            for (const hx of [b.x + 18, b.x + b.w - 70]) {
+              g.fillStyle = "#204036";
+              g.beginPath(); g.roundRect(hx, doorY - 2, 52, 16, 7); g.fill();
+              g.fillStyle = "#3f7556";
+              g.beginPath(); g.roundRect(hx + 2, doorY - 1, 48, 12, 6); g.fill();
+              g.fillStyle = (b.x + hx) % 2 === 0 ? "#ff9eb5" : "#ffd166";
+              g.fillRect(hx + 10, doorY + 2, 4, 4); g.fillRect(hx + 34, doorY + 4, 4, 4);
+            }
+          }
+          for (let gy = Math.floor(Math.max(y0, sp.y + 420) / 84) * 84; gy < Math.min(y0 + CHUNK, 7200); gy += 84) {
+            for (let gx = Math.floor(Math.max(x0, sp.x + 40) / 84) * 84; gx < Math.min(x0 + CHUNK, sp.x + sp.w); gx += 84) {
+              if (gx > 340 && gy > 5960) continue;
+              const hv = hash(gx * 37 + gy * 53);
+              if (hv < 0.35) continue;
+              g.fillStyle = hv > 0.88 ? "#d4ee9188" : hv > 0.72 ? "#4d6b57" : hv > 0.52 ? "#385449" : "#253a33";
+              g.fillRect(gx + Math.floor(hv * 30), gy + Math.floor((hv * 17 % 1) * 28), hv > 0.72 ? 10 : 5, 3);
+            }
           }
           g.restore();
         }
-        for (const [idx, isl] of (ISLANDS || [ISLAND]).entries()) {
+        for (const { isl, haloPoly, foamPoly, landPoly } of this._islandCache) {
           if (isl.x + isl.w + 130 > x0 && isl.x - 130 < x0 + CHUNK && isl.y + isl.h + 130 > y0 && isl.y - 130 < y0 + CHUNK) {
-            const seed = (idx + 1) * 1.7 + isl.x * 0.001;
-            const isRound = isl.id === "juniper" || isl.id === "needle" || isl.id === "far-lantern";
-            const icx = isl.x + isl.w / 2, icy = isl.y + isl.h / 2;
-            const irx = isl.id === "juniper" ? 660 : Math.max(isl.w, isl.h) * 0.52;
-            const iry = isl.id === "juniper" ? 600 : Math.max(isl.w, isl.h) * 0.49;
-            const haloPoly = isl.id === "driftwood"
-              ? terrain.driftwoodHalo
-              : isRound
-                ? organicEllipsePoly(icx, icy, irx + 30, iry + 30, seed, 0.04, 48)
-                : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 30, 30);
-            const foamPoly = isl.id === "driftwood"
-              ? terrain.driftwoodFoam
-              : isRound
-                ? organicEllipsePoly(icx, icy, irx + 14, iry + 14, seed, 0.04, 48)
-                : organicIslandPoly(isl.x, isl.y, isl.w, isl.h, seed, 16, 26);
-            const landPoly = terrain.islandShapes.get(isl.id).points;
             if (isl.id === "driftwood") {
               // Sunny organic sandy lagoon island joining Saltpine Reserve seamlessly (ZERO gap, ZERO interior border!)
               const traceDwOcean = (ctx, polyPts) => {
@@ -1206,35 +1332,74 @@
               traceDwOcean(g, foamPoly); g.strokeStyle = "#c2f2ee"; g.lineWidth = 22; g.stroke();
               tracePoly(g, landPoly); g.fillStyle = "#e0b878"; g.fill();
               g.save(); g.clip();
-              // Smooth seamless pine -> olive -> dune -> sand border transition (ZERO drawn line!)
-              const dGrad = g.createLinearGradient(250, 0, 790, 0);
+              // Smooth continuous pine -> olive -> dune -> sand gradient (zero scalloped blobs!)
+              const dGrad = g.createLinearGradient(180, 0, 860, 0);
               dGrad.addColorStop(0, "#2f473f");
-              dGrad.addColorStop(0.28, "#4c6345");
-              dGrad.addColorStop(0.55, "#87905a");
-              dGrad.addColorStop(0.8, "#c9ad72");
+              dGrad.addColorStop(0.24, "#405944");
+              dGrad.addColorStop(0.5, "#748255");
+              dGrad.addColorStop(0.76, "#c2a86e");
               dGrad.addColorStop(1, "rgba(224, 184, 120, 0)");
               g.fillStyle = dGrad;
-              g.fillRect(180, 5980, 640, 1550);
-              const borderCols = ["#2f473f", "#4c6345", "#768254", "#ab9763", "#c9ad72"];
-              for (let i = 0; i < 190; i++) {
-                const bx = 180 + hash(i * 41 + 19) * 560;
-                const by = 6020 + hash(i * 67 + 23) * 1460;
-                if (bx < x0 - 95 || bx > x0 + CHUNK + 95 || by < y0 - 95 || by > y0 + CHUNK + 95) continue;
-                const t = Math.max(0, Math.min(1, (bx - 210) / 490 + (hash(i * 13) - 0.5) * 0.3));
-                const band = Math.min(borderCols.length - 1, Math.floor(t * borderCols.length));
-                const rx = 28 + hash(i * 29 + 7) * 56;
-                const ry = 18 + hash(i * 53 + 11) * 34;
-                g.fillStyle = borderCols[band];
-                g.globalAlpha = band === 0 ? 0.58 : 0.45;
-                g.beginPath(); g.ellipse(bx, by, rx, ry, (hash(i * 17) - 0.5) * 0.6, 0, Math.PI * 2); g.fill();
+              g.fillRect(160, 5980, 720, 1580);
+              for (let by = Math.floor(Math.max(y0, 6020) / 52) * 52; by < Math.min(y0 + CHUNK, 7480); by += 52) {
+                for (let bx = Math.floor(Math.max(x0, 220) / 52) * 52; bx < Math.min(x0 + CHUNK, 760); bx += 52) {
+                  const hv = hash(bx * 41 + by * 67);
+                  if (hv < 0.42) continue;
+                  const t = (bx - 220) / 540;
+                  g.fillStyle = t < 0.45 ? "#385242" : t < 0.72 ? "#7f8c58" : "#d1b379";
+                  g.fillRect(bx + Math.floor(hv * 22), by + Math.floor((hv * 13 % 1) * 20), 6, 3);
+                }
               }
-              g.globalAlpha = 1;
               for (let i = 0; i < 420; i++) {
                 const sx = isl.x + 12 + Math.floor(hash(i * 19 + isl.x) * (isl.w - 24));
                 const sy = isl.y + 12 + Math.floor(hash(i * 31 + isl.y) * (isl.h - 24));
                 if (sx < 400 && hash(i * 11) > 0.35) continue;
                 g.fillStyle = i % 9 === 0 ? "#fff4dc" : i % 5 === 0 ? "#f2cfa0" : "#c79a5e";
                 g.fillRect(sx, sy, i % 5 === 0 ? 10 : 4, 2);
+              }
+              // Gentle wind-swept sand dune contour ripples across Driftwood Cove!
+              g.strokeStyle = "rgba(186, 142, 82, 0.28)"; g.lineWidth = 2.5;
+              for (let dy = Math.floor(Math.max(y0, 6080) / 96) * 96; dy < Math.min(y0 + CHUNK, 7480); dy += 96) {
+                for (let dx = Math.floor(Math.max(x0, 740) / 190) * 190; dx < Math.min(x0 + CHUNK, 3440); dx += 190) {
+                  const rx = dx + (hash(dx * 7 + dy) * 50);
+                  g.beginPath(); g.moveTo(rx, dy); g.quadraticCurveTo(rx + 42, dy - 7, rx + 88, dy + 2); g.stroke();
+                }
+              }
+              // Striped beach umbrellas, woven towels, driftwood logs, seashells & dune sea-grass tufts!
+              const beachProps = [
+                [840, 7115, "#ff789a", "#fff3dc"], [1075, 7140, "#4ebdc4", "#fff3dc"],
+                [1465, 7150, "#ffd166", "#fff3dc"], [1920, 7130, "#ff9166", "#fff3dc"],
+                [2190, 6580, "#5ce1d6", "#fff3dc"], [2380, 7090, "#ff85bc", "#fff3dc"],
+                [2820, 6660, "#ffd166", "#fff3dc"], [3180, 6620, "#68c7b8", "#fff3dc"],
+                [900, 6360, "#ff97c2", "#fff3dc"], [1920, 6340, "#79d8f0", "#fff3dc"],
+              ];
+              for (const [ux, uy, c1, c2] of beachProps) {
+                if (ux + 50 < x0 || ux - 50 > x0 + CHUNK || uy + 50 < y0 || uy - 50 > y0 + CHUNK) continue;
+                // Woven beach towel beside umbrella
+                g.fillStyle = c1; g.fillRect(ux - 26, uy + 4, 22, 12);
+                g.fillStyle = c2; g.fillRect(ux - 26, uy + 8, 22, 3);
+                // Umbrella shadow & 6-wedge striped canopy
+                g.fillStyle = "rgba(92, 62, 32, 0.34)";
+                g.beginPath(); g.ellipse(ux + 7, uy + 9, 20, 14, 0, 0, Math.PI * 2); g.fill();
+                for (let s = 0; s < 6; s++) {
+                  g.fillStyle = s % 2 === 0 ? c1 : c2;
+                  g.beginPath(); g.moveTo(ux, uy); g.arc(ux, uy, 20, (s / 6) * Math.PI * 2, ((s + 1) / 6) * Math.PI * 2); g.closePath(); g.fill();
+                }
+                g.fillStyle = "#593e2e"; g.beginPath(); g.arc(ux, uy, 2.5, 0, Math.PI * 2); g.fill();
+              }
+              // Sun-bleached driftwood logs & sea-grass tufts near dunes
+              for (const [lx, ly, ang] of [[780, 6190, 0.3], [1660, 6180, -0.2], [2580, 6200, 0.45], [2200, 7320, -0.35], [1460, 7360, 0.15]]) {
+                if (lx + 40 < x0 || lx - 40 > x0 + CHUNK || ly + 30 < y0 || ly - 30 > y0 + CHUNK) continue;
+                g.save(); g.translate(lx, ly); g.rotate(ang);
+                g.fillStyle = "rgba(70,48,26,0.28)"; g.fillRect(-18, 2, 36, 6);
+                g.fillStyle = "#8c6e58"; g.beginPath(); g.roundRect(-18, -3, 36, 7, 3); g.fill();
+                g.fillStyle = "#c4a892"; g.fillRect(-15, -2, 28, 2);
+                g.restore();
+              }
+              for (const [sx, sy] of [[860, 6250], [1160, 6240], [1780, 6240], [2180, 6250], [2860, 6240], [3260, 6460], [3240, 7040], [720, 7280], [2020, 7300]]) {
+                if (sx + 20 < x0 || sx - 20 > x0 + CHUNK || sy + 20 < y0 || sy - 20 > y0 + CHUNK) continue;
+                g.fillStyle = "#4d7a4f";
+                g.fillRect(sx - 5, sy - 6, 2, 8); g.fillRect(sx, sy - 9, 2, 11); g.fillRect(sx + 5, sy - 5, 2, 7);
               }
               // Unified Driftwood boardwalk pass: outer cream trim first, then inner cedar fill (zero crossing lines!)
               g.save();
@@ -1247,6 +1412,14 @@
               for (const [bw, col] of [[56, "#f7e6c4"], [48, "#a87954"]]) {
                 g.strokeStyle = col; g.lineWidth = bw;
                 for (const pts of dwPaths) { landscape.path(g, pts); g.stroke(); }
+              }
+              // Small timber overlook decks capping the north boardwalk & NE cape trail ends
+              for (const [lx, ly, lw, lh] of [[1300, 6156, 86, 62], [3050, 5820, 88, 66]]) {
+                g.fillStyle = "rgba(10,12,20,0.22)";
+                g.beginPath(); g.roundRect(lx - lw / 2 + 4, ly - lh / 2 + 6, lw, lh, 16); g.fill();
+                g.fillStyle = "#a87954";
+                g.beginPath(); g.roundRect(lx - lw / 2, ly - lh / 2, lw, lh, 16); g.fill();
+                g.strokeStyle = "#f7e6c4"; g.lineWidth = 4; g.stroke();
               }
               g.restore();
               g.fillStyle = "rgba(255,133,188,0.2)";
@@ -1302,33 +1475,39 @@
         }
       }
 
-      // Paved Saltpine Reserve residential avenue + garden roundabout seamlessly blended into Foothills Rd & Driftwood!
+      // Paved Saltpine Reserve residential avenue + garden roundabout (curbs FIRST, asphalt SECOND, dashes THIRD!)
       if (terrain.westTrail && terrain.saltpine && x0 < 620 && x0 + CHUNK > -1060 && y0 < 6920 && y0 + CHUNK > 3040) {
         g.save();
         g.lineCap = "round"; g.lineJoin = "round";
         const asphalt = g.createPattern(this.patterns.asphalt, "repeat") || "#211c30";
         const wt = terrain.westTrail;
         const wtEnd = wt.at(-1);
-        for (const [w, col] of [[78, "#414052"], [70, "#7c7985"], [58, asphalt]]) {
-          landscape.path(g, wt);
-          g.strokeStyle = col; g.lineWidth = w; g.stroke();
+        const pl = terrain.saltpinePlaza;
+        // Pass 1: outer rims & curbs clipped strictly south of Foothills Rd centerline (no arch across T-junction!)
+        g.save();
+        g.beginPath(); g.rect(-1200, 3112, 2200, 4200); g.clip();
+        for (const [w, col] of [[78, "#414052"], [70, "#7c7985"]]) {
+          landscape.path(g, wt); g.strokeStyle = col; g.lineWidth = w; g.stroke();
         }
-        // Smooth curb-free asphalt join disk merging westTrail into Foothills Rd at (-820, 3110)
-        g.fillStyle = asphalt;
-        g.beginPath(); g.arc(wt[0][0], wt[0][1], 36, 0, Math.PI * 2); g.fill();
-        landscape.path(g, wt);
-        g.strokeStyle = "#e2cf8b66"; g.lineWidth = 2.5; g.setLineDash([16, 20]); g.stroke(); g.setLineDash([]);
-        // Re-cover join centerlines cleanly at both Foothills merge and Driftwood transition apron
-        g.fillStyle = asphalt;
-        g.beginPath(); g.arc(wt[0][0], wt[0][1], 28, 0, Math.PI * 2); g.fill();
-        if (terrain.saltpinePlaza) {
-          const pl = terrain.saltpinePlaza;
+        g.restore();
+        if (pl) {
           g.fillStyle = "#414052"; g.beginPath(); g.arc(pl.x, pl.y, pl.r + 10, 0, Math.PI * 2); g.fill();
           g.fillStyle = "#7c7985"; g.beginPath(); g.arc(pl.x, pl.y, pl.r + 6, 0, Math.PI * 2); g.fill();
+        }
+        // Pass 2: seamless asphalt fills covering both road & roundabout mouths cleanly
+        landscape.path(g, wt); g.strokeStyle = asphalt; g.lineWidth = 58; g.stroke();
+        if (pl) { g.fillStyle = asphalt; g.beginPath(); g.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = asphalt;
+        g.beginPath(); g.arc(wt[0][0], wt[0][1], 29, 0, Math.PI * 2); g.fill();
+        // Pass 3: centerline dashes cleanly clipped outside roundabout & Foothills Rd T-junction
+        landscape.path(g, wt);
+        g.strokeStyle = "#e2cf8b66"; g.lineWidth = 2.5; g.setLineDash([16, 20]); g.stroke(); g.setLineDash([]);
+        g.fillStyle = asphalt;
+        g.beginPath(); g.arc(wt[0][0], wt[0][1], 28, 0, Math.PI * 2); g.fill();
+        if (pl) {
           g.fillStyle = asphalt; g.beginPath(); g.arc(pl.x, pl.y, pl.r, 0, Math.PI * 2); g.fill();
           g.fillStyle = "#3c5e4b"; g.beginPath(); g.arc(pl.x, pl.y, pl.r * 0.48, 0, Math.PI * 2); g.fill();
           g.strokeStyle = "#d9ba84"; g.lineWidth = 3; g.stroke();
-          // Cozy radial stone pavers around the Saltpine Gazebo garden ring
           g.strokeStyle = "rgba(249,240,219,0.22)"; g.lineWidth = 2;
           g.beginPath(); g.arc(pl.x, pl.y, pl.r * 0.48 - 10, 0, Math.PI * 2); g.stroke();
         }
@@ -1360,13 +1539,18 @@
 
       // Cut roads and paving at the same sampled shoreline in every chunk.
       if (terrain.nearNorthWater(x0 + CHUNK, y0, 70)) {
-        const seaBank = terrain.northBank.filter(([x]) => x <= 13605);
+        // Slice ordered polyline up to the SE headland junction (do NOT filter by x — that skipped the entire east coast!)
+        const seIdx = terrain.northBank.findIndex(([x, y]) => y >= maxShoreY - 2 && x > 13500);
+        const seaBank = seIdx > 0 ? terrain.northBank.slice(0, seIdx + 1) : terrain.northBank;
         g.save();
+        g.save();
+        g.beginPath(); g.rect(-2600, -1000, 17500, maxShoreY - 14 + 1000); g.clip();
         g.beginPath();
         for (const [x, y] of seaBank) g.lineTo(x, y);
         g.lineJoin = "round"; g.lineCap = "round";
         g.strokeStyle = "#746c66"; g.lineWidth = 28; g.stroke();
         g.strokeStyle = "#ccc09e"; g.lineWidth = 12; g.stroke();
+        g.restore();
         tracePoly(g, terrain.northWater.points);
         g.clip();
         const sea = g.createLinearGradient(0, this.W.WORLD.minY, 0, CANAL_Y + 60);
@@ -1375,11 +1559,12 @@
         g.fillRect(x0, y0, CHUNK, CHUNK);
         g.beginPath();
         for (const [x, y] of seaBank) g.lineTo(x, y);
+        g.lineJoin = "round"; g.lineCap = "round";
         g.strokeStyle = "#287187"; g.lineWidth = 96; g.stroke();
         g.strokeStyle = "#4d9da4"; g.lineWidth = 32; g.stroke();
         g.strokeStyle = "#b1dacf"; g.lineWidth = 6; g.stroke();
-        for (let y = y0 + 3; y < y0 + CHUNK; y += 15) {
-          for (let x = x0 + 4; x < x0 + CHUNK; x += 35) {
+        for (let y = Math.floor(y0 / 15) * 15; y < y0 + CHUNK; y += 15) {
+          for (let x = Math.floor(x0 / 35) * 35; x < x0 + CHUNK; x += 35) {
             const value = hash(x * 7 + y * 19);
             g.fillStyle = value > 0.64 ? "#ade7df28" : "#12294a42";
             g.fillRect(x + value * 9, y + value * 9, 5 + value * 13, 2);
@@ -1401,13 +1586,12 @@
           g.fillStyle = "#2f3348"; g.fillRect(px - 10, eb.y + eb.h - 2, 20, 28);
           g.fillStyle = "rgba(177,218,207,0.35)"; g.fillRect(px - 14, eb.y + eb.h + 22, 28, 4);
         }
-        // Asphalt deck continuing OVERPASS HWY seamlessly across QUAY LINK (x=13340..13456)
+        // Asphalt deck continuing OVERPASS HWY seamlessly east of QUAY LINK using the matching asphalt pattern!
+        const bridgeAsphalt = g.createPattern(this.patterns.asphalt, "repeat") || "#211c30";
         const curbStart = eb.x + 58;
-        g.fillStyle = "#1f1d2e";
-        g.fillRect(eb.x, eb.y, eb.w, eb.h);
-        g.fillStyle = "#2a273c";
-        g.fillRect(eb.x, eb.y + 8, eb.w, eb.h - 16);
-        // Side concrete curbs & steel guardrails start cleanly at the east edge of QUAY LINK
+        g.fillStyle = bridgeAsphalt;
+        g.fillRect(curbStart, eb.y, eb.w - 58, eb.h);
+        // Side concrete curbs & steel guardrails start flush at the east edge of QUAY LINK
         g.fillStyle = "#524c6b";
         g.fillRect(curbStart, eb.y - 8, eb.w - 58, 12);
         g.fillRect(curbStart, eb.y + eb.h - 4, eb.w - 58, 12);
@@ -1443,9 +1627,10 @@
       }
       g.restore();
 
-      // Enforce LRU cache cap for bounded memory
+      // Enforce LRU cache cap and immediately release evicted canvas GPU backing stores!
       if (this.groundChunks.size >= this.chunkLimit) {
         const oldestKey = this.groundChunks.keys().next().value;
+        freeCanvas(this.groundChunks.get(oldestKey));
         this.groundChunks.delete(oldestKey);
       }
       this.groundChunks.set(key, c);
@@ -1461,15 +1646,27 @@
       }
       const sprite = CityArt.building(b);
       sprite.bytes = sprite.canvas.width * sprite.canvas.height * 4;
-      const limit = 24 * 1024 * 1024;
-      while (this.buildingSprites.size && this.buildingBytes + sprite.bytes > limit) {
-        const [key, old] = this.buildingSprites.entries().next().value;
-        this.buildingBytes -= old.bytes;
-        this.buildingSprites.delete(key);
-      }
+      const limit = (this.eco ? 6 : 18) * 1024 * 1024;
       this.buildingBytes += sprite.bytes;
       this.buildingSprites.set(b, sprite);
+      this._trimBuildings(limit);
       return sprite;
+    }
+
+    getMemoryStats() {
+      let chunkBytes = 0;
+      for (const c of this.groundChunks.values()) chunkBytes += c.width * c.height * 4;
+      const cBytes = (c) => c ? c.width * c.height * 4 : 0;
+      const effectBytes = cBytes(this.postOverlay) + cBytes(this.vignette) + cBytes(this.dofMask)
+        + cBytes(this.bloomA) + cBytes(this.bloomB) + cBytes(this.dofTop) + cBytes(this.dofBot) + cBytes(this.dofRaw);
+      return {
+        eco: this.eco,
+        chunks: this.groundChunks.size,
+        chunkMB: +(chunkBytes / 1048576).toFixed(2),
+        buildings: this.buildingSprites.size,
+        buildingMB: +(this.buildingBytes / 1048576).toFixed(2),
+        effectMB: +(effectBytes / 1048576).toFixed(2),
+      };
     }
   }
 

@@ -75,9 +75,10 @@ window.expandPirateCity = function expandPirateCity(world) {
   }
 
   function promenade(x, y, length, color, treeKind) {
-    for (let dx = 0; dx <= length; dx += 128) {
+    const kinds = Array.isArray(treeKind) ? treeKind : [treeKind];
+    for (let dx = 0, idx = 0; dx <= length; dx += 128, idx++) {
       LAMPS.push({ x: x + dx, y, c: color });
-      TREES.push({ x: x + dx + 53, y: y + 22, r: 19 + (dx % 3) * 3, kind: treeKind });
+      TREES.push({ x: x + dx + 53, y: y + 22, r: 19 + (dx % 3) * 3, kind: kinds[idx % kinds.length] });
       if (dx % 256 === 0) BENCHES.push({ x: x + dx + 26, y: y + 48, orient: "h" });
     }
     STRING_LIGHTS.push({ x1: x, y1: y - 28, x2: x + length, y2: y - 28, c: color });
@@ -335,8 +336,8 @@ window.expandPirateCity = function expandPirateCity(world) {
   ISLANDS.push({ id: "driftwood", name: "Driftwood Cove", x: 280, y: 5600, w: 3260, h: 1940, bridgeX: 0, bridgeW: 0, theme: "beach" });
   const driftwoodArea = district("driftwood", "Driftwood Cove", 280, 5600, 3260, 1940, cove, "#d9b073", "beach");
   driftwoodArea.theme = "beach";
-  promenade(440, 7250, 2320, "#ffd166", "gold");
-  promenade(440, 6260, 2240, "#ff97c2", "sakura");
+  promenade(440, 7250, 2320, "#ffd166", ["palm", "palm", "teal", "palm", "gold"]);
+  promenade(440, 6260, 2240, "#ff97c2", ["palm", "sakura", "palm", "teal"]);
   const surfShack = building(490, 6460, 290, 146, "bodega", "#ff85bc", "SURF SHOP", 52);
   const tideCafe = building(970, 6440, 280, 152, "ramen", "#79d8f0", "TIDE CAFE", 54);
   const shellArcade = building(1490, 6460, 330, 164, "arcade", "#ffd166", "SHELL ARCADE", 62);
@@ -345,8 +346,8 @@ window.expandPirateCity = function expandPirateCity(world) {
   building(2420, 6420, 280, 148, "bodega", "#5ce1d6", "SUNSET DECK", 54);
   building(2790, 6960, 290, 146, "ramen", "#ffd166", "CORAL GRILL", 52);
   for (const [tx, ty, r, kind] of [
-    [2320, 6260, 26, "gold"], [2790, 6220, 26, "sakura"], [2960, 5860, 24, "gold"],
-    [3250, 6240, 26, "pine"], [3270, 6820, 25, "sakura"], [2520, 7180, 25, "gold"],
+    [2320, 6260, 26, "palm"], [2790, 6220, 26, "palm"], [2960, 5860, 24, "palm"],
+    [3250, 6240, 26, "teal"], [3270, 6820, 25, "palm"], [2520, 7180, 25, "gold"],
   ]) TREES.push({ x: tx, y: ty, r, kind });
   LAMPS.push(
     { x: 2660, y: 6790, c: "#ffd166" }, { x: 3040, y: 6580, c: "#5ce1d6" },

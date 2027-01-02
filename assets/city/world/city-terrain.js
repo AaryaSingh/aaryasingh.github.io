@@ -17,7 +17,7 @@ window.createCityTerrain = function createCityTerrain({
     [12900, 496], [13300, 552], [13560, 751], [13695, 1055], [13715, 1380],
     [13810, 1650], [13990, 1890], [14035, 2140], [13960, 2390], [13840, 2680],
     [13730, 3040], [13835, 3360], [13935, 3630], [13800, 3920], [13670, 4120],
-    [13615, 4270], [13595, canalY + SHORE_EXTEND], [right, canalY + SHORE_EXTEND],
+    [13615, 4270], [13602, 4308], [13630, canalY + SHORE_EXTEND], [13740, canalY + SHORE_EXTEND], [right, canalY + SHORE_EXTEND],
   ]);
   const quayAnchors = [...bridges, ...piers].map(({ x, w }) => [x - 64, x + w + 64]);
   const maxShoreY = canalY + SHORE_EXTEND;
@@ -208,7 +208,7 @@ window.createCityTerrain = function createCityTerrain({
   function constrainLand(entity, radius) {
     entity.x = Math.max(entity.x, mountainFaceX(entity.y) + radius);
     const onEastBridge = entity.x >= EAST_BRIDGE.x - radius &&
-      entity.y >= EAST_BRIDGE.y + 6 && entity.y <= EAST_BRIDGE.y + EAST_BRIDGE.h - 6;
+      entity.y >= EAST_BRIDGE.y && entity.y <= EAST_BRIDGE.y + EAST_BRIDGE.h;
     if (onEastBridge) {
       entity.x = Math.min(entity.x, EAST_BRIDGE.barrierX - radius);
       entity.y = Math.max(EAST_BRIDGE.y + 6 + radius, Math.min(entity.y, EAST_BRIDGE.y + EAST_BRIDGE.h - 6 - radius));
@@ -216,10 +216,17 @@ window.createCityTerrain = function createCityTerrain({
       nudge(entity, northWater, radius + 1, false);
     }
     if (entity.flying) return;
-    if (inBounds(entity.x, entity.y, lakeWater, radius) && !rectContains(lakeBridge, entity.x, entity.y, radius * 0.5)) {
-      if (inBounds(entity.x, entity.y, lakeIslet, 36) &&
-          (contains(lakeIslet, entity.x, entity.y) || edgeAt(lakeIslet, entity.x, entity.y).distance < 36)) {
+    if (inBounds(entity.x, entity.y, lakeWater, radius) && !rectContains(lakeBridge, entity.x, entity.y, 0)) {
+      const onBridgeX = entity.x >= lakeBridge.x - radius && entity.x <= lakeBridge.x + lakeBridge.w + radius;
+      const inLake = contains(lakeWater, entity.x, entity.y);
+      const nearBridgeRail = inLake && onBridgeX && entity.y >= lakeBridge.y - 18 && entity.y <= lakeBridge.y + lakeBridge.h + 18;
+      const inIslet = inBounds(entity.x, entity.y, lakeIslet, radius) && contains(lakeIslet, entity.x, entity.y);
+      if (inIslet) {
         nudge(entity, lakeIslet, radius, true);
+      } else if (nearBridgeRail) {
+        // Clamp cleanly onto the Mirror Lake footbridge guardrails instead of teleporting across the lake or onto the islet!
+        entity.x = Math.max(lakeBridge.x + radius, Math.min(lakeBridge.x + lakeBridge.w - radius, entity.x));
+        entity.y = Math.max(lakeBridge.y + radius, Math.min(lakeBridge.y + lakeBridge.h - radius, entity.y));
       } else {
         nudge(entity, lakeWater, radius, false);
       }
@@ -230,7 +237,11 @@ window.createCityTerrain = function createCityTerrain({
     if (entity.y + radius < maxShoreY - deepestCove) return;
     const shore = southShoreY(entity.x);
     if (entity.y + radius < shore) return;
-    const deck = decks.find((pad) => rectContains(pad, entity.x, entity.y, radius * 0.55));
+    // Match bridges/piers strictly across their mouth width so brushing outside rails stays smoothly on shore/island!
+    const deck = decks.find((pad) =>
+      entity.x >= pad.x - 1 && entity.x <= pad.x + pad.w + 1 &&
+      entity.y >= pad.y - 2 && entity.y <= pad.y + pad.h + 40
+    );
     if (deck) {
       entity.x = Math.max(deck.x + radius, Math.min(entity.x, deck.x + deck.w - radius));
       if (!landShapes.some((land) => contains(land, entity.x, entity.y))) {
@@ -246,10 +257,10 @@ window.createCityTerrain = function createCityTerrain({
       const testX = edge.x + edge.dx * radius, testY = edge.y + edge.dy * radius;
       const isWest = land === westIsthmus;
       const insideAnyOther = landShapes.some((other) => other !== land && contains(other, entity.x, entity.y));
-      const northThroat = isWest && entity.y < southShoreY(entity.x) + 24;
+      const northThroat = isWest && entity.y < southShoreY(entity.x);
       if (insideAnyOther || northThroat) continue;
       if (!edge.inside || edge.distance < radius) {
-        if (isWest && edge.y <= southShoreY(edge.x) + 8) continue;
+        if (isWest && entity.y <= southShoreY(entity.x) + 8 && edge.y <= southShoreY(edge.x) + 8) continue;
         if (landShapes.some((other) => other !== land && contains(other, testX, testY))) continue;
         entity.x = testX;
         entity.y = testY;
@@ -262,7 +273,8 @@ window.createCityTerrain = function createCityTerrain({
 
   function resolveBoat(boat, radius = 24) {
     boat.x = Math.max(world.minX + 36, Math.min(world.w - 36, boat.x));
-    boat.y = Math.max(southShoreY(boat.x) + radius, Math.min(world.h - 36, boat.y));
+    const shoreMinY = boat.x <= 13580 ? southShoreY(boat.x) + radius : maxShoreY + radius;
+    boat.y = Math.max(shoreMinY, Math.min(world.h - 36, boat.y));
     let hit = false;
     for (const land of boatObstacles) {
       if (inBounds(boat.x, boat.y, land, radius) && nudge(boat, land, radius, false)) hit = true;

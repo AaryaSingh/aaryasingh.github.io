@@ -11,13 +11,25 @@ window.createCityTasks = function createCityTasks({ playFx, onClose }) {
 
   let active = null;
   let raf = 0;
+  let pendingTimers = [];
+
+  function schedule(fn, ms) {
+    const id = setTimeout(() => {
+      pendingTimers = pendingTimers.filter((t) => t !== id);
+      if (active && dialog.open) fn();
+    }, ms);
+    pendingTimers.push(id);
+  }
 
   function stopAnim() {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    for (const id of pendingTimers) clearTimeout(id);
+    pendingTimers = [];
   }
 
   function finish(result) {
-    const solve = active?.onSolve;
+    if (!active) return;
+    const solve = active.onSolve;
     stopAnim();
     active = null;
     if (dialog.open) dialog.close();
@@ -50,6 +62,7 @@ window.createCityTasks = function createCityTasks({ playFx, onClose }) {
   // 1. Tactile 4-digit keypad (Ticket Hall Breaker, etc.)
   function openKeypad({ title, subtitle, code, onSolve }) {
     let entry = "";
+    let solved = false;
     openShell(title, subtitle, { kind: "keypad", code, onSolve });
 
     const readout = el("div", "task-readout");
@@ -59,10 +72,12 @@ window.createCityTasks = function createCityTasks({ playFx, onClose }) {
       readout.textContent = Array.from({ length: code.length }, (_, i) => entry[i] ?? "_").join(" ");
     }
     function submit() {
+      if (solved || !active) return;
       if (entry === code) {
+        solved = true;
         playFx?.("poweron");
         setFeedback("Code accepted. Relay feed unlocking.", "ok");
-        setTimeout(() => finish(entry), 280);
+        schedule(() => finish(entry), 280);
       } else {
         playFx?.("jam");
         setFeedback("Rejected. Check Railbird's receipt code and try again.", "warn");
@@ -71,13 +86,14 @@ window.createCityTasks = function createCityTasks({ playFx, onClose }) {
       }
     }
     function press(key) {
+      if (solved || !active) return;
       if (key === "CLR") { entry = ""; playFx?.("toggle"); renderReadout(); return; }
       if (key === "OK") { submit(); return; }
       if (entry.length >= code.length) return;
       entry += key;
       playFx?.("toggle");
       renderReadout();
-      if (entry.length === code.length) setTimeout(submit, 140);
+      if (entry.length === code.length) schedule(submit, 140);
     }
     active.handleKey = (k) => {
       if (/^[0-9]$/.test(k)) press(k);

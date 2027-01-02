@@ -31,12 +31,13 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
     status.textContent = traceMode ? "Catch 3 cyan tapes marked with a diamond. Avoid static." : "Catch tapes. Avoid static.";
     score.textContent = "0";
     best.textContent = String(getBest());
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     start.focus();
     draw();
   }
 
   function begin() {
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
     run = { time: 0, next: 0.4, lane: 1, x: laneX[1], score: 0, combo: 0, lives: 3,
       row: 0, flash: 0, objects: [], traceTapes: 0, ended: false };
     start.hidden = true;
@@ -52,7 +53,9 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
   }
 
   function finish() {
+    if (!run || run.ended) return;
     run.ended = true;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
     if (!traceMode && run.score > getBest()) {
       saveBest(run.score);
       best.textContent = String(run.score);

@@ -153,7 +153,9 @@
     return out;
   }
   function advanceQuest(q, fxX, fxY, skipDialogue = false) {
+    if (!q || state.quests[q.stem] === "powered") return;
     const curIdx = state.questProgress[q.stem] || 0;
+    if (curIdx >= q.steps.length - 1) return;
     const doneStep = q.steps[curIdx];
     const nextIdx = Math.min(q.steps.length - 1, curIdx + 1);
     state.questProgress[q.stem] = nextIdx;
@@ -220,99 +222,6 @@
     return d ? d.booth : TOWER;
   }
 
-  const PROLOGUE_BEATS = [
-    {
-      stamp: "PROLOGUE · 23:55 · 00.00 FM SPIRE",
-      speaker: "DJ STATIC", portrait: "dj", fx: null,
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 90 }),
-      text: "Mic check, rook! Look out over Pirate Radio City—six districts, six relays, one big glowing Spire tying the whole skyline together.",
-    },
-    {
-      stamp: "23:56 · SUBWAY GRATE (NW)",
-      speaker: "CONDUCTOR M.", portrait: "crew", fx: null,
-      cam: () => ({ x: relayBooth("drums").x, y: relayBooth("drums").y }),
-      text: "Down in the tunnels, Relay 01 drives the midnight drums off the third rail. Trains keep time so the whole block stays awake.",
-    },
-    {
-      stamp: "23:57 · BRASS BELL ISLE",
-      speaker: "HORNBLOWER", portrait: "hornblower", fx: null,
-      cam: () => ({ x: relayBooth("brass").x, y: relayBooth("brass").y }),
-      text: "And out across Grand Harbor, our golden Valve Bell carries the brass anthem clear past the lighthouse! Nothing can hush this bay!",
-    },
-    {
-      stamp: "23:58 · COPPER NIGHT MARKET",
-      speaker: "DJ STATIC", portrait: "dj", fx: null,
-      cam: () => ({ x: 10200, y: 2850 }),
-      text: "Every night at midnight, all six relays lock into 00.00 FM—drums, chords, brass, bass, arp, and lead hitting as one giant song.",
-    },
-    {
-      stamp: "23:59 · SIGNAL INTERRUPTED",
-      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", ripple: "#ffbd59", shake: 0.9,
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 20 }),
-      text: "Attention, unauthorized listeners. By Dead Air Bureau Statute 00-Q, Quiet Hours commence immediately. Cut all six relays to approved hold music.",
-    },
-    {
-      stamp: "00:00",
-      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", cutoffStem: "drums", ripple: "#ff765c", sparks: "#ff765c", shake: 0.65,
-      cam: () => ({ x: relayBooth("drums").x, y: relayBooth("drums").y }),
-      text: "Subway master feed: SEALED. No trains, no kicks, no rhythmic tapping on the platform. Enjoy certified silence.",
-    },
-    {
-      stamp: "00:00",
-      speaker: "CLERK VALE", portrait: "vale", fx: "jam", cutoffStem: "chords", ripple: "#ffbd59", sparks: "#ff85bc", shake: 0.55,
-      cam: () => ({ x: relayBooth("chords").x, y: relayBooth("chords").y }),
-      text: "Wash & Spin's Vintage Tube? Confiscated straight into my sedan! Ugh, I'm already missing lunch over Form 404.",
-    },
-    {
-      stamp: "00:01",
-      speaker: "SIREN-4", portrait: "siren", fx: "jam", cutoffStem: "brass", ripple: "#8ec5ff", sparks: "#ffd166", shake: 0.7,
-      cam: () => ({ x: relayBooth("brass").x, y: relayBooth("brass").y }),
-      text: "HARBOR SWEEP COMPLETE. Valve Bell impounded under Ordinance 88. Brass Bell Isle designated a zero-decibel zone.",
-    },
-    {
-      stamp: "00:01",
-      speaker: "CLERK VALE", portrait: "vale", fx: "jam", cutoffStem: "bass", ripple: "#ffbd59", sparks: "#f5b17c", shake: 0.55,
-      cam: () => ({ x: relayBooth("bass").x, y: relayBooth("bass").y }),
-      text: "Overpass Diner's Sub-Amp Coil is logged on my Bureau manifest. Low end is officially above the municipal rumble limit!",
-    },
-    {
-      stamp: "00:01",
-      speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", cutoffStem: "arp", ripple: "#ff765c", sparks: "#91e9ed", shake: 0.6,
-      cam: () => ({ x: relayBooth("arp").x, y: relayBooth("arp").y }),
-      text: "Sky Arcade relay: locked behind a rotating cipher. No rapid-fire arpeggios or high scores during Quiet Hours.",
-    },
-    {
-      stamp: "00:02",
-      speaker: "CLERK VALE", portrait: "vale", fx: "jam", cutoffStem: "lead", ripple: "#ffbd59", sparks: "#91adff", shake: 0.55,
-      cam: () => ({ x: relayBooth("lead").x, y: relayBooth("lead").y }),
-      text: "One Quiet Hours poster slapped over Clocktower Vinyl, and the lead relay drops flat to dead air. File your complaint in triplicate.",
-    },
-    {
-      stamp: "00:02 · BUREAU PATROLS ACTIVE",
-      speaker: "DJ STATIC", portrait: "dj", fx: null,
-      cam: () => ({ x: 4600, y: 2800 }),
-      text: "Heads up! Bureau cars and boats now sweep 360° radar pings across the streets and harbor. Honk [H] to lure 'em—three arrests lands you in the Anechoic Chamber!",
-    },
-    {
-      stamp: "00:02 · SIX CREWS WAITING",
-      speaker: "DJ STATIC", portrait: "dj", fx: "toggle",
-      cam: () => ({ x: relayBooth("chords").x, y: relayBooth("chords").y }),
-      text: "Hold music?! Nobody puts this town in beige! Talk to each relay crew, beat Vale and Siren-4 at their own game, and dig up the Bureau's real files!",
-    },
-    {
-      stamp: "00:03 · 00.00 FM SPIRE",
-      speaker: "INSPECTOR MUTE", portrait: "mute", fx: null,
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 40 }),
-      text: "Six silent towers. Zero listeners. Surely one tiny pair of headphones cannot disrupt municipal calm.",
-    },
-    {
-      stamp: "00:03 · YOUR DIAL NOW",
-      speaker: "DJ STATIC", portrait: "dj", fx: "unlock", ripple: "#ff85bc", sparks: "#ff85bc",
-      cam: () => ({ x: SPAWN.x, y: SPAWN.y - 30 }),
-      text: "Your turn, rook! Start at Subway Grate northwest of the plaza—or open the Atlas [M] and pick any relay. Let's blow the Bureau right off this map!",
-    },
-  ];
-
   function broadcastReport() {
     if (!state.evidenceAired) return "This is 00.00 FM. All six stations are live. Each crew has its own frequency again.";
     if (state.evidence["lead-master-recording"]) {
@@ -321,73 +230,9 @@
     return "Needle Island recorded the shutdown order. The harbor ledger shows where the Bureau sent the limiters. Every station has a copy.";
   }
 
-  const FINALE_BEATS = [
-    {
-      stamp: "00:00 · ALL SIX RELAYS LIVE", speaker: "DJ STATIC", portrait: "dj", fx: "unlock", ripple: "#d4ee91",
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 70 }),
-      text: "You're through. Keep those six relays linked. We have one shot before Mute reaches the manual switch.",
-    },
-    {
-      stamp: "00:00 · THE CITY HEARS IT", speaker: "DJ STATIC", portrait: "dj",
-      cam: () => ({ x: TOWER.x - 70, y: TOWER.y + 45 }),
-      text: broadcastReport,
-    },
-    {
-      stamp: "00:00 · MANUAL OVERRIDE", speaker: "INSPECTOR MUTE", portrait: "mute", fx: "jam", ripple: "#ffbd59",
-      cam: () => ({ x: TOWER.x + 35, y: TOWER.y + 18 }),
-      text: "The annex is offline. I can still pull every relay through this limiter. Hold the line, Vale.",
-    },
-    {
-      stamp: "00:00 · SIGNAL OVERLOAD", speaker: "CLERK VALE", portrait: "vale", fx: "horn", shake: 0.75,
-      cam: () => ({ x: TOWER.x, y: TOWER.y + 100 }),
-      text: "Inspector, the needle's already past red. Let go of the switch.",
-    },
-    {
-      stamp: "00:00 · BROADCAST", speaker: "DJ STATIC", portrait: "dj", fx: "explode",
-      cam: () => ({ x: inspectorAtSpire.x, y: TOWER.y + 26 }),
-      text: "Open the last channel. Send it!",
-    },
-    {
-      stamp: "00:00 · CHANNEL CLEAR", speaker: "INSPECTOR MUTE", portrait: "mute",
-      cam: () => ({ x: TOWER.x, y: TOWER.y + 40 }),
-      text: "Is this thing still on? Someone tell Vale I found his clipboard.",
-    },
-    {
-      stamp: "00:01 · SUBWAY GRATE", speaker: "CONDUCTOR M.", portrait: "crew", ripple: "#d4ee91",
-      cam: () => relayBooth("drums"),
-      text: "Midnight train's on beat. Commuters tapping shoes. Good run.",
-    },
-    {
-      stamp: "00:01 · 24H LAUNDROMAT", speaker: "TUMBLE", portrait: "crew", ripple: "#ff85bc",
-      cam: () => relayBooth("chords"),
-      text: "Even the bubbles are dancing on beat tonight! Noodles are on me for the DJ—extra soft egg.",
-    },
-    {
-      stamp: "00:01 · BRASS BELL ISLE", speaker: "HORNBLOWER", portrait: "hornblower", fx: "unlock", ripple: "#ffd166",
-      cam: () => relayBooth("brass"),
-      text: "I can hear you from the pier. The bell's ringing again, clear across the harbor.",
-    },
-    {
-      stamp: "00:01 · OVERPASS DINER", speaker: "LATE SHIFT", portrait: "crew", ripple: "#f5b17c",
-      cam: () => relayBooth("bass"),
-      text: "Long-haulers three counties out just called in requesting 00.00 FM. Refills are free till 6 AM.",
-    },
-    {
-      stamp: "00:01 · SKY ARCADE", speaker: "PIX", portrait: "crew", ripple: "#91e9ed",
-      cam: () => relayBooth("arp"),
-      text: "I had to put extra stools by Tape Runner. Nobody wants to go home.",
-    },
-    {
-      stamp: "00:01 · CLOCKTOWER VINYL", speaker: "CLERK 09", portrait: "crew", ripple: "#91adff",
-      cam: () => relayBooth("lead"),
-      text: "People are waiting outside for a copy of the broadcast. I think I'll keep the shop open.",
-    },
-    {
-      stamp: "00:02 · ON AIR", speaker: "DJ STATIC", portrait: "dj", fx: "broadcast", sparks: "#ff85bc", ripple: "#ff85bc",
-      cam: () => ({ x: TOWER.x, y: TOWER.y - 26 }),
-      text: "You're listening to Pirate Radio City. The crews are in the plaza. Come down when you're ready.",
-    },
-  ];
+  const { prologue: PROLOGUE_BEATS, finale: FINALE_BEATS } = window.CityCutscenes.create({
+    relayBooth, TOWER, SPAWN, inspectorAtSpire, broadcastReport,
+  });
 
   function stageFinaleUnits() {
     finaleUnits.length = 0;
@@ -497,7 +342,7 @@
     const label = beat.fx === "explode" ? "SIGNAL BURST · ESC · SKIP" : cutsceneHint(beats);
     const body = typeof beat.text === "function" ? beat.text() : beat.text;
     renderDialogueCard(beat.speaker, body, beat.portrait, true, label);
-    dialogueTimer = 9999;
+    dialogue.holdManual();
   }
 
   function startPrologue() {
@@ -752,8 +597,6 @@
   let clueNoticeTimer;
   let clueHits = [];
   let selectedClueId = "copper-exchange";
-  const dialoguePortraitCtx = $("dialogue-portrait")?.getContext("2d") || null;
-  if (dialoguePortraitCtx) dialoguePortraitCtx.imageSmoothingEnabled = false;
 
   let stemSlotRefs = [];
   let lastSignalText = "";
@@ -761,7 +604,6 @@
   let lastClockChipText = "";
   let fpsFrames = 0, fpsAcc = 0, fpsValue = 60;
   let nearby = null;
-  let dialogueTimer = 0;
   let toastTimer = 0;
   let mapDirty = true, mapX, mapY, mapHeading, lastMapFrame = -Infinity;
   if (state.questProgress.lead >= 3) removeMarketPatrol();
@@ -776,6 +618,13 @@
   let finalePulse = 0;
   let finaleShow = null; // { startTime, dropTime, endTime, dropped }
   let warpBusy = false;
+  let warpTimer = 0;
+  function cancelWarp() {
+    if (warpTimer) { clearTimeout(warpTimer); warpTimer = 0; }
+    warpBusy = false;
+    const flash = $("warp-flash");
+    if (flash) { flash.classList.remove("active"); flash.hidden = true; }
+  }
   let challenge = null;
   let previousBoat = null;
   let previousCar = null;
@@ -824,9 +673,10 @@
   });
 
   function resize() {
-    const capDpr = state.eco ? 1 : 1.75;
+    const rawW = window.innerWidth, rawH = window.innerHeight;
+    const capDpr = state.eco ? 1 : (rawW * rawH > 1920 * 1200 ? 1.5 : 1.75);
     dpr = Math.min(window.devicePixelRatio || 1, capDpr);
-    vw = window.innerWidth; vh = window.innerHeight;
+    vw = rawW; vh = rawH;
     gfx.fitGroundCache(vw / WIDEST_ZOOM + 2 * MARGIN_X, vh / WIDEST_ZOOM + 2 * MARGIN_Y);
     canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
     canvas.style.width = vw + "px"; canvas.style.height = vh + "px";
@@ -1048,113 +898,30 @@
       done();
     }
   }
-  function portraitIdFor(speaker) {
-    const s = String(speaker || "").toUpperCase();
-    if (s.includes("VALE")) return "vale";
-    if (s.includes("SIREN")) return "siren";
-    if (s.includes("MUTE")) return "mute";
-    if (s.includes("STATIC")) return "dj";
-    if (s.includes("HORNBLOWER")) return "hornblower";
-    if (s.includes("FIZZ")) return "fizz";
-    if (s.includes("SCOOBERT")) return "scoobert";
-    if (NPCS.some((npc) => npc.name.toUpperCase() === s)) return "crew";
-    if (s.includes("ARCHIVE") || s.includes("WORKROOM") || s.includes("DISPATCH") || s.includes("EXCHANGE") || s.includes("LEDGER") || s.includes("GROOVE") || s.includes("PRESS") || s.includes("ARCADE") || s.includes("WHARF") || s.includes("STAGE") || s.includes("ARCH") || s.includes("GATE") || s.includes("BEACON") || s.includes("STEPS") || s.includes("GLASSHOUSE") || s.includes("GARDEN") || s.includes("COURT") || s.includes("LOOKOUT")) return "archive";
-    return "crew";
-  }
-  function dialogueMeta(speaker, pid) {
-    const s = String(speaker || "").toUpperCase();
-    if (pid === "mute")       return { color: "#e2e6f0", role: "INSPECTOR · BUREAU HQ" };
-    if (pid === "vale")       return { color: "#ffbd59", role: "ENFORCEMENT · BUREAU" };
-    if (pid === "siren")      return { color: "#8ec5ff", role: "HARBOR SWEEP · BUREAU" };
-    if (pid === "dj")         return { color: "#ff85bc", role: "00.00 FM · HOST" };
-    if (pid === "hornblower") return { color: "#ffd166", role: "BELL ISLE · KEEPER" };
-    if (pid === "fizz")       return { color: "#5ce1d6", role: "DRIFTWOOD · CAPTAIN" };
-    if (pid === "scoobert")   return { color: "#f5b17c", role: "PLAZA · MASCOT" };
-    if (pid === "archive")    return { color: "#81ded8", role: "FIELD ARCHIVE" };
-    const npc = NPCS.find((n) => n.name.toUpperCase() === s);
-    return { color: npc?.color || "#8ee6a8", role: "CITY SIGNAL" };
-  }
-  let dialogueQueue = [];
-  let dialogueIdx = 0;
-  let dialogueOnDone = null;
-  let dialogueManual = false;
-  function setDialogueHint(text) {
-    const hint = document.querySelector(".dialogue-hint");
-    if (hint) hint.textContent = text;
-  }
-  function renderDialogueCard(speaker, text, explicitPortrait, manual, hintText) {
-    dialogueTimer = manual ? 9999 : 6.2;
-    const el = $("dialogue");
-    const pid = explicitPortrait || portraitIdFor(speaker);
-    const meta = dialogueMeta(speaker, pid);
-    const isBureau = pid === "vale" || pid === "siren" || pid === "mute";
-    el.classList.toggle("bureau-voice", isBureau);
-    el.style.setProperty("--dlg-c", meta.color);
-    if (dialoguePortraitCtx && window.CityArt?.portrait) {
-      dialoguePortraitCtx.clearRect(0, 0, 32, 32);
-      dialoguePortraitCtx.drawImage(window.CityArt.portrait(pid, meta.color, speaker), 0, 0, 32, 32);
-    }
-    $("dialogue-speaker").textContent = speaker;
-    $("dialogue-role").textContent = meta.role;
-    $("dialogue-text").textContent = text;
-    if (hintText) setDialogueHint(hintText);
-    const barWrap = document.querySelector(".dialogue-timer");
-    if (barWrap) barWrap.hidden = !!manual;
-    const bar = $("dialogue-timer-bar");
-    if (bar && !manual) { bar.classList.remove("run"); void bar.offsetWidth; bar.classList.add("run"); }
-    el.hidden = false;
-  }
-  function showConversation(cards, onDone = null) {
-    const list = (cards || []).filter((c) => c && c.text);
-    if (!list.length) { if (onDone) onDone(); return; }
-    dialogueQueue = list;
-    dialogueIdx = 0;
-    dialogueOnDone = onDone;
-    dialogueManual = true;
-    const c = list[0];
-    const hint = list.length > 1
-      ? `1/${list.length} · E / CLICK · NEXT`
-      : `E / CLICK · ${c.doneLabel || "CLOSE"}`;
-    if (c.fx === "horn") audio.fx("horn");
-    renderDialogueCard(c.speaker, c.text, c.portrait, true, hint);
-  }
-  function advanceDialogue() {
-    if (mode === "prologue") { advancePrologue(); return; }
-    if (dialogueQueue.length) {
-      dialogueIdx++;
-      if (dialogueIdx < dialogueQueue.length) {
-        audio.fx("toggle");
-        const c = dialogueQueue[dialogueIdx];
-        const last = dialogueIdx === dialogueQueue.length - 1;
-        const hint = last
-          ? `${dialogueIdx + 1}/${dialogueQueue.length} · E / CLICK · ${c.doneLabel || "CLOSE"}`
-          : `${dialogueIdx + 1}/${dialogueQueue.length} · E / CLICK · NEXT`;
-        if (c.fx === "horn") audio.fx("horn");
-        renderDialogueCard(c.speaker, c.text, c.portrait, true, hint);
-        return;
-      }
-      const cb = dialogueOnDone;
-      dialogueQueue = []; dialogueIdx = 0; dialogueOnDone = null; dialogueManual = false;
-      dialogueTimer = 0;
-      $("dialogue").hidden = true;
-      setDialogueHint("ESC / CLICK · DISMISS");
-      if (cb) cb();
-      return;
-    }
-    dismissDialogue(true);
-  }
-  function dismissDialogue(skipCallback = true) {
-    if (mode === "prologue") { advancePrologue(); return; }
-    dialogueQueue = []; dialogueIdx = 0; dialogueManual = false;
-    if (skipCallback) dialogueOnDone = null;
-    dialogueTimer = 0;
-    setDialogueHint("ESC / CLICK · DISMISS");
-    $("dialogue").hidden = true;
-  }
-  function showDialogue(speaker, text, explicitPortrait) {
-    dialogueQueue = []; dialogueIdx = 0; dialogueOnDone = null; dialogueManual = false;
-    renderDialogueCard(speaker, text, explicitPortrait, false, "ESC / CLICK · DISMISS");
-  }
+  const dialogue = window.CityDialogue.create({
+    npcs: NPCS,
+    isPrologue: () => mode === "prologue",
+    onAdvancePrologue: advancePrologue,
+    playFx: (name) => audio.fx(name),
+    getArt: () => window.CityArt,
+    elements: {
+      dialogue: $("dialogue"),
+      portrait: $("dialogue-portrait"),
+      speaker: $("dialogue-speaker"),
+      role: $("dialogue-role"),
+      text: $("dialogue-text"),
+      hint: document.querySelector(".dialogue-hint"),
+      timerWrap: document.querySelector(".dialogue-timer"),
+      timerBar: $("dialogue-timer-bar"),
+    },
+  });
+  const portraitIdFor = dialogue.portraitIdFor;
+  const setDialogueHint = dialogue.setHint;
+  const renderDialogueCard = dialogue.renderCard;
+  const showConversation = dialogue.showConversation;
+  const advanceDialogue = dialogue.advance;
+  const dismissDialogue = dialogue.dismiss;
+  const showDialogue = dialogue.show;
   function spawnBureauFlee(kind, x, y, angle) {
     bureauFlee.push({
       kind, x, y, angle,
@@ -1223,7 +990,14 @@
       .map((q) => ({ q, a: activeStep(q) }))
       .filter((x) => !!x.a)
       .sort((x, y) => (x.a.step.type === "turnIn" ? -1 : 1) - (y.a.step.type === "turnIn" ? -1 : 1));
-    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${investigations.map(clueCount).join(",")}|` +
+    const recRelay = capturedCount() < totalS ? STEM_DISTRICTS.find((d) => !state.captured[d.stem]) : null;
+    const distTag = (tx, ty) => {
+      const px = Math.hypot(tx - player.x, ty - player.y);
+      const m = Math.round(px / 20 / 10) * 10;
+      const shortcut = px > 2400 && !activeInterior ? " · [M] transit" : "";
+      return m >= 15 ? ` · ${m}m${shortcut}` : "";
+    };
+    const qKey = `${started ? 1 : 0}|${posterCount()}|${state.tubeAtFinish}|${c}|${state.broadcasted ? 1 : 0}|${Math.round(player.x / 200)},${Math.round(player.y / 200)}|${investigations.map(clueCount).join(",")}|` +
       activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
@@ -1234,6 +1008,8 @@
           const clue = a.step.clues?.find((item) => !clueFound(item));
           const point = clue && cluePosition(clue);
           if (point) evidenceGuides.push({ x: point.x, y: point.y, c: q.itemColor, clue });
+          const targetPt = point || (a.step.x !== undefined && !a.step.interiorId ? a.step : q.door);
+          const dSuffix = targetPt ? distTag(targetPt.x, targetPt.y) : "";
           const hint = q === chordsQuest && state.tubeAtFinish ? "Collect the Vintage Tube"
             : a.step.type === "investigation" ? (clue
               ? `${clue.prompt} · ${clue.where}`
@@ -1241,8 +1017,16 @@
             : a.step.type === "posters"
             ? `${a.step.hint} (${Math.min(a.step.count, posterCount())}/${a.step.count})`
             : a.step.hint;
-          return `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${hint}</span></span>`;
+          return `<span class="quest-row" style="--qc:${q.itemColor}"><i></i><span class="quest-step">${q.stem.toUpperCase()} ${a.idx + 1}/${a.total}</span><span>${hint}${dSuffix}</span></span>`;
         }).join("");
+        chip.hidden = false;
+      } else if (started && !state.broadcasted && recRelay) {
+        const dSuffix = distTag(recRelay.booth.x, recRelay.booth.y);
+        chip.innerHTML = `<span class="quest-row" style="--qc:${recRelay.color}"><i></i><span class="quest-step">NEXT</span><span>${recRelay.relayLabel} · ${recRelay.label} (${recRelay.name})${dSuffix}</span></span>`;
+        chip.hidden = false;
+      } else if (started && !state.broadcasted && c === totalS) {
+        const dSuffix = distTag(TOWER.x, TOWER.y);
+        chip.innerHTML = `<span class="quest-row" style="--qc:#ff85bc"><i></i><span class="quest-step">FINALE</span><span>All 6 relays live! Return to 00.00 FM Spire${dSuffix}</span></span>`;
         chip.hidden = false;
       } else {
         chip.innerHTML = "";
@@ -1540,6 +1324,7 @@
     if (activeInterior) return;
     if (atlas.open) atlas.close();
     if (marker.id === "boat") {
+      W.terrain.resolveBoat(playerBoat);
       vehicle = "boat";
       player.x = playerBoat.x; player.y = playerBoat.y; player.facing = playerBoat.angle;
       wakes.length = 0;
@@ -1564,12 +1349,14 @@
   }
 
   function travelTo(dest, service) {
-    if (warpBusy) return;
+    if (warpBusy || challenge || chamberRun || mode === "tune" || mode === "task" || mode === "arcade" || mode === "prologue") return;
     warpBusy = true;
+    vehicle = null;
+    wakes.length = 0;
     const flash = $("warp-flash"); flash.hidden = false;
     requestAnimationFrame(() => flash.classList.add("active"));
     audio.fx("portal");
-    setTimeout(() => {
+    warpTimer = setTimeout(() => {
       player.x = dest.x; player.y = dest.y + 42;
       resolveCircleCollisions(player, player.r);
       resetPlayerTrail(player.x, player.y);
@@ -1578,7 +1365,7 @@
       const via = service === "ferry" ? "Ferry" : service === "map" ? "Fast travel" : "Subway";
       showToast(`${via} · ${dest.name}`, 2.0);
       flash.classList.remove("active");
-      setTimeout(() => { flash.hidden = true; warpBusy = false; }, 220);
+      warpTimer = setTimeout(() => { flash.hidden = true; warpBusy = false; warpTimer = 0; }, 220);
     }, 200);
   }
 
@@ -1631,6 +1418,8 @@
   }
 
   function openChamber(caughtDef, lostRelay, hardMode, annex = false) {
+    cancelWarp();
+    dialogue.reset();
     annexRun = annex;
     chamberTouch.x = chamberTouch.y = 0;
     keys.clear();
@@ -1717,6 +1506,7 @@
   }
 
   function arrestPlayer(caughtDef) {
+    if (state.broadcasted || chamberRun || warpBusy || mode !== "roam") return;
     state.bureauTickets++;
     state.arrests = (state.arrests || 0) + 1;
     let lostRelay = null;
@@ -1831,75 +1621,32 @@
   }
 
   function renderSleeve() {
-    const c = $("sleeve-canvas"), g = c.getContext("2d"), CW = 640, CH = 640;
-    const bg = g.createLinearGradient(0, 0, 0, CH);
-    bg.addColorStop(0, "#100d20"); bg.addColorStop(0.58, "#22193e"); bg.addColorStop(1, "#0b1424");
-    g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
-
-    const mx = 70, my = 112, mw = 500, mh = 360;
-    g.fillStyle = "rgba(10, 8, 22, 0.78)"; g.fillRect(mx, my, mw, mh);
-    g.strokeStyle = "rgba(249,240,219,0.28)"; g.lineWidth = 1.5; g.strokeRect(mx, my, mw, mh);
-
-    const sx = mw / WORLD.w, sy = mh / WORLD.h;
-    g.fillStyle = "rgba(121,216,240,0.2)"; g.fillRect(mx, my + CANAL_Y * sy, mw, (WORLD.h - CANAL_Y) * sy);
-    g.fillStyle = "rgba(110,165,140,0.22)";
-    for (const isl of ISLANDS) g.fillRect(mx + isl.x * sx, my + isl.y * sy, isl.w * sx, isl.h * sy);
-    g.fillStyle = "rgba(255,255,255,0.06)"; for (const r of W.ROADS) g.fillRect(mx + r.x * sx, my + r.y * sy, r.w * sx, r.h * sy);
-    g.fillStyle = "rgba(162,147,171,0.18)"; for (const b of BUILDINGS) g.fillRect(mx + b.x * sx, my + b.y * sy, b.w * sx, b.h * sy);
-
-    const tx = mx + TOWER.x * sx, ty = my + TOWER.y * sy;
-    for (const d of STEM_DISTRICTS) {
-      const bx = mx + d.booth.x * sx, by = my + d.booth.y * sy;
-      if (state.captured[d.stem]) {
-        g.beginPath(); g.moveTo(tx, ty); g.lineTo(bx, by);
-        g.strokeStyle = d.color; g.lineWidth = 2.2; g.stroke();
-      }
-      g.beginPath(); g.arc(bx, by, state.captured[d.stem] ? 7 : 4.5, 0, Math.PI * 2);
-      g.fillStyle = state.captured[d.stem] ? d.color : "rgba(255,255,255,0.2)"; g.fill();
-    }
-    for (const t of FIELD_TAPES) {
-      if (state.tapes[t.id]) { g.fillStyle = t.color; g.fillRect(mx + t.x * sx - 2, my + t.y * sy - 2, 4, 4); }
-    }
-    g.beginPath(); g.arc(tx, ty, 8.5, 0, Math.PI * 2);
-    g.fillStyle = state.broadcasted ? "#ff85bc" : "#f9f0db"; g.fill();
-
-    g.fillStyle = "#bdb2cc"; g.font = "12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-    g.fillText("00.00 FM · PIRATE RADIO CITY", 70, 80);
-    g.fillText(`${BPM} BPM · ${state.shimmer ? "SIDE C SHIMMER" : "SIDE B MINOR"}`, 392, 80);
-    g.fillStyle = "#f9f0db"; g.font = "44px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif"; g.fillText("Midnight Broadcast", 70, 524);
-
-    let bx = 70;
-    for (const d of STEM_DISTRICTS) {
-      const cap = !!state.captured[d.stem];
-      g.fillStyle = cap ? d.color : "rgba(255,255,255,0.1)"; g.fillRect(bx, 550, 74, 6);
-      g.fillStyle = cap ? "#f9f0db" : "#786d8a"; g.font = "10.5px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-      g.fillText(`${d.label}${cap && state.ranks[d.stem] ? " " + state.ranks[d.stem] : ""}`, bx, 576);
-      bx += 86;
-    }
-    g.fillStyle = "#bdb2cc"; g.font = "11px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
-    g.fillText(`RELAYS: ${capturedCount()}/${STEM_DISTRICTS.length}  ·  FIELD TAPES: ${tapeCount()}/${FIELD_TAPES.length}  ·  ${state.broadcasted ? "ON AIR" : "TUNING"}`, 70, 610);
-    $("sleeve-drop").hidden = !state.broadcasted;
-    $("sleeve-clash").hidden = !state.broadcasted;
-    $("sleeve-caption").textContent = state.evidenceAired
-      ? "The broadcast exposed the Bureau's shutdown order."
-      : state.secretFound
-      ? `Includes Side C cassette & ${tapeCount()}/${FIELD_TAPES.length} field recordings.`
-      : `${tapeCount()}/${FIELD_TAPES.length} field tapes found · secret Side C tape hides north of Clocktower.`;
-    if (state.broadcasted && !state.hasJetpack) {
-      $("sleeve-caption").textContent += " Collect your jetpack at Springstep Kicks.";
-    }
+    window.CitySleeve.render({
+      canvas: $("sleeve-canvas"),
+      WORLD, CANAL_Y, ISLANDS, ROADS: W.ROADS, BUILDINGS,
+      TOWER, STEM_DISTRICTS, FIELD_TAPES, BPM,
+      state,
+      capturedCount: capturedCount(),
+      tapeCount: tapeCount(),
+      elements: {
+        dropBtn: $("sleeve-drop"),
+        clashBtn: $("sleeve-clash"),
+        caption: $("sleeve-caption"),
+      },
+    });
   }
   function openSleeve() { if (challenge) return; mode = "sleeve"; renderSleeve(); $("sleeve-overlay").hidden = false; $("prompt").hidden = true; }
   function closeSleeve() { $("sleeve-overlay").hidden = true; mode = "roam"; }
 
   function enterInterior(quest) {
     const room = INTERIORS[quest.interiorId];
-    if (!room || warpBusy) return;
+    if (!room || warpBusy || chamberRun) return;
     warpBusy = true;
+    vehicle = null;
     const flash = $("warp-flash"); flash.hidden = false;
     requestAnimationFrame(() => flash.classList.add("active"));
     audio.fx("door");
-    setTimeout(() => {
+    warpTimer = setTimeout(() => {
       activeInterior = room;
       updateRadarVisibility();
       returnDoor = { x: quest.door.x, y: quest.door.y + 18 };
@@ -1911,24 +1658,28 @@
       $("district-dot").style.color = room.color;
       lastDistrictId = "interior:" + room.id;
       flash.classList.remove("active");
-      setTimeout(() => { flash.hidden = true; warpBusy = false; }, 200);
+      warpTimer = setTimeout(() => { flash.hidden = true; warpBusy = false; warpTimer = 0; }, 200);
     }, 180);
   }
 
   function exitInterior() {
-    if (!activeInterior || warpBusy) return;
+    if (!activeInterior || warpBusy || chamberRun) return;
     warpBusy = true;
     const flash = $("warp-flash"); flash.hidden = false;
     requestAnimationFrame(() => flash.classList.add("active"));
     audio.fx("door");
-    setTimeout(() => {
+    warpTimer = setTimeout(() => {
       activeInterior = null;
       updateRadarVisibility();
-      if (returnDoor) { player.x = returnDoor.x; player.y = returnDoor.y; }
+      if (returnDoor) {
+        player.x = returnDoor.x; player.y = returnDoor.y;
+        resolveCircleCollisions(player, player.r);
+        resetPlayerTrail(player.x, player.y);
+      }
       audio.setIndoor(false);
       lastDistrictId = "";
       flash.classList.remove("active");
-      setTimeout(() => { flash.hidden = true; warpBusy = false; }, 200);
+      warpTimer = setTimeout(() => { flash.hidden = true; warpBusy = false; warpTimer = 0; }, 200);
     }, 180);
   }
 
@@ -2222,18 +1973,18 @@
     const isQuestStep = activeStep(quest)?.idx === index;
     if (run.kind === "harbor" || run.kind === "boat-race") {
       const keepLoan = completed && isQuestStep;
-      const float = keepLoan ? harborRecoveries.find((entry) => entry.quest === quest).float : null;
-      if (!keepLoan) Object.assign(playerBoat, previousBoat);
+      const float = keepLoan ? harborRecoveries.find((entry) => entry.quest === quest)?.float : null;
+      if (!keepLoan && previousBoat) Object.assign(playerBoat, previousBoat);
       previousBoat = null;
       wakes.length = 0;
-      if (keepLoan) {
+      if (keepLoan && float) {
         placeLoanBoat({ x: float.x, y: float.y, angle: Math.atan2(float.dy, float.dx) });
       } else {
         vehicle = null;
         placeChallengePlayer(step);
       }
     } else if (run.kind === "car-race" || run.kind === "bus") {
-      Object.assign(playerCar, previousCar);
+      if (previousCar) Object.assign(playerCar, previousCar);
       previousCar = null;
       vehicle = null;
       placeChallengePlayer(completed && isQuestStep && run.kind === "car-race" ? { x: tubeCrate.x, y: tubeCrate.y - 46 } : step);
@@ -2735,6 +2486,7 @@
       }
     } else if (nearby.type === "poster") {
       const p = nearby.target;
+      if (state.posters[p.id]) return;
       state.posters[p.id] = true; saveState(); syncDeckUI(); audio.fx("tag");
       burstSparks(p.x, p.y - 12, "#ff85bc", 20);
       ripples.push({ x: p.x, y: p.y, r: 12, maxR: 190, speed: 280, color: "#ff85bc", alpha: 0.72 });
@@ -2822,6 +2574,7 @@
           subtitle: "Relay 01 override · Enter the code from Railbird's receipt",
           code: "0412",
           onSolve: () => {
+            if (state.quests[quest.stem] === "powered") return;
             advanceQuest(quest, step.x, step.y);
             powerOnRelay(quest);
           },
@@ -2887,6 +2640,7 @@
       burstSparks(CAT.x, CAT.y - 10, "#ffbd80", 12);
       showDialogue(CAT.name, pickDialogue(CAT));
     } else if (nearby.type === "secret") {
+      if (state.secretFound) return;
       state.secretFound = true; state.shimmer = true;
       audio.setShimmer(true); saveState(); syncDeckUI(); audio.fx("broadcast");
       burstSparks(SECRET_CASSETTE.x, SECRET_CASSETTE.y, "#91e9ed", 40);
@@ -3117,7 +2871,7 @@
     }
 
     if (toastTimer > 0 && (toastTimer -= dt) <= 0) $("toast").hidden = true;
-    if (!dialogueManual && dialogueTimer > 0 && (dialogueTimer -= dt) <= 0) $("dialogue").hidden = true;
+    dialogue.tick(dt);
     if (finalePulse > 0) finalePulse = Math.max(0, finalePulse - dt * 0.6);
     if (catPurr > 0) catPurr = Math.max(0, catPurr - dt);
 
@@ -3400,7 +3154,7 @@
 
     // Dead Air Bureau patrols, spotlight jam ramp & zero-GC AM hum
     if (!state.broadcasted && !helpOpen) {
-      const hit = bureau.update(bureauState, dt, player, { activeInterior, mode, inChallenge: !!challenge, muted: audio.muted });
+      const hit = bureau.update(bureauState, dt, player, { activeInterior, mode, inChallenge: !!challenge, warpBusy, muted: audio.muted });
       audio.updateBureauHum(audio.running && !activeInterior && mode === "roam" ? bureauState.hum : 0);
       if (hit) {
         arrestPlayer(hit.caught);
@@ -3410,12 +3164,17 @@
       bureauState.hum = 0; bureauState.jam = 0; bureauState.spottedName = ""; audio.updateBureauHum(0);
     }
     const jamPct = Math.round(bureauState.jam * 100);
+    if (jamPct >= 20 && !jamTipShown && mode === "roam" && !activeInterior) {
+      jamTipShown = true;
+      showToast("Bureau scanner locked! Duck out of the ring or honk [H] to lure them off.", 3.6);
+    }
     if (jamPct !== lastJamPct) {
       lastJamPct = jamPct;
       const jm = $("bureau-jam");
       if (jamPct > 1 && mode === "roam" && !activeInterior) {
         jm.hidden = false;
-        $("bureau-jam-label").textContent = bureauState.spottedName ? `${bureauState.spottedName} · JAM` : "SIGNAL JAM";
+        const baseLabel = bureauState.spottedName ? `${bureauState.spottedName} · JAM` : "SIGNAL JAM";
+        $("bureau-jam-label").textContent = jamPct >= 20 ? `${baseLabel} · [H] LURE` : baseLabel;
         $("bureau-jam-fill").style.width = `${jamPct}%`;
       } else {
         jm.hidden = true;
@@ -3601,6 +3360,20 @@
           ctx.beginPath(); ctx.ellipse(-18, 0, 26 + Math.sin(now * 8) * 3, 16, 0, 0, Math.PI * 2); ctx.fill();
         }
         ctx.drawImage(CityArt.customVehicle("boat", bOpts), -42, -26, 84, 52);
+        // Live V-wake foam chevrons trailing behind the moving launch!
+        if (vehicle === "boat" && Math.abs(playerBoat.speed) > 35 && !reduceMotion) {
+          const sp = Math.min(1, Math.abs(playerBoat.speed) / 260);
+          ctx.strokeStyle = `rgba(216, 248, 255, ${0.42 * sp})`;
+          ctx.lineWidth = 2.6;
+          for (let w = 0; w < 2; w++) {
+            const d = 34 + w * 18 + ((now * 58) % 18);
+            const spread = 12 + w * 10 + sp * 10;
+            ctx.beginPath();
+            ctx.moveTo(-d + 16, -spread * 0.65); ctx.lineTo(-d, -spread);
+            ctx.moveTo(-d + 16, spread * 0.65); ctx.lineTo(-d, spread);
+            ctx.stroke();
+          }
+        }
         if (vehicle === "boat") {
           ctx.fillStyle = "#f9f0db"; ctx.beginPath(); ctx.arc(-5, 0, 5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#ff85bc"; ctx.fillRect(-7, -5, 3, 2.5); ctx.fillRect(-7, 2.5, 3, 2.5);
@@ -3628,18 +3401,45 @@
       ctx.restore();
     }
 
-    // Each sector belongs to one relay, independent of capture order.
+    // Each sector belongs to one relay; pulse the recommended next uncaptured spoke as a golden-path leading line!
     if (Math.abs(cam.x-TOWER.x)<halfW+150 && Math.abs(cam.y-TOWER.y)<halfH+150) {
+      const nextRec = capturedCount() < STEM_DISTRICTS.length ? STEM_DISTRICTS.find((s) => !state.captured[s.stem]) : null;
       for (const d of STEM_DISTRICTS) {
         const a = Math.atan2(d.booth.y - TOWER.y, d.booth.x - TOWER.x);
         const lit = state.captured[d.stem];
+        const isRec = nextRec && nextRec.stem === d.stem;
         ctx.save(); ctx.translate(TOWER.x,TOWER.y); ctx.rotate(a);
-        ctx.fillStyle = lit ? d.color : "#28203c";
-        ctx.strokeStyle=d.color; ctx.lineWidth=2;
-        ctx.beginPath(); ctx.moveTo(122,0); ctx.lineTo(134,-6); ctx.lineTo(146,0); ctx.lineTo(134,6);
+        const push = isRec && !reduceMotion ? Math.sin(now * 4.5) * 6 : 0;
+        ctx.fillStyle = lit ? d.color : isRec ? d.color : "#28203c";
+        ctx.strokeStyle = d.color; ctx.lineWidth = isRec ? 3 : 2;
+        if (isRec && !lit) ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now * 4.5);
+        ctx.beginPath(); ctx.moveTo(122 + push,0); ctx.lineTo(134 + push,-6); ctx.lineTo(146 + push,0); ctx.lineTo(134 + push,6);
         ctx.closePath(); ctx.fill();ctx.stroke();
         ctx.restore();
       }
+    }
+
+    // Precomputed valid Mirror Lake shimmer points (0 polygon ray-casts per frame!)
+    if (!reduceMotion && W.terrain.lakeWater && maxX > W.terrain.lakeWater.minX && minX < W.terrain.lakeWater.maxX &&
+        maxY > W.terrain.lakeWater.minY && minY < W.terrain.lakeWater.maxY) {
+      ctx.save();
+      ctx.fillStyle = "rgba(210, 248, 252, 0.32)";
+      for (let i = 0; i < lakeRipplePoints.length; i++) {
+        const [lx, ly] = lakeRipplePoints[i];
+        if (lx < minX || lx > maxX || ly < minY || ly > maxY) continue;
+        const wLen = 10 + Math.sin(now * 2.1 + i * 1.4) * 7;
+        ctx.fillRect(lx + Math.sin(now * 0.9 + i) * 6, ly, wLen, 2);
+      }
+      ctx.restore();
+    }
+    for (const tarn of (W.terrain.subLakes || [])) {
+      if (tarn.x + tarn.rx < minX || tarn.x - tarn.rx > maxX || tarn.y + tarn.ry < minY || tarn.y - tarn.ry > maxY || reduceMotion) continue;
+      ctx.save();
+      ctx.strokeStyle = `rgba(210, 248, 252, ${0.22 + Math.sin(now * 2 + tarn.x) * 0.1})`;
+      ctx.lineWidth = 1.5;
+      const rr = ((now * 16 + tarn.x) % (tarn.rx * 0.52)) + 8;
+      ctx.beginPath(); ctx.ellipse(tarn.x, tarn.y, rr, rr * (tarn.ry / tarn.rx), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     }
 
     // Echo Park fountain ripples
@@ -3711,16 +3511,32 @@
     }
 
     for (const stop of FERRY_STOPS) {
-      if (stop.x + 70 < minX || stop.x - 70 > maxX || stop.y < minY || stop.y - 65 > maxY) continue;
-      ctx.fillStyle = "#211b32";
-      ctx.fillRect(stop.x - 26, stop.y - 44, 52, 31);
-      ctx.fillStyle = stop.color;
-      ctx.fillRect(stop.x - 26, stop.y - 44, 52, 2);
-      ctx.fillRect(stop.x - 18, stop.y - 14, 4, 16);
-      ctx.fillRect(stop.x + 14, stop.y - 14, 4, 16);
-      ctx.font = "bold 10px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
+      if (stop.x + 70 < minX || stop.x - 70 > maxX || stop.y < minY || stop.y - 78 > maxY) continue;
+      ctx.save(); ctx.translate(stop.x, stop.y);
+      ctx.fillStyle = "rgba(8, 10, 22, 0.42)"; ctx.fillRect(-34, -8, 68, 12);
+      // Timber support pilings & dock bollards
+      ctx.fillStyle = "#5c3d38";
+      ctx.fillRect(-26, -24, 6, 26); ctx.fillRect(20, -24, 6, 26);
+      ctx.fillStyle = "#3c3556";
+      ctx.fillRect(-32, -10, 6, 12); ctx.fillRect(26, -10, 6, 12);
+      ctx.fillStyle = "#f0d19a"; ctx.fillRect(-32, -10, 6, 2); ctx.fillRect(26, -10, 6, 2);
+      // Kiosk cabin + pitched shingle canopy
+      ctx.fillStyle = "#261f38"; ctx.fillRect(-24, -44, 48, 26);
+      ctx.strokeStyle = "#0e0b1d"; ctx.lineWidth = 1.5; ctx.strokeRect(-24, -44, 48, 26);
+      ctx.fillStyle = stop.color; ctx.fillRect(-24, -44, 48, 3);
+      ctx.fillStyle = "#3e304c";
+      ctx.beginPath(); ctx.moveTo(-34, -44); ctx.lineTo(0, -60); ctx.lineTo(34, -44); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd166"; ctx.fillRect(-30, -45, 60, 2);
+      // Glowing hanging amber pier lantern + red/cream lifebuoy ring
+      ctx.fillStyle = "#ffe6a6"; ctx.beginPath(); ctx.arc(0, -18, 3.5, 0, Math.PI * 2); ctx.fill();
+      if (!state.eco) ctx.drawImage(gfx.getGlow("#ffd166"), -18, -36, 36, 36);
+      ctx.strokeStyle = "#d95b52"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(-16, -26, 4.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#fff4dc";
+      ctx.font = "700 9.5px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("FERRY", stop.x, stop.y - 24);
+      ctx.fillText("FERRY", 4, -27);
+      ctx.restore();
     }
 
     // Soft organic wet-asphalt reflection pools (no crisp floating oval border!)
@@ -4609,7 +4425,9 @@
     }
     gfx.drawThresholdBloom(ctx, canvas, vw, vh);
     gfx.drawTiltShiftDoF(ctx, canvas, vw, vh);
-    ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0, vw, vh);
+    ctx.imageSmoothingEnabled = false;
     if (!state.eco && grainPattern && post.grainAlpha > 0) {
       ctx.globalAlpha = post.grainAlpha * 0.6; ctx.fillStyle = grainPattern; ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1;
     }
@@ -4622,12 +4440,50 @@
         mapY !== player.y || mapHeading !== player.facing)))) renderMinimap(now);
   }
 
+  const charSkinCache = new Map();
+  const lakeRipplePoints = (() => {
+    const pts = [];
+    const lw = W.terrain.lakeWater;
+    if (!lw) return pts;
+    for (let i = 0; i < 14; i++) {
+      const lx = lw.minX + 120 + ((i * 197 + 60) % 1180);
+      const ly = lw.minY + 110 + ((i * 151 + 40) % 1020);
+      if (W.terrain.inShape(lw, lx, ly)) pts.push([lx, ly]);
+    }
+    return pts;
+  })();
+  // Precomputed 96px open-water lookup grid for Grand Harbor stripes & sparkles (0 polygon ray-casts per frame!)
+  const WATER_STEP = 96;
+  const waterMinX = Math.floor((WORLD.minX || 0) / WATER_STEP) * WATER_STEP;
+  const waterCols = Math.ceil((WORLD.w - waterMinX) / WATER_STEP) + 2;
+  const waterRows = Math.ceil((WORLD.h - CANAL_Y) / WATER_STEP) + 2;
+  const waterMask = new Uint8Array(waterCols * waterRows);
+  for (let ry = 0; ry < waterRows; ry++) {
+    const sy = CANAL_Y + ry * WATER_STEP;
+    for (let rx = 0; rx < waterCols; rx++) {
+      const sx = waterMinX + rx * WATER_STEP;
+      waterMask[ry * waterCols + rx] = W.terrain.onDeck(sx, sy) ? 0 : 1;
+    }
+  }
+  const isWaterCell = (sx, sy) => {
+    const rx = Math.round((sx - waterMinX) / WATER_STEP);
+    const ry = Math.round((sy - CANAL_Y) / WATER_STEP);
+    if (rx < 0 || ry < 0 || rx >= waterCols || ry >= waterRows) return false;
+    return waterMask[ry * waterCols + rx] === 1;
+  };
+  let spireGradLive = null, spireApronGrad = null, spireBeamL = null, spireBeamR = null, spireZenith = null;
+
   function drawStandingCharacter(x, y, opt) {
     const phase = opt.walk ? Math.round(Math.sin(opt.walk)) : 0;
     let charOpt = opt;
     if (opt.name && window.CityArt?.skinForSpeaker) {
-      const sk = CityArt.skinForSpeaker(opt.name);
-      charOpt = { ...opt, skin: sk.S, skinShade: sk.s, blush: sk.B, hair: sk.H || opt.hair };
+      const key = opt.name + "|" + opt.coat + "|" + opt.accent;
+      charOpt = charSkinCache.get(key);
+      if (!charOpt) {
+        const sk = CityArt.skinForSpeaker(opt.name);
+        charOpt = { coat: opt.coat, accent: opt.accent, hair: sk.H || opt.hair, skin: sk.S, skinShade: sk.s, blush: sk.B, headphones: opt.headphones, umbrella: opt.umbrella };
+        charSkinCache.set(key, charOpt);
+      }
     }
     const sprite = CityArt.person(charOpt, phase, !!opt.back);
     ctx.save();
@@ -4760,13 +4616,25 @@
     ctx.translate(x, y);
 
     // Grand rotunda ground compass halo + 6 radial stem conduit spokes
+    if (spireGradLive !== live) {
+      spireGradLive = live;
+      spireApronGrad = ctx.createRadialGradient(0, -10, 12, 0, -10, 140);
+      spireApronGrad.addColorStop(0, live ? "rgba(136,255,223,0.22)" : "rgba(255,156,120,0.16)");
+      spireApronGrad.addColorStop(0.65, live ? "rgba(255,133,188,0.1)" : "rgba(255,112,96,0.06)");
+      spireApronGrad.addColorStop(1, "rgba(0,0,0,0)");
+      spireBeamL = ctx.createLinearGradient(0, 0, 0, -340);
+      spireBeamL.addColorStop(0, live ? "rgba(136,255,223,1)" : "rgba(255,216,158,1)");
+      spireBeamL.addColorStop(1, "rgba(0,0,0,0)");
+      spireBeamR = ctx.createLinearGradient(0, 0, 0, -340);
+      spireBeamR.addColorStop(0, live ? "rgba(255,133,188,1)" : "rgba(255,189,128,1)");
+      spireBeamR.addColorStop(1, "rgba(0,0,0,0)");
+      spireZenith = ctx.createLinearGradient(0, -596, 0, -820);
+      spireZenith.addColorStop(0, color);
+      spireZenith.addColorStop(1, "rgba(0,0,0,0)");
+    }
     const baseR = 96 + (reduceMotion ? 0 : kick * 8 + finalePulse * 14);
     if (!state.eco) {
-      const apr = ctx.createRadialGradient(0, -10, 12, 0, -10, baseR + 36);
-      apr.addColorStop(0, live ? "rgba(136,255,223,0.22)" : "rgba(255,156,120,0.16)");
-      apr.addColorStop(0.65, live ? "rgba(255,133,188,0.1)" : "rgba(255,112,96,0.06)");
-      apr.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = apr;
+      ctx.fillStyle = spireApronGrad;
       ctx.beginPath(); ctx.ellipse(0, -4, baseR + 36, (baseR + 36) * 0.44, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.strokeStyle = live ? "rgba(136,255,223,0.45)" : "rgba(255,220,153,0.28)";
@@ -4793,21 +4661,18 @@
         ctx.save();
         ctx.translate(side * 86, -190);
         ctx.rotate(side * (0.28 + sway * side));
-        const grad = ctx.createLinearGradient(0, 0, 0, -340);
-        grad.addColorStop(0, side < 0 ? gfx.rgba(live ? "#88ffdf" : "#ffd89e", beamAlpha) : gfx.rgba(live ? "#ff85bc" : "#ffbd80", beamAlpha));
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = grad;
+        ctx.globalAlpha = beamAlpha;
+        ctx.fillStyle = side < 0 ? spireBeamL : spireBeamR;
         ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-64, -340); ctx.lineTo(64, -340); ctx.lineTo(10, 0); ctx.closePath();
         ctx.fill();
         ctx.restore();
       }
       // Tall center spire zenith beacon shaft soaring straight into the sky!
-      const zenith = ctx.createLinearGradient(0, -596, 0, -820);
-      zenith.addColorStop(0, gfx.rgba(color, live ? 0.24 + kick * 0.12 : 0.11));
-      zenith.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = zenith;
+      ctx.globalAlpha = live ? 0.24 + kick * 0.12 : 0.11;
+      ctx.fillStyle = spireZenith;
       ctx.beginPath(); ctx.moveTo(-8, -596); ctx.lineTo(-42, -820); ctx.lineTo(42, -820); ctx.lineTo(8, -596); ctx.closePath();
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.restore();
     }
 
@@ -4871,21 +4736,55 @@
   }
 
   function drawToriiGate(x, y) {
-    ctx.fillStyle = "rgba(0,0,0,0.34)"; ctx.fillRect(x - 42, y - 2, 86, 8);
-    ctx.fillStyle = "#c95b7a";
-    ctx.fillRect(x - 30, y - 48, 8, 50); ctx.fillRect(x + 22, y - 48, 8, 50);
-    ctx.fillRect(x - 38, y - 38, 76, 6);
-    ctx.fillRect(x - 46, y - 54, 92, 9);
-    ctx.fillStyle = "#1c1428"; ctx.fillRect(x - 48, y - 57, 96, 4);
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = "rgba(0,0,0,0.36)"; ctx.fillRect(-46, -2, 92, 10);
+    // Stone pillar plinths
+    ctx.fillStyle = "#3c3b50"; ctx.fillRect(-33, -10, 14, 12); ctx.fillRect(19, -10, 14, 12);
+    // Vermilion tapered pillars with highlight edge
+    ctx.fillStyle = "#b5425d"; ctx.fillRect(-30, -52, 8, 46); ctx.fillRect(22, -52, 8, 46);
+    ctx.fillStyle = "#e8788a"; ctx.fillRect(-29, -50, 2, 42); ctx.fillRect(23, -50, 2, 42);
+    // Lower tie beam (nuki) with black wedges
+    ctx.fillStyle = "#c9506a"; ctx.fillRect(-40, -39, 80, 6);
+    ctx.fillStyle = "#1c1428"; ctx.fillRect(-32, -40, 12, 8); ctx.fillRect(20, -40, 12, 8);
+    // Curved overhanging kasagi top lintel
+    ctx.fillStyle = "#c9506a"; ctx.fillRect(-48, -54, 96, 8);
+    ctx.fillStyle = "#1c1428";
+    ctx.beginPath();
+    ctx.moveTo(-54, -59); ctx.quadraticCurveTo(0, -52, 54, -59);
+    ctx.lineTo(50, -51); ctx.quadraticCurveTo(0, -46, -50, -51); ctx.closePath(); ctx.fill();
+    // Gilded plaque tablet & warm hanging paper lantern
+    ctx.fillStyle = "#1e1226"; ctx.fillRect(-6, -50, 12, 12);
+    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 1.2; ctx.strokeRect(-6, -50, 12, 12);
+    ctx.fillStyle = "#ffaa68"; ctx.beginPath(); ctx.ellipse(0, -29, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff4d8"; ctx.fillRect(-2, -33, 4, 8);
+    if (!state.eco) ctx.drawImage(gfx.getGlow("#ff9d5c"), -24, -53, 48, 48);
+    ctx.restore();
   }
 
   function drawObservatoryDome(x, y, kick) {
-    ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(x + 6, y + 6, 46, 22, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#283556"; ctx.fillRect(x - 38, y - 28, 76, 30);
-    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.strokeRect(x - 38, y - 28, 76, 30);
-    ctx.fillStyle = "#5c7ca8"; ctx.beginPath(); ctx.arc(x, y - 28, 38, Math.PI, 0); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#0e1529"; ctx.fillRect(x - 5, y - 62, 10, 34);
-    ctx.fillStyle = "#9fd6ff"; ctx.beginPath(); ctx.arc(x, y - 52, 3.5 + kick * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = "rgba(0,0,0,0.42)"; ctx.beginPath(); ctx.ellipse(6, 7, 48, 22, 0, 0, Math.PI * 2); ctx.fill();
+    // Stepped stone rotunda plinth & glowing arched entry
+    ctx.fillStyle = "#3a405c"; ctx.fillRect(-44, -4, 88, 8);
+    ctx.fillStyle = "#283556"; ctx.fillRect(-38, -28, 76, 26);
+    ctx.strokeStyle = "#0b0816"; ctx.lineWidth = 1.6; ctx.strokeRect(-38, -28, 76, 26);
+    ctx.fillStyle = "#5c6d91"; ctx.fillRect(-38, -28, 76, 3);
+    ctx.fillStyle = "#ffd899"; ctx.fillRect(-7, -18, 14, 16);
+    ctx.fillStyle = "#172038"; ctx.fillRect(-1, -18, 2, 16);
+    // Brass equatorial ring & ribbed copper-slate dome
+    ctx.fillStyle = "#486894"; ctx.beginPath(); ctx.arc(0, -28, 38, Math.PI, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#799dc9"; ctx.beginPath(); ctx.arc(-6, -34, 24, Math.PI, -Math.PI * 0.3); ctx.fill();
+    ctx.strokeStyle = "#d9a864"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-38, -28); ctx.lineTo(38, -28); ctx.stroke();
+    ctx.strokeStyle = "rgba(18, 24, 42, 0.55)"; ctx.lineWidth = 1.2;
+    for (const rx of [-22, -10, 10, 22]) {
+      ctx.beginPath(); ctx.moveTo(rx, -28); ctx.quadraticCurveTo(rx * 0.4, -52, 0, -66); ctx.stroke();
+    }
+    // Telescope shutter slit & softly pulsing cyan zenith beacon
+    ctx.fillStyle = "#0e1529"; ctx.fillRect(-5, -62, 10, 34);
+    ctx.fillStyle = "#9fd6ff"; ctx.beginPath(); ctx.arc(0, -52, 3.8 + kick * 1.5, 0, Math.PI * 2); ctx.fill();
+    if (!state.eco) ctx.drawImage(gfx.getGlow("#9fd6ff"), -20, -72, 40, 40);
+    ctx.restore();
   }
 
   function drawProp(o) {
@@ -4895,26 +4794,38 @@
     }
     ctx.fillStyle = "rgba(0,0,0,0.34)";
     if (o.kind === "bollard") {
-      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 4.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#3c3556"; ctx.fillRect(o.x - 3, o.y - 12, 6, 14);
-      ctx.fillStyle = "#f9e3b4"; ctx.fillRect(o.x - 2, o.y - 10, 4, 2.5);
+      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2d2842"; ctx.fillRect(o.x - 3.5, o.y - 12, 7, 14);
+      ctx.fillStyle = "#524a73"; ctx.fillRect(o.x - 2.5, o.y - 12, 2.5, 13);
+      ctx.fillStyle = "#f9e3b4"; ctx.fillRect(o.x - 3.5, o.y - 10, 7, 2.5);
+      ctx.fillStyle = "#d9a85b"; ctx.fillRect(o.x - 2.5, o.y - 14, 5, 2);
     } else if (o.kind === "hydrant") {
-      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 5.5, 3, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#d95b7a"; ctx.fillRect(o.x - 4, o.y - 12, 8, 14); ctx.fillRect(o.x - 6, o.y - 7, 12, 3);
-      ctx.fillStyle = "#ffd8e2"; ctx.fillRect(o.x - 2, o.y - 13, 4, 2);
+      ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#b03e5a"; ctx.fillRect(o.x - 4, o.y - 12, 8, 14);
+      ctx.fillStyle = "#e8708c"; ctx.fillRect(o.x - 3, o.y - 11, 2.5, 12);
+      ctx.fillStyle = "#d95b7a"; ctx.fillRect(o.x - 6, o.y - 8, 12, 3);
+      ctx.fillStyle = "#ffd8e2"; ctx.fillRect(o.x - 2.5, o.y - 14, 5, 2.5);
     } else if (o.kind === "planter") {
-      ctx.fillRect(o.x - 10, o.y - 4, 22, 10);
-      ctx.fillStyle = "#4d383c"; ctx.fillRect(o.x - 11, o.y - 10, 22, 14);
-      ctx.strokeStyle = "rgba(249,240,219,0.22)"; ctx.lineWidth = 1; ctx.strokeRect(o.x - 11, o.y - 10, 22, 14);
-      ctx.fillStyle = "#2f6e56"; ctx.beginPath(); ctx.arc(o.x - 4, o.y - 10, 5.5, 0, Math.PI * 2); ctx.arc(o.x + 4, o.y - 11, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(o.x - 11, o.y - 4, 24, 10);
+      ctx.fillStyle = "#593d3f"; ctx.fillRect(o.x - 12, o.y - 10, 24, 14);
+      ctx.fillStyle = "#8a625d"; ctx.fillRect(o.x - 12, o.y - 10, 24, 3);
+      ctx.strokeStyle = "rgba(249,240,219,0.22)"; ctx.lineWidth = 1; ctx.strokeRect(o.x - 12, o.y - 10, 24, 14);
+      ctx.fillStyle = "#265c47"; ctx.beginPath(); ctx.arc(o.x - 5, o.y - 10, 6, 0, Math.PI * 2); ctx.arc(o.x + 5, o.y - 11, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#569c6d"; ctx.beginPath(); ctx.arc(o.x - 6, o.y - 12, 3.5, 0, Math.PI * 2); ctx.arc(o.x + 4, o.y - 13, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = (o.x % 2 === 0) ? "#ff9eb5" : "#ffd166";
+      ctx.fillRect(o.x - 6, o.y - 12, 2.5, 2.5); ctx.fillRect(o.x + 3, o.y - 11, 2.5, 2.5);
     } else if (o.kind === "box") {
       ctx.fillRect(o.x - 7, o.y - 2, 16, 7);
-      ctx.fillStyle = o.c || "#91adff"; ctx.fillRect(o.x - 7, o.y - 16, 14, 18);
-      ctx.fillStyle = "#17142a"; ctx.fillRect(o.x - 5, o.y - 13, 10, 5);
+      ctx.fillStyle = o.c || "#7d96db"; ctx.fillRect(o.x - 7, o.y - 17, 14, 19);
+      ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(o.x - 7, o.y - 17, 14, 2);
+      ctx.fillStyle = "#17142a"; ctx.fillRect(o.x - 5, o.y - 14, 10, 5);
+      ctx.fillStyle = "#8ee6a8"; ctx.fillRect(o.x - 3, o.y - 12, 3, 2);
+      ctx.fillStyle = "#ffd166"; ctx.fillRect(o.x + 1, o.y - 12, 2, 2);
     } else if (o.kind === "bin") {
       ctx.beginPath(); ctx.ellipse(o.x + 1, o.y + 2, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#2b2940"; ctx.fillRect(o.x - 5, o.y - 13, 10, 14);
-      ctx.fillStyle = "#4d4768"; ctx.fillRect(o.x - 6, o.y - 14, 12, 3);
+      ctx.fillStyle = "#3f3a59"; ctx.fillRect(o.x - 3, o.y - 11, 2, 10); ctx.fillRect(o.x + 1, o.y - 11, 2, 10);
+      ctx.fillStyle = "#5c547a"; ctx.fillRect(o.x - 6, o.y - 14, 12, 3);
     }
   }
 
@@ -4936,9 +4847,23 @@
         ctx.fillStyle = "#bd8868";
         ctx.fillRect(br.x - 4, br.y + br.h - 11, br.w + 8, 11);
       }
-      // Side concrete parapets
+      // Side concrete parapets with railing posts & warm periodic deck lamps
       ctx.fillStyle = "#4d456b";
       ctx.fillRect(br.x - 9, br.y, 11, br.h); ctx.fillRect(br.x + br.w - 2, br.y, 11, br.h);
+      ctx.fillStyle = "#7c7599";
+      for (let py = br.y + 18; py < br.y + br.h - 14; py += 68) {
+        ctx.fillRect(br.x - 10, py, 12, 3);
+        ctx.fillRect(br.x + br.w - 2, py, 12, 3);
+        if (!state.eco && py % 136 === 18) {
+          ctx.drawImage(gfx.getGlow("#ffd996"), br.x - 24, py - 20, 40, 40);
+          ctx.drawImage(gfx.getGlow("#ffd996"), br.x + br.w - 16, py - 20, 40, 40);
+        }
+      }
+      // Subtle transverse expansion joints on vehicle bridges
+      if (!br.walkway) {
+        ctx.fillStyle = "rgba(8, 6, 18, 0.35)";
+        for (let jy = br.y + 92; jy < br.y + br.h - 24; jy += 120) ctx.fillRect(br.x + 2, jy, br.w - 4, 2);
+      }
       // Dashed center road stripe
       if (!br.walkway) {
         ctx.strokeStyle = "rgba(249,232,175,0.28)"; ctx.setLineDash([18, 18]); ctx.lineWidth = 2;
@@ -4979,7 +4904,7 @@
       const col = colors[Math.abs((x / 96) | 0) % colors.length];
       for (let i = firstStripe; i <= lastStripe; i++) {
         const y = CANAL_Y + 28 + i * 140;
-        if (W.terrain.onDeck(x + 12, y)) continue;
+        if (!isWaterCell(x + 12, y)) continue;
         const fade = Math.min(i, 8);
         if (y > WORLD.h - 20) break;
         const w = 36 + Math.sin(now * 1.8 + x * 0.02 + i) * 18 + kick * 12;
@@ -4988,10 +4913,30 @@
         ctx.fillStyle = gfx.rgba(col, 0.23 - fade * 0.022); ctx.fillRect(x + ox, y + 1, w * 0.55, 2.5);
       }
     }
+    // Subtle animated sun/moon diamond sparkles across open harbor water
+    if (!reduceMotion && !state.eco) {
+      ctx.fillStyle = "rgba(225, 248, 255, 0.38)";
+      const spY0 = Math.max(CANAL_Y + 48, Math.floor(minY / 96) * 96);
+      for (let sy = spY0; sy < Math.min(WORLD.h - 28, maxY); sy += 96) {
+        for (let sx = xStart; sx < xEnd; sx += 96) {
+          const phase = Math.sin(now * 2.4 + sx * 0.017 + sy * 0.023);
+          if (phase < 0.72 || !isWaterCell(sx, sy)) continue;
+          const sz = (phase - 0.72) * 14;
+          ctx.fillRect(sx - sz, sy - 1, sz * 2, 2);
+          ctx.fillRect(sx - 1, sy - sz * 0.6, 2, sz * 1.2);
+        }
+      }
+    }
     for (const bt of BOATS) {
       const bx = bt.x + (bt.ox || 0), by = bt.y + (bt.oy || 0);
       if (bx + 40 < minX || bx - 40 > maxX) continue;
       const bob = Math.sin(now * 1.7 + bt.x * 0.03) * 3;
+      if (!reduceMotion) {
+        const wr = 24 + ((now * 12 + bt.x * 0.1) % 14);
+        ctx.strokeStyle = `rgba(184, 244, 255, ${0.24 * (1 - (wr - 24) / 14)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(bx, by + bob + 2, wr * 1.15, wr * 0.62, bt.angle, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.save(); ctx.translate(bx, by + bob); ctx.rotate(bt.angle + Math.sin(now * 1.1 + bt.x) * 0.03);
       ctx.drawImage(CityArt.vehicle("boat",bt.c),-29,-17,58,34);
       ctx.restore();
@@ -4999,21 +4944,22 @@
   }
 
   function drawWestCargoShips(minX, maxX, minY, maxY) {
-    // 3 large ocean container freighters prominently docked around West Cargo Pier!
+    // 3 large ocean container freighters cleanly berthed around West Cargo Pier (ZERO overlap with West Dock Bridge 1156..1284!)
     const ships = [
-      { x: 615, y: 4510, angle: 0, w: 176, h: 328, bounds: [515, 715, 4330, 4690] },
-      { x: 1185, y: 4505, angle: 0, w: 184, h: 344, bounds: [1080, 1290, 4320, 4690] },
-      { x: 1475, y: 4655, angle: Math.PI / 2, w: 168, h: 312, bounds: [1305, 1645, 4560, 4750] },
+      { x: 615, y: 4520, angle: 0, w: 168, h: 292, bounds: [520, 710, 4360, 4680] },
+      { x: 890, y: 4655, angle: Math.PI / 2, w: 160, h: 296, bounds: [730, 1050, 4565, 4745] },
+      { x: 1520, y: 4495, angle: Math.PI / 2, w: 168, h: 312, bounds: [1355, 1685, 4400, 4590] },
     ];
     const moorings = [
-      [[780, 4360, 690, 4395], [780, 4490, 690, 4565]],
-      [[1000, 4360, 1106, 4395], [1000, 4490, 1106, 4565]],
-      [[1360, 4305, 1360, 4575], [1560, 4325, 1560, 4575]],
+      [[780, 4375, 686, 4425], [780, 4495, 686, 4575]],
+      [[810, 4505, 810, 4585], [970, 4505, 970, 4585]],
+      [[1415, 4305, 1415, 4425], [1615, 4305, 1615, 4425]],
     ];
+    const now = performance.now() / 1000;
     for (let i = 0; i < ships.length; i++) {
       const ship = ships[i];
       const [left, right, top, bottom] = ship.bounds;
-      if (right < minX - 30 || left > maxX + 30 || bottom < minY - 30 || top > maxY + 30) continue;
+      if (right < minX - 40 || left > maxX + 40 || bottom < minY - 40 || top > maxY + 40) continue;
       for (const [x1, y1, x2, y2] of moorings[i]) {
         ctx.strokeStyle = "#1a1625"; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo((x1 + x2) / 2, (y1 + y2) / 2 + 4); ctx.lineTo(x2, y2); ctx.stroke();
@@ -5021,13 +4967,25 @@
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo((x1 + x2) / 2, (y1 + y2) / 2 + 4); ctx.lineTo(x2, y2); ctx.stroke();
         ctx.fillStyle = "#f0d19a"; ctx.fillRect(x1 - 3, y1 - 3, 6, 6);
       }
-      ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.angle);
-      ctx.strokeStyle = "rgba(184, 244, 255, 0.25)"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(0, 0, ship.w * 0.52, ship.h * 0.51, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 0.24; ctx.fillStyle = "#071423";
+      const swell = reduceMotion ? 0 : Math.sin(now * 1.15 + i * 2.1) * 2.4;
+      ctx.save(); ctx.translate(ship.x, ship.y + swell); ctx.rotate(ship.angle);
+      const lapR = reduceMotion ? 0 : Math.sin(now * 2.1 + i) * 4;
+      ctx.strokeStyle = "rgba(184, 244, 255, 0.28)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, ship.w * 0.52 + lapR, ship.h * 0.51 + lapR * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.26; ctx.fillStyle = "#071423";
       ctx.beginPath(); ctx.ellipse(5, 6, ship.w * 0.53, ship.h * 0.52, 0, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
       ctx.drawImage(CityArt.cargoShip(), -ship.w / 2, -ship.h / 2, ship.w, ship.h);
+      // Live masthead strobe & port/starboard navigation lamps
+      if (!state.eco) {
+        const blink = Math.sin(now * 3.8 + i) > 0.25 ? 1 : 0.3;
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(gfx.getGlow("#ff5c5c"), -ship.w * 0.34 - 16, -ship.h * 0.22 - 16, 32, 32);
+        ctx.drawImage(gfx.getGlow("#6df2a4"), ship.w * 0.34 - 16, -ship.h * 0.22 - 16, 32, 32);
+        ctx.globalAlpha = blink;
+        ctx.drawImage(gfx.getGlow("#ffe29a"), -22, ship.h * 0.2 - 22, 44, 44);
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
     }
   }
@@ -5118,6 +5076,34 @@
       }
     }
     if (beforePlayer) drawInteriorPlayer(beatPhase);
+    // Exit guidance beacon: gently pulse EXIT when no active uncompleted step remains inside this room!
+    const roomHasActive = QUESTS.some((q) => {
+      const a = activeStep(q);
+      if (!a) return false;
+      if (a.step.interiorId === room.id) return true;
+      if (a.step.clues?.some((cl) => cl.interiorId === room.id && !clueFound(cl))) return true;
+      return false;
+    });
+    if (!roomHasActive) {
+      const ex = room.exit.x, ey = room.exit.y - 38 + (reduceMotion ? 0 : Math.sin(now * 4.5) * 3);
+      ctx.font = "800 10px 'Fredoka', ui-rounded, sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "#140e21"; ctx.lineWidth = 3;
+      ctx.strokeText("EXIT ↓", ex, ey);
+      ctx.fillStyle = room.color;
+      ctx.fillText("EXIT ↓", ex, ey);
+    }
+    // Floating warm dust motes drifting across sunlit interior light pools!
+    if (!reduceMotion && !state.eco) {
+      ctx.fillStyle = "rgba(255, 236, 194, 0.55)";
+      for (let i = 0; i < 14; i++) {
+        const mx = (i * 83 + now * (8 + (i % 4) * 2)) % (room.w - 60) + 30;
+        const my = (i * 59 + Math.sin(now * 0.9 + i) * 18) % (room.h - 100) + 60;
+        ctx.globalAlpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(now * 2 + i * 1.7));
+        ctx.fillRect(mx, my, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
     // Lightweight radial speed lines during Neon Cruiser turbo boost!
     if (vehicle === "car" && playerCar.boost > 0 && !state.eco && !reduceMotion) {
@@ -5137,8 +5123,10 @@
       }
       ctx.restore();
     }
+    // Note: drawImage stretches half/quarter-res postOverlay seamlessly for zero visual loss & minimal RAM!
     gfx.drawThresholdBloom(ctx, canvas, vw, vh);
-    ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(gfx.getPostOverlay(vw, vh), 0, 0, vw, vh);
     ctx.imageSmoothingEnabled = false;
   }
 
@@ -5163,10 +5151,12 @@
     ctx.fillText("▼", x, y);
   }
 
+  let jamTipShown = false;
   function renderCompassPips(zoom) {
     const targets = [];
     const objective = challenge ? challenges.target(challenge) : null;
     let guide = null;
+    const recRelay = capturedCount() < STEM_DISTRICTS.length ? STEM_DISTRICTS.find((d) => !state.captured[d.stem]) : null;
     if (objective) {
       const oc = challenge.kind === "bus" ? challenges.busColor
         : challenge.kind === "car-race" ? challenges.carRaceColor
@@ -5183,11 +5173,16 @@
       }
       targets.push(guide);
     } else if (capturedCount() < STEM_DISTRICTS.length) {
-      for (const d of STEM_DISTRICTS) if (!state.captured[d.stem]) targets.push({ x: d.booth.x, y: d.booth.y, c: d.color });
+      for (const d of STEM_DISTRICTS) {
+        if (!state.captured[d.stem]) {
+          targets.push({ x: d.booth.x, y: d.booth.y, c: d.color, num: String(d.index + 1), primary: recRelay?.stem === d.stem });
+        }
+      }
     } else if (!state.broadcasted) {
-      targets.push({ x: TOWER.x, y: TOWER.y, c: "#ff85bc" });
+      targets.push({ x: TOWER.x, y: TOWER.y, c: "#ff85bc", primary: true });
     }
     const pad = 42, minY = 66, maxY = vh - 86;
+    const now = performance.now() / 1000;
     for (const t of targets) {
       const sx = (t.x - cam.x) * zoom + vw / 2, sy = (t.y - cam.y) * zoom + vh / 2;
       if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) {
@@ -5204,10 +5199,28 @@
       const angle = Math.atan2(sy - vh / 2, sx - vw / 2);
       const ex = Math.max(pad, Math.min(vw - pad, vw / 2 + Math.cos(angle) * (vw / 2 - pad)));
       const ey = Math.max(minY, Math.min(maxY, vh / 2 + Math.sin(angle) * (vh / 2 - pad)));
-      ctx.save(); ctx.translate(ex, ey); ctx.rotate(angle);
-      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -6); ctx.lineTo(-3, 0); ctx.lineTo(-6, 6); ctx.closePath();
-      if (t === guide) { ctx.strokeStyle = "#171022"; ctx.lineWidth = 3; ctx.stroke(); }
-      ctx.fillStyle = t.c; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(ex, ey);
+      if (t.primary && !reduceMotion) {
+        const pr = 11 + Math.sin(now * 5) * 3;
+        ctx.strokeStyle = t.c; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+        ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.rotate(angle);
+      const sz = t.primary ? 11.5 : 9;
+      ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-6, -6); ctx.lineTo(-3, 0); ctx.lineTo(-6, 6); ctx.closePath();
+      if (t === guide || t.primary) { ctx.strokeStyle = "#171022"; ctx.lineWidth = 3; ctx.stroke(); }
+      ctx.fillStyle = t.c; ctx.fill();
+      ctx.restore();
+      if (t.num) {
+        ctx.font = "800 9.5px 'Fredoka', ui-rounded, sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "#140e21"; ctx.lineWidth = 3;
+        const lx = ex - Math.cos(angle) * 16, ly = ey - Math.sin(angle) * 14 + 3;
+        ctx.strokeText(t.num, lx, ly);
+        ctx.fillStyle = t.c;
+        ctx.fillText(t.num, lx, ly);
+      }
     }
   }
 
@@ -5996,8 +6009,17 @@
   });
   $("reset-btn").addEventListener("click", () => {
     if (!confirm("Reset the city? This removes all progress and settings.")) return;
+    cancelWarp();
     finishChallenge();
-    activeInterior = null; vehicle = null; audio.setIndoor(false);
+    closeTuning();
+    for (const id of ["atlas", "transit-dialog", "vehicle-dialog", "arcade-dialog", "task-dialog", "chamber-dialog"]) {
+      const el = $(id); if (el?.open) el.close();
+    }
+    dialogue.reset(true);
+    activeInterior = null; vehicle = null; previousCar = null; previousBoat = null; audio.setIndoor(false);
+    player.z = 0; player.vz = 0; player.flying = false; player.thrust = false;
+    openDecoder = false; openSalvage = false; arcadeTrace = false; deductionCooldownUntil = 0; tubeDropAt = -Infinity; jamTipShown = false;
+    mode = "roam";
     playerCar.x = PLAYER_CAR_START.x; playerCar.y = PLAYER_CAR_START.y; playerCar.angle = PLAYER_CAR_START.angle; playerCar.speed = 0;
     playerBoat.x = PLAYER_BOAT_START.x; playerBoat.y = PLAYER_BOAT_START.y; playerBoat.angle = PLAYER_BOAT_START.angle; playerBoat.speed = 0;
     for (const bt of BOATS) { bt.ox = 0; bt.oy = 0; bt.vx = 0; bt.vy = 0; }
@@ -6090,7 +6112,7 @@
       else if (k === "e" || k === " " || k === "enter") advancePrologue();
       return;
     }
-    if (!$("dialogue").hidden && dialogueManual) {
+    if (dialogue.isVisible() && dialogue.isManual()) {
       if (e.repeat) return;
       if (k === "escape") dismissDialogue(true);
       else if (k === "e" || k === " " || k === "enter") advanceDialogue();

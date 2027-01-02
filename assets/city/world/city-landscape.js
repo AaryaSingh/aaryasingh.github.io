@@ -95,7 +95,7 @@ window.CityLandscape = (() => {
       { name: "Harbor Service Road", width: 52, points: curve(southKnots)
         .map(([x, y]) => [x, Math.max(4150, Math.min(y, terrain.southShoreY(x) - 92))]) },
       { name: "Upper Terrace Road", width: 74, points: curve([
-        [9388, 634], [9520, 790], [9780, 910], [10220, 860], [10820, 972],
+        [9388, 634], [9548, 634], [9780, 792], [10220, 860], [10820, 972],
         [11568, 1100], [12060, 1136], [12690, 1110], [13100, 1125], [13398, 1134],
       ]) },
       { name: "Foothills Road", width: 56, points: curve([
@@ -145,7 +145,7 @@ window.CityLandscape = (() => {
           const key = `${r.name}:${Math.round(px / 140)}:${Math.round(py / 140)}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          pathJunctions.push({ x: px, y: py, r: Math.max(p.width, r.orient === "h" ? r.h : r.w) * 0.48 });
+          pathJunctions.push({ x: px, y: py, r: Math.min(p.width, r.orient === "h" ? r.h : r.w) * 0.48 });
         }
       }
     }
@@ -219,8 +219,8 @@ window.CityLandscape = (() => {
   }
 
   const falls = [
-    { x: -1940, y: 842, sourceX: -2140, sourceY: 604, width: 71, drop: 144, outlet: [-1476, 860] },
-    { x: -1930, y: 4115, sourceX: -2160, sourceY: 3890, width: 87, drop: 136, outlet: [-1420, 4270] },
+    { x: -1940, y: 816, sourceX: -2140, sourceY: 586, width: 71, drop: 146, outlet: [-1445, 722] },
+    { x: -1930, y: 4115, sourceX: -2160, sourceY: 3890, width: 87, drop: 136, outlet: [-1360, 4265] },
   ];
 
   function rockPolygon(ctx, points, fill) {
@@ -229,8 +229,9 @@ window.CityLandscape = (() => {
 
   function mountains(ctx, terrain, bounds) {
     const { x, y, size, maxY = 8400 } = bounds;
-    if (x > -1580 || y > maxY) return;
+    if (x > -1260 || y > maxY) return;
     ctx.save();
+    if (x <= -1580) {
     const top = Math.floor((y - 220) / 40) * 40, foot = Math.min(maxY + 15, y + size + 220);
     const lip = [];
     for (let yy = top; yy < foot; yy += 40) lip.push([terrain.mountainFaceX(yy), yy]);
@@ -281,9 +282,21 @@ window.CityLandscape = (() => {
       ctx.fillRect(wall - 44, yy + 10, 15, 3);
       ctx.fillStyle = "#273942";
       ctx.fillRect(wall - 42, yy + 27, 31, 3);
+      // Small alpine cliff-ledge pine silhouettes softening the granite border
+      if (random(Math.floor(yy / 40), 7, 9) > 0.62) {
+        const px = wall - 28 - random(Math.floor(yy / 40), 3, 5) * 28, py = yy + 14;
+        ctx.fillStyle = "#193033";
+        ctx.beginPath(); ctx.moveTo(px, py - 18); ctx.lineTo(px + 9, py + 2); ctx.lineTo(px - 9, py + 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#315c54";
+        ctx.beginPath(); ctx.moveTo(px, py - 18); ctx.lineTo(px + 6, py - 4); ctx.lineTo(px - 6, py - 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#77a89666";
+        ctx.fillRect(px - 2, py - 15, 2, 5);
+      }
     }
+    } // end x <= -1580 mountain cliff block; falls continue into lake/creek basins!
     for (const fall of falls) {
       if (fall.y + 190 < y || fall.sourceY - 60 > y + size) continue;
+      if (fall.outlet[0] + 90 < x) continue;
       waterfall(ctx, fall);
     }
     ctx.restore();
@@ -317,13 +330,27 @@ window.CityLandscape = (() => {
     ctx.strokeStyle = "#22465a"; ctx.lineWidth = width * 0.72; ctx.stroke();
     ctx.strokeStyle = "#4d858e"; ctx.lineWidth = width * 0.5; ctx.stroke();
     ctx.strokeStyle = "#8cbdb5"; ctx.lineWidth = 6; ctx.stroke();
-    // Soft mossy splash pool anchoring the waterfall creek outlet
+    // Lush mossy plunge pool at cliff base + seamless lake mouth blend (no hard oval cap inside Mirror Lake!)
+    ctx.beginPath(); ctx.ellipse(x + 6, y + 18, 56, 26, 0.08, 0, TAU);
+    ctx.fillStyle = "#183e54aa"; ctx.fill();
     if (outlet[1] > 3000) {
       ctx.beginPath(); ctx.ellipse(outlet[0] + 18, outlet[1] + 6, 62, 34, 0.12, 0, TAU);
       ctx.fillStyle = "#204c5c"; ctx.fill();
       ctx.beginPath(); ctx.ellipse(outlet[0] + 14, outlet[1] + 4, 46, 23, 0.12, 0, TAU);
       ctx.fillStyle = "#3f7d87"; ctx.fill();
-      ctx.strokeStyle = "#86b5aa66"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = "#86b5aa77"; ctx.lineWidth = 3; ctx.stroke();
+    } else {
+      const mg = ctx.createRadialGradient(outlet[0], outlet[1], 4, outlet[0], outlet[1], 56);
+      mg.addColorStop(0, "rgba(140, 210, 210, 0.55)");
+      mg.addColorStop(0.55, "rgba(63, 125, 135, 0.28)");
+      mg.addColorStop(1, "rgba(32, 76, 92, 0)");
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(outlet[0], outlet[1], 56, 0, TAU); ctx.fill();
+    }
+    // Mossy wet boulders flanking the waterfall base
+    for (const [bx, by, br] of [[x - 42, y + 10, 13], [x + 38, y + 14, 15], [x - 24, y + 26, 9]]) {
+      ctx.fillStyle = "#333f52"; ctx.beginPath(); ctx.ellipse(bx, by, br, br * 0.65, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#627385"; ctx.beginPath(); ctx.ellipse(bx - 3, by - 2, br * 0.55, br * 0.35, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#4c8062"; ctx.fillRect(bx - br * 0.5, by + 1, br * 0.6, 3);
     }
     for (let i = 0; i < 9; i++) {
       ctx.beginPath(); ctx.ellipse(x - 40 + i * 12, y + 19 + Math.sin(i) * 9, 14, 6, 0, 0, TAU);

@@ -58,17 +58,24 @@ window.CitySave = (() => {
         localStorage.getItem("pirate_radio_city_v1") ||
         "null"
       );
-      if (!raw || typeof raw !== "object") return defaultState();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaultState();
+      const isPlainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+      const safeObj = (v) => isPlainObj(v) ? v : {};
+      const safeNonNegInt = (v) => (Number.isFinite(v) && v >= 0) ? Math.floor(v) : 0;
       const merged = { ...defaultState(), ...raw };
-      if (!merged.challengeBest || typeof merged.challengeBest !== "object") merged.challengeBest = {};
-      if (!Number.isFinite(merged.arcadeBest) || merged.arcadeBest < 0) merged.arcadeBest = 0;
-      if (!merged.landmarks || typeof merged.landmarks !== "object") merged.landmarks = {};
-      if (!merged.posters || typeof merged.posters !== "object") merged.posters = {};
-      if (!merged.exhibits || typeof merged.exhibits !== "object") merged.exhibits = {};
-      if (!merged.evidence || typeof merged.evidence !== "object" || Array.isArray(merged.evidence)) merged.evidence = {};
-      if (!merged.bearings || typeof merged.bearings !== "object" || Array.isArray(merged.bearings)) merged.bearings = {};
-      if (!merged.mutedTapes || typeof merged.mutedTapes !== "object") merged.mutedTapes = {};
-      if (!merged.visitedStops || typeof merged.visitedStops !== "object") merged.visitedStops = {};
+      merged.captured = safeObj(merged.captured);
+      merged.mutedStems = safeObj(merged.mutedStems);
+      merged.ranks = safeObj(merged.ranks);
+      merged.tapes = safeObj(merged.tapes);
+      merged.challengeBest = safeObj(merged.challengeBest);
+      merged.arcadeBest = safeNonNegInt(merged.arcadeBest);
+      merged.landmarks = safeObj(merged.landmarks);
+      merged.posters = safeObj(merged.posters);
+      merged.exhibits = safeObj(merged.exhibits);
+      merged.evidence = safeObj(merged.evidence);
+      merged.bearings = safeObj(merged.bearings);
+      merged.mutedTapes = safeObj(merged.mutedTapes);
+      merged.visitedStops = safeObj(merged.visitedStops);
       if (typeof merged.hasJumpBoots !== "boolean") merged.hasJumpBoots = false;
       merged.hasJetpack = merged.hasJetpack === true && merged.broadcasted === true;
       merged.carTier = Number.isFinite(merged.carTier) ? Math.max(0, Math.min(3, Math.floor(merged.carTier))) : 0;
@@ -80,30 +87,32 @@ window.CitySave = (() => {
       if (typeof merged.muteDefeated !== "boolean") merged.muteDefeated = false;
       if (typeof merged.evidenceAired !== "boolean") merged.evidenceAired = false;
       if (typeof merged.tubeAtFinish !== "boolean") merged.tubeAtFinish = false;
-      if (typeof merged.bureauTickets !== "number") merged.bureauTickets = 0;
-      if (typeof merged.arrests !== "number" || merged.arrests < 0) merged.arrests = 0;
+      merged.bureauTickets = safeNonNegInt(merged.bureauTickets);
+      merged.arrests = Math.min(2, safeNonNegInt(merged.arrests));
       if (typeof merged.waypoint !== "string") merged.waypoint = null;
       if (typeof merged.prologueSeen !== "boolean") {
-        merged.prologueSeen = Object.keys(merged.captured || {}).length > 0 || !!merged.broadcasted;
+        merged.prologueSeen = Object.keys(merged.captured).length > 0 || !!merged.broadcasted;
       }
-      if (!merged.quests || typeof merged.quests !== "object") merged.quests = {};
-      if (!merged.questProgress || typeof merged.questProgress !== "object") merged.questProgress = {};
+      merged.quests = safeObj(merged.quests);
+      merged.questProgress = safeObj(merged.questProgress);
+      const VALID_Q = new Set(["idle", "active", "hasItem", "powered"]);
       // Backwards-compat: any relay already captured in older saves is already powered ON!
       for (const d of STEM_DISTRICTS) {
         const q = QUESTS.find((qq) => qq.stem === d.stem);
         const lastIdx = q ? q.steps.length - 1 : 0;
-        if (merged.captured[d.stem] && merged.quests[d.stem] !== "powered") {
+        const rawStatus = merged.quests[d.stem];
+        if (merged.captured[d.stem] && rawStatus !== "powered") {
           merged.quests[d.stem] = "powered";
           merged.questProgress[d.stem] = lastIdx;
-        } else if (!merged.quests[d.stem]) {
+        } else if (!VALID_Q.has(rawStatus)) {
           merged.quests[d.stem] = "idle";
           merged.questProgress[d.stem] = 0;
-        } else if (merged.quests[d.stem] === "hasItem") {
+        } else if (rawStatus === "hasItem") {
           merged.questProgress[d.stem] = lastIdx;
-        } else if (typeof merged.questProgress[d.stem] !== "number") {
+        } else if (!Number.isFinite(merged.questProgress[d.stem])) {
           merged.questProgress[d.stem] = 0;
         } else {
-          merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, merged.questProgress[d.stem]));
+          merged.questProgress[d.stem] = Math.max(0, Math.min(lastIdx, Math.floor(merged.questProgress[d.stem])));
         }
       }
       // Older active Lead quests retain their posters and records in the new case.

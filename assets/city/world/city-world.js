@@ -904,7 +904,7 @@
       turnInLine: "Grid's live! Tune Relay 01 to drop the drums.",
       turnInCards: [
         { speaker: "CONDUCTOR M.", text: "Hear that hum? Third rail is singing again—and the whole downtown subway loop just woke up!" },
-        { speaker: "CONDUCTOR M.", text: "Subway Grate, Clocktower, Sky Arcade, Overpass, and Laundromat are linked now. Step onto the pad and tune the drums back into the city." },
+        { speaker: "CONDUCTOR M.", text: "Use METRO stations to hop districts fast, grab the Neon Cruiser east of the plaza, or sail the Harbor Launch from Central Pier. Now step onto the pad and tune the drums!" },
       ],
       steps: [
         {
@@ -942,7 +942,7 @@
         },
         {
           type: "switch", interiorId: "metro", x: 180, y: 168, art: "breaker", label: "Ticket Breaker",
-          hint: "Flip Ticket Breaker (METRO)",
+          hint: "Flip Ticket Breaker (0-4-1-2) · METRO",
           prompt: "Flip Ticket Hall breaker",
           doneLine: "The Ticket Breaker restored power. Tune Relay 01 at Subway Grate.",
           doneCards: [
@@ -950,7 +950,7 @@
             { speaker: "Metro Ticket Hall", portrait: "archive", text: "Warm amber lamps buzz alive down the tunnel, and Relay 01 at Subway Grate wakes up with a bassy kick. Head outside!" },
           ],
           remindCards: [
-            { speaker: "CONDUCTOR M.", text: "You have RAILBIRD's code! Get inside METRO and throw the Ticket Breaker on the left wall." },
+            { speaker: "CONDUCTOR M.", text: "You have RAILBIRD's code: 0-4-1-2! Get inside METRO and throw the Ticket Breaker on the left wall." },
             { speaker: "CONDUCTOR M.", text: "Don't worry about blowing a fuse—I've been running these tracks on hope since 2019." },
           ],
         },
@@ -994,10 +994,10 @@
         {
           type: "challenge", kind: "car-race", x: 1180, y: 3015, label: "West Cargo Pursuit",
           rivalNpc: { name: "CLERK VALE", portrait: "vale", color: "#ffbd59", coat: "#2c2836", sprite: "jammer", vehicle: "car" },
-          hint: "Intercept Vale on Overpass Highway",
+          hint: "Intercept Vale on Overpass Hwy (Shift boosts)",
           prompt: "Intercept Clerk Vale",
           preRaceCards: [
-            { speaker: "DJ STATIC", text: "Vale is moving. Reach the West Cargo Impound gate first. Follow the route markers or take a side street.", doneLabel: "Start pursuit" },
+            { speaker: "DJ STATIC", text: "Vale is moving! Grab the Neon Cruiser east of the plaza (or loan one right here) and press [Shift] on the beat to boost to the West Cargo Impound gate first.", doneLabel: "Start pursuit" },
           ],
           winCards: [
             { speaker: "DJ STATIC", text: "Vale turned away from the gate. The crate fell out of his trunk. Get the tube before he comes back." },
@@ -1057,7 +1057,7 @@
         },
         {
           type: "challenge", kind: "harbor", x: 2265, y: 3380, label: "Transmitter Run",
-          hint: "Launch from Central Pier",
+          hint: "Board Harbor Launch [E] at Central Pier",
           prompt: "Start the Transmitter Run",
           doneLine: "The transmitter is offline. Inspect the recovery float.",
         },
@@ -1106,7 +1106,7 @@
         },
         {
           type: "challenge", kind: "bus", x: 8020, y: 1560, label: "Night Bus Sprint",
-          hint: "Intercept the speeding Night Bus at Copper Night Market",
+          hint: "Intercept Night Bus · Copper Mkt ([F] swaps bands)",
           prompt: "Start the Night Bus sprint",
           doneLine: "Four fragments ripped! Take them to the Sky Arcade sync terminal.",
         },
@@ -1168,7 +1168,7 @@
         },
         {
           type: "item", interiorId: "far-lantern-beacon", x: 513, y: 268, art: "record",
-          label: "Master recording", evidenceId: "lead-master-recording", hint: "Recover the master recording at Far Lantern Signal House",
+          label: "Master recording", evidenceId: "lead-master-recording", hint: "Far Lantern Signal House (ferry from East Breakwater)",
           prompt: "Play the master recording",
           doneCards: [
             { speaker: "BEAM KEEPER", text: "They sent me the clean copy on the last boat. I hid it in the signal house." },
@@ -1775,7 +1775,7 @@
       {
         type: "challenge", kind: "boat-race", x: 960, y: 4465, label: "Cargo Interception",
         rivalNpc: { name: "SIREN-4", portrait: "siren", color: "#8ec5ff", coat: "#243044", sprite: "sweep", vehicle: "boat" },
-        hint: "Intercept SIREN-4 from West Cargo Pier",
+        hint: "Intercept SIREN-4 from West Cargo Pier (ferry / Launch [E])",
         prompt: "Start cargo interception",
         preRaceCards: [{ speaker: "DJ STATIC", text: "The cargo ship is closing on the rendezvous. Take the buoy route and reach it before the cutter.", doneLabel: "Launch" }],
         winCards: [{ speaker: "DJ STATIC", text: "SIREN-4 cut across your wake. The towline snapped. Move alongside the crate and bring it aboard." }],
@@ -1843,8 +1843,8 @@
   WORLD.SUB_LAKES = [
     { id: "tarn-nw", x: -1565, y: -115, rx: 108, ry: 82, seed: 3.1 },
     { id: "tarn-ne", x: -340, y: -60, rx: 132, ry: 92, seed: 4.7 },
-    { id: "tarn-sw", x: -1450, y: 1860, rx: 145, ry: 100, seed: 1.9 },
-    { id: "tarn-se", x: -460, y: 1875, rx: 120, ry: 86, seed: 6.2 },
+    { id: "tarn-sw", x: -1420, y: 2060, rx: 118, ry: 72, seed: 1.9 },
+    { id: "tarn-se", x: -480, y: 2340, rx: 118, ry: 86, seed: 6.2 },
   ];
   WORLD.NORTH_SHORE_Y = -360;
   WORLD.NE_OCEAN_X = 9520;
@@ -1938,8 +1938,13 @@
     const cliffTop = OUT_RIDGE_Y, cliffBot = OUT_RIDGE_Y + RIDGE_H;
     // With Spring Boots mid-jump (z > 18), players gracefully leap right OVER the Northern Ridge wall!
     if ((entity.z || 0) <= 18 && entity.y + radius > cliffTop && entity.y - radius < cliffBot) {
-      const onStairs = STAIRS.some((s) => entity.x >= s.x + radius * 0.6 && entity.x <= s.x + s.w - radius * 0.6);
-      if (!onStairs) {
+      const stair = STAIRS.find((s) => entity.x >= s.x - 1 && entity.x <= s.x + s.w + 1);
+      if (stair) {
+        // Keep players cleanly inside stair walls when brushing a banister instead of snapping north/south!
+        if (entity.y > cliffTop + radius * 0.25 && entity.y < cliffBot - radius * 0.25) {
+          entity.x = Math.max(stair.x + radius * 0.8, Math.min(stair.x + stair.w - radius * 0.8, entity.x));
+        }
+      } else {
         entity.y = Math.abs(entity.y - cliffTop) < Math.abs(entity.y - cliffBot) ? cliffTop - radius : cliffBot + radius;
       }
     }

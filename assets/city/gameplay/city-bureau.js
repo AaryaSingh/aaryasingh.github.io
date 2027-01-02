@@ -87,7 +87,7 @@ window.CityBureau = (() => {
       name: "AGENT HUSH",
       kind: "jammer",
       portrait: "vale",
-      minRelays: 0,
+      minRelays: 1, // Keep 00.00 FM Plaza & Relay 01 onboarding safe before Midtown patrols deploy!
       waypoints: [
         { x: 2894, y: 2134 },
         { x: 6306, y: 2134 },
@@ -394,7 +394,7 @@ window.CityBureau = (() => {
     let spottedBy = null;
     let fastLock = false;
     // Patrol radar pings detect the player even if audio is muted (never during interiors/challenges/cooldown).
-    const canDetect = mode === "roam" && !activeInterior && !opts.inChallenge && state.hitCd <= 0;
+    const canDetect = mode === "roam" && !activeInterior && !opts.inChallenge && !opts.warpBusy && state.hitCd <= 0;
 
     for (const u of state.units) {
       const def = u.def;

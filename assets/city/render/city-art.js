@@ -66,7 +66,42 @@
         if (dx*dx+dy*dy<=r*r) rect(x+dx,y+dy,1+rnd(3),1,palette[dx+dy < -r*.6 ? 5 : 3]);
       }
     }
-    if (kind === "pine") {
+    if (kind === "palm") {
+      // Breezy curved coastal palm with ringed bark, coconuts & layered drooping fronds!
+      const lean = (variant % 2 === 0 ? 1 : -1) * (4 + rnd(5));
+      const topX = 32 + lean, topY = 20 + rnd(4);
+      for (let t = 0; t <= 26; t++) {
+        const u = t / 26;
+        const bx = 32 + lean * (u * u * 1.15 - u * 0.15);
+        const by = 63 - u * (63 - topY);
+        const tw = Math.max(3, Math.round(6 - u * 2.5));
+        rect(bx - tw / 2, by, tw, 2, ink);
+        rect(bx - tw / 2 + 1, by, Math.max(1, tw - 2), 2, t % 3 === 0 ? "#8e5f48" : "#674139");
+        if (t % 3 === 1 && tw > 3) rect(bx - tw / 2 + 1, by, 1, 2, "#c28e67");
+      }
+      // 7 arched palm fronds radiating from crown (back layer dark, front layer bright sunlit teal-green)
+      const fronds = [
+        [-2.75, 22, "#193c42", "#2b6e66"], [-0.38, 22, "#193c42", "#2b6e66"],
+        [-2.15, 24, "#1e4b4d", "#3d8c78"], [-0.95, 24, "#1e4b4d", "#3d8c78"],
+        [2.85, 21, "#225750", "#55a87e"], [0.28, 21, "#225750", "#55a87e"],
+        [-1.55, 19, "#2d6f5c", "#97cf8a"],
+      ];
+      for (const [ang, len, shadeCol, litCol] of fronds) {
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        for (let s = 0; s <= len; s++) {
+          const u = s / len;
+          const fx = topX + dx * s;
+          const fy = topY + dy * s + u * u * (len * 0.56);
+          const leafW = Math.max(1, Math.round((1 - Math.abs(u - 0.35) * 1.3) * 4.5));
+          rect(fx, fy + 1, 2, leafW, shadeCol);
+          rect(fx, fy, 2, Math.max(1, Math.ceil(leafW * 0.55)), u < 0.72 ? litCol : "#b8df9a");
+        }
+      }
+      for (const [cx, cy] of [[-2, 2], [2, 2], [0, 4]]) {
+        oval(topX + cx, topY + cy, 2, 2, "#4b2c25");
+        rect(topX + cx - 1, topY + cy - 1, 1, 1, "#8d5846");
+      }
+    } else if (kind === "pine") {
       for(let i=0;i<4;i++) {
         const top=35-i*11, width=24-i*5;
         for(let j=0;j<width*2;j++){
@@ -154,7 +189,13 @@
       const {canvas,g,rect,oval,line,rnd,light}=painter(w+36,base+padTop+18,b.x*17+b.y);
       g.translate(12,padTop);
       const accent=b.accent||"#91e9ed";
-      const glassDark="#141d33", glassMid="#1f3152", glassHi="#355582";
+      const themes = [
+        ["#141d33","#1f3152","#355582","#86b8e0"], // Midnight Sapphire
+        ["#12242c","#1d3c47","#2d6370","#7fd0c9"], // Emerald Glass
+        ["#1d162e","#2e234a","#4a3a70","#c2a8ff"], // Twilight Plum
+        ["#231b24","#392a36","#59424d","#f0b88c"], // Warm Bronze
+      ];
+      const [glassDark, glassMid, glassHi, reflectCol] = themes[rnd(themes.length)];
       // Deep drop shadow grounding the skyscraper base
       rect(7,wall+6,w+5,h+2,"#0a091cb0");
       // Main glass curtain-wall shaft
@@ -163,22 +204,26 @@
       // Subtle vertical steel curtain mullions & sky reflection diagonal streaks
       for(let x=2;x<w-2;x+=7) {
         rect(x,h+1,5,wall-3,(x%14===2)?glassMid:glassDark);
-        rect(x,h+1,1,wall-3,"#5e82ad55");
+        rect(x,h+1,1,wall-3,reflectCol+"44");
       }
-      for(let i=0;i<5;i++){
-        const sx=6+rnd(Math.max(8,w-24));
-        for(let y=h+2;y<base-12;y+=3) rect(sx+Math.floor((y-h)*0.22),y,3,2,"#86b8e024");
+      for(let i=0;i<6;i++){
+        const sx=4+rnd(Math.max(8,w-20));
+        for(let y=h+2;y<base-14;y+=3) rect(sx+Math.floor((y-h)*0.22),y,3,2,reflectCol+"28");
       }
-      // Illuminated office window bands + dark moody floors
+      // Illuminated office window bands + dark moody floors + subtle warm sill reflection
       for(let y=h+5;y<base-18;y+=6){
         const bandLit=rnd(5)>0;
         for(let x=4;x<w-8;x+=8){
           const lit=bandLit && rnd(4)>0;
-          const col=lit?(rnd(6)===0?accent:rnd(3)===0?"#ffefc2":"#7ec8e8"):"#101728";
+          const col=lit?(rnd(6)===0?accent:rnd(3)===0?"#ffefc2":reflectCol):"#101728";
           rect(x,y,5,3,col);
           if(lit && rnd(4)===0) light(x+2,y+1,9,accent+"44");
         }
       }
+      // Ground-level ambient occlusion fade
+      const baseSh = g.createLinearGradient(0, base-26, 0, base-14);
+      baseSh.addColorStop(0, "#00000000"); baseSh.addColorStop(1, "#08061488");
+      rect(1, base-26, w-2, 12, baseSh);
       // Double-height glowing lobby & glass entrance canopy at ground level
       rect(0,base-16,w,16,ink);
       rect(1,base-15,w-2,14,"#1c2742");
@@ -194,25 +239,49 @@
       light(mid,base-4,24,accent+"66");
       // Vertical neon trim ribs along corners
       rect(0,h,2,wall,accent); rect(w-2,h,2,wall,accent);
-      // Setback glass crown roof terrace
+      // Setback glass crown roof terrace with gravel/membrane texture + parapet rim
       rect(-2,0,w+4,h+2,ink);
       rect(0,1,w,h-1,"#1e2944");
       rect(2,3,w-4,h-5,glassMid);
+      for(let rx=5;rx<w-6;rx+=6) rect(rx,4,1,h-7,"#0d12242e");
       rect(-2,h-2,w+4,3,ink); rect(-1,h-1,w+2,1,accent);
       rect(-2,0,w+4,2,accent);
-      // Recessed mechanical penthouse + illuminated skylight OR rooftop helipad
-      const pw=Math.max(20,Math.floor(w*0.58)), ph=Math.max(12,Math.floor(h*0.46));
+      // Corner parapet aviation lights
+      for(const [cx,cy] of [[1,2],[w-3,2],[1,h-4],[w-3,h-4]]) {
+        rect(cx,cy,2,2,"#ff7a70"); light(cx+1,cy+1,7,"#ff7a7055");
+      }
+      // Landscaped rooftop green terrace hedges along front parapet
+      if(h>=44 && w>=80){
+        for(const hx of [6,w-24]){
+          rect(hx,h-10,18,6,ink); rect(hx+1,h-9,16,4,"#275447");
+          rect(hx+2,h-8,6,2,"#68aa7c"); rect(hx+10,h-8,5,2,"#4f8f6b");
+        }
+      }
+      // Recessed mechanical penthouse + illuminated skylight + dual HVAC fan chillers
+      const pw=Math.max(20,Math.floor(w*0.56)), ph=Math.max(12,Math.floor(h*0.42));
       const px=Math.floor((w-pw)/2), py=Math.floor((h-ph)/2);
       rect(px-1,py-1,pw+2,ph+2,ink); rect(px,py,pw,ph,"#172138");
       rect(px+2,py+2,pw-4,ph-4,"#273859");
-      for(let x=px+5;x<px+pw-6;x+=8) rect(x,py+4,4,ph-8,glassHi);
+      for(let x=px+5;x<px+pw-6;x+=8) {
+        rect(x,py+4,4,ph-8,glassHi);
+        rect(x+1,py+5,2,Math.max(2,Math.floor((ph-10)*0.45)),cream+"aa");
+      }
+      // Dual rooftop HVAC cooling fan units on left roof deck
+      if(px>=18){
+        for(const fy of [Math.max(7,py-2), Math.min(h-20,py+12)]){
+          rect(5,fy,12,10,ink); rect(6,fy+1,10,8,"#525d73");
+          oval(11,fy+5,3,3,"#1b2234"); rect(10,fy+4,2,2,"#8d9db8");
+        }
+      }
       if (w >= 96 && h >= 58) {
-        // Stylized rooftop helipad circle with soft H mark
+        // Stylized rooftop helipad circle with painted H mark & ring lamps
         const hx=px+pw+Math.min(18,Math.floor((w-px-pw)/2));
         if (hx+12<w) {
           const hy=Math.floor(h/2);
-          oval(hx,hy,9,9,ink); oval(hx,hy,8,8,"#2b344d");
+          oval(hx,hy,10,10,ink); oval(hx,hy,9,9,"#2b344d"); oval(hx,hy,7,7,"#3a4663");
+          oval(hx,hy,6,6,"#2b344d");
           rect(hx-3,hy-3,1,7,cream); rect(hx+2,hy-3,1,7,cream); rect(hx-3,hy,6,1,cream);
+          for(const [lx,ly] of [[-9,0],[9,0],[0,-9],[0,9]]) rect(hx+lx,hy+ly,1,1,"#ffd166");
         }
       }
       // Tall twin rooftop communication spire & aviation beacon
@@ -236,40 +305,144 @@
     const {canvas,g,rect,oval,line,rnd,light}=painter(w+36,h+wall+56,b.x*17+b.y);
     g.translate(12,22);
     const base=h+wall, mid=Math.floor(w/2), shop=!!b.sign;
-    const colors=[
-      ["#292340","#433e62","#686087","#9b94ae"],
-      ["#392138","#773849","#ae5856","#e98e69"],
-      ["#182139","#23505e","#387782","#6eb3ab"],
-      ["#2a1e33","#53374c","#8b5766","#c98277"]
-    ];
-    const roof=colors[b.kind==="ramen"?1:b.kind==="arcade"?2:rnd(4)];
+    // Detect distinct regional architecture by world position (zero collision change!)
+    const biome = (b.x < 250 && b.y > 4050) ? "saltpine"
+      : (b.x > 300 && b.x < 3400 && b.y > 5900) ? "driftwood"
+      : (b.x < -100 && b.y > 1950 && b.y <= 4100) ? "foothills"
+      : "urban";
+
+    const roofSets = {
+      saltpine: [
+        ["#233540","#365463","#4e7685","#87b0bd"], // Coastal slate blue
+        ["#293c36","#3b5b4f","#537e6d","#8eb8a3"], // Standing-seam sea pine
+        ["#3d302a","#63493e","#8d6856","#c79f84"], // Weathered cedar shake
+      ],
+      driftwood: [
+        ["#1a3e47","#2b6f78","#449ea6","#8eddd9"], // Ocean corrugated tin
+        ["#523029","#944a38","#c76d4f","#f2b185"], // Sun-baked terracotta
+        ["#4c3d22","#806936","#b39552","#ebd58c"], // Woven golden thatch
+      ],
+      foothills: [
+        ["#262e36","#3d4854","#5a6773","#9eb0b8"], // Frosted granite slate
+        ["#21332c","#315244","#497561","#88b096"], // Mossy lodge shingle
+      ],
+      urban: [
+        ["#292340","#433e62","#686087","#9b94ae"],
+        ["#392138","#773849","#ae5856","#e98e69"],
+        ["#182139","#23505e","#387782","#6eb3ab"],
+        ["#2a1e33","#53374c","#8b5766","#c98277"],
+        ["#282f30","#3f544f","#5c7a72","#97b8ac"],
+      ],
+    };
+    const wallSets = {
+      saltpine: [
+        ["#cfd9d4","#e3ece8","#9fb0a9","#526961"], // Mist white clapboard
+        ["#a8bfb0","#c1d6c8","#819c8b","#3e594a"], // Coastal sage siding
+        ["#a4b7c9","#bfd2e3","#7d92a6","#3c4f63"], // Harbor slate blue
+        ["#dfd4bc","#efe5ce","#b8aa8f","#665942"], // Warm buttercream
+      ],
+      driftwood: [
+        ["#f0dfca","#fff2de","#c9b399","#7a6550"], // Sun-bleached plaster
+        ["#e6a69d","#f7c4bc","#bf7e76","#754542"], // Coral bungalow
+        ["#a4d6cc","#c4ebe3","#78ab9f","#3e6b63"], // Seafoam cottage
+        ["#edd08e","#f9e4ad","#c4a263","#785f33"], // Sunflower shack
+      ],
+      foothills: [
+        ["#5c4134","#755342","#422d23","#2e2019"], // Dark cedar log cabin
+        ["#664d3e","#82624f","#4c382c","#36281f"], // Warm pine lodge
+      ],
+      urban: [
+        ["#604051","#80505a","#704755","#52364c"], // Classic plum brick
+        ["#704e46","#8f6356","#7c564a","#5a3c35"], // Warm terracotta
+        ["#565369","#706d85","#625e75","#454257"], // Slate limestone
+        ["#465366","#5d6e85","#506075","#364154"], // Indigo concrete
+        ["#54615b","#6b7d75","#5e6e67","#404d47"], // Sage stucco
+      ],
+    };
+    const rList = roofSets[biome];
+    const roof = rList[(biome === "urban" && b.kind === "ramen") ? 1 : (biome === "urban" && b.kind === "arcade") ? 2 : rnd(rList.length)];
+    const [wBase, wHi, wMid, wShade] = wallSets[biome][rnd(wallSets[biome].length)];
     rect(5,wall+5,w+4,h+1,"#0d0b20a6");
     rect(0,h,w,wall,ink);
-    rect(1,h,w-2,wall-3,"#604051");
-    for(let y=h+1;y<base-4;y+=4) for(let x=2+(y%8);x<w-10;x+=10)
-      rect(x,y,9,3,["#80505a","#704755","#52364c"][rnd(3)]);
-    for(let x=2;x<w-3;x+=14){
-      rect(x,h,2,wall-2,"#321f38"); rect(x,h,1,wall-2,"#b2735b");
+    rect(1,h,w-2,wall-2,wBase);
+
+    if (biome === "saltpine") {
+      // Horizontal clapboard siding + stone foundation plinth
+      for(let y=h+2;y<base-5;y+=3) { rect(1,y,w-2,1,wHi); rect(1,y+2,w-2,1,wMid+"aa"); }
+      rect(1,base-5,w-2,4,"#6d717a");
+      for(let x=2;x<w-4;x+=6) rect(x,base-4,5,2,"#8a909b");
+    } else if (biome === "driftwood") {
+      // Breeze stucco texture + weathered timber stilt base strip
+      for(let y=h+3;y<base-5;y+=5) for(let x=2;x<w-4;x+=12) rect(x,y,8,1,wHi+"99");
+      rect(1,base-5,w-2,4,"#8a6144");
+      for(let x=3;x<w-4;x+=10) rect(x,base-6,3,5,"#593c2a");
+    } else if (biome === "foothills") {
+      // Interlocking cedar logs + heavy river-stone foundation
+      for(let y=h+1;y<base-7;y+=4) { rect(1,y,w-2,3,wBase); rect(1,y,w-2,1,wHi); rect(1,y+3,w-2,1,wShade); }
+      rect(1,base-7,w-2,6,"#575e6b");
+      for(let x=2;x<w-4;x+=7) rect(x,base-6,6,4,rnd(2)?"#7b8494":"#677080");
+    } else {
+      // Varied masonry courses with subtle ground grime fade
+      for(let y=h+1;y<base-4;y+=4) for(let x=2+(y%8);x<w-10;x+=10)
+        rect(x,y,9,3,[wHi,wMid,wShade][rnd(3)]);
+      const grime = g.createLinearGradient(0, base-14, 0, base-2);
+      grime.addColorStop(0,"#00000000"); grime.addColorStop(1,"#0c081c66");
+      rect(1,base-14,w-2,12,grime);
     }
+    // Corner pilasters / notched log ends
+    for(const x of (biome === "urban" ? [2, w-4] : [1, w-3])) {
+      rect(x,h,2,wall-2,wShade); rect(x,h,1,wall-2,biome === "foothills" ? "#997057" : wHi);
+    }
+    // Windows with shutters & flower boxes (Saltpine), teal louvers (Driftwood), or warm firelight (Foothills)
     for(let x=6;x<w-12;x+=14){
       const lit = shop || rnd(4)>0, y=base-14;
-      rect(x-1,y-1,10,13,ink); rect(x,y,8,10,lit?"#ec8652":"#28344e");
-      rect(x,y+1,8,6,lit?cream:"#385070");
+      if(biome === "saltpine"){
+        rect(x-3,y,2,10,roof[1]); rect(x+9,y,2,10,roof[1]);
+      }
+      rect(x-1,y-1,10,13,ink); rect(x,y,8,10,lit?"#ec9b52":biome==="driftwood"?"#2c6270":"#28344e");
+      rect(x,y+1,8,6,lit?cream:biome==="driftwood"?"#4d96a6":"#385070");
       rect(x+3,y,1,10,"#4c2536"); rect(x,y+4,8,1,"#4c2536");
-      rect(x-2,y+11,12,1,"#d89570");
-      if(lit) light(x+4,y+3,14,"#ffb54755");
+      rect(x-2,y+11,12,1,"#e0ccb0");
+      if(biome === "saltpine" && rnd(2)===0){
+        rect(x-1,y+10,10,3,"#59382e"); rect(x,y+9,8,2,"#3d7a58");
+        rect(x+1,y+9,2,1,"#ff9eb5"); rect(x+5,y+9,2,1,"#ffd166");
+      }
+      if(lit) light(x+4,y+3,14,biome==="foothills"?"#ff994066":"#ffb54755");
       if(wall>=32) {
         rect(x-1,h+5,10,9,ink); rect(x,h+6,8,6,rnd(3)?gold:"#38425c");
         rect(x+3,h+6,2,6,ink);
       }
     }
-    rect(mid-7,base-17,14,18,ink); rect(mid-5,base-15,10,15,"#63374a");
+    // Fire escape iron balcony on tall urban apartment/office walls
+    if(biome==="urban" && wall>=34 && w>=76 && b.kind!=="container"){
+      const fx = Math.floor(w*0.18);
+      rect(fx,h+14,18,1,ink); rect(fx,h+10,18,1,"#8c95ad");
+      for(let rx=fx;rx<=fx+16;rx+=4) rect(rx,h+10,1,5,"#5a6278");
+      line(fx+14,h+15,fx+4,base-8,"#4b5369",1);
+    }
+    // Doorway & porch awning
+    rect(mid-7,base-17,14,18,ink); rect(mid-5,base-15,10,15,biome==="saltpine"?roof[1]:"#63374a");
     rect(mid-4,base-14,8,8,shop?cream:"#bd714e"); rect(mid,base-15,1,14,ink);
-    rect(mid-10,base,20,2,"#c89779"); rect(mid-12,base+2,24,2,"#715163");
+    rect(mid-10,base,20,2,biome==="driftwood"?"#d9b382":"#c89779"); rect(mid-12,base+2,24,2,"#715163");
     light(mid,base+3,27,shop?"#ffbd5659":"#ff8b4338");
+    // Foothills firewood stack & Saltpine warm porch lantern
+    if(biome==="foothills" && w>=48){
+      for(let row=0;row<3;row++) for(let lx=0;lx<4;lx++) oval(6+lx*3,base-2-row*2,1,1,row%2?"#9e6c4b":"#784d35");
+    }
+    if(biome==="driftwood" && w>=54){
+      // Leaning pastel surfboard beside Driftwood shopfront!
+      const sx = w-11, sc = b.accent || "#5ce1d6";
+      oval(sx,base-9,2,8,ink); oval(sx,base-9,1,7,sc); rect(sx,base-11,1,5,cream);
+    }
     if(shop) for(let x=1;x<w-5;x+=5) {
-      rect(x,base-20,5,5,(x%10===1)?b.accent:"#ffe0aa");
+      rect(x,base-20,5,5,(x%10===1)?(b.accent||"#ff85bc"):"#ffe0aa");
       rect(x,base-17,5,3,"#5c294977"); rect(x,base-14,5,1,ink);
+    }
+    // Vertical hanging neon side blade-sign on urban shops!
+    if(biome==="urban" && shop && wall>=28 && w>=58){
+      rect(w-3,h+6,5,16,ink); rect(w-2,h+7,3,14,b.accent||"#ff85bc");
+      rect(w-1,h+9,1,3,cream); rect(w-1,h+14,1,3,cream);
+      light(w,h+14,12,(b.accent||"#ff85bc")+"66");
     }
     // Each course has a dark lip and a bright edge. The hips converge at the ridge.
     rect(-2,0,w+4,h+3,ink);
@@ -282,6 +455,8 @@
         rect(x,y,1,2,roof[Math.min(3,color+1)]); rect(x,y+2,6,1,"#100b2444");
       }
     }
+    // Subtle alpine snow frosting along foothills ridge
+    if(biome==="foothills") for(let x=4;x<w-6;x+=4) rect(x,ridge-1+(x%3),3,2,"#ddebf0bb");
     for(const s of [-1,1]){
       const edge=s<0?0:w;
       line(edge,h,edge-s*(h-ridge)*.53,ridge,ink,2);
@@ -297,11 +472,27 @@
       for(let x=20;x<w-13;x+=34){
         const y=Math.floor(h*.66);
         if((b.kind==="vinyl"||b.kind==="laundromat") || h<30) break;
-        rect(x-7,y-5,15,11,ink); rect(x-5,y-4,11,8,"#b66c5e");
-        rect(x-3,y-3,7,6,rnd(3)?cream:"#475a74"); rect(x,y-3,1,6,ink);
-        for(let i=0;i<9;i++)rect(x-i,y-13+i,2*i+1,2,roof[0]);
-        line(x-9,y-4,x,y-13,roof[3]); line(x,y-13,x+9,y-4,roof[3]);
-        rect(x-8,y+5,17,1,gold);
+        if(biome==="urban" && rnd(3)===0){
+          // Rooftop solar panel / skylight glass grid
+          rect(x-8,y-5,16,10,ink); rect(x-7,y-4,14,8,"#203a59");
+          for(let sx=x-5;sx<x+6;sx+=4) rect(sx,y-3,2,6,"#5ca0c9");
+        } else {
+          rect(x-7,y-5,15,11,ink); rect(x-5,y-4,11,8,"#b66c5e");
+          rect(x-3,y-3,7,6,rnd(3)?cream:"#475a74"); rect(x,y-3,1,6,ink);
+          for(let i=0;i<9;i++)rect(x-i,y-13+i,2*i+1,2,roof[0]);
+          line(x-9,y-4,x,y-13,roof[3]); line(x,y-13,x+9,y-4,roof[3]);
+          rect(x-8,y+5,17,1,gold);
+        }
+      }
+      // Rooftop HVAC unit on urban buildings OR elevated wooden water tank on large apartments/towers
+      if(biome==="urban" && w>=92 && h>=48 && rnd(2)===0){
+        const tx=16, ty=Math.max(8,Math.floor(h*0.32));
+        rect(tx-6,ty+6,12,5,ink); rect(tx-5,ty-5,10,11,"#6e4d41");
+        rect(tx-5,ty-5,3,11,"#996d59"); rect(tx-6,ty-2,12,1,ink); rect(tx-6,ty+2,12,1,ink);
+        for(let i=0;i<6;i++) rect(tx-i,ty-10+i,i*2+1,1,"#3b354d");
+      } else if(biome==="urban" && w>=64 && h>=34){
+        rect(10,Math.floor(h*0.42),11,8,ink); rect(11,Math.floor(h*0.42)+1,9,6,"#6c768c");
+        oval(15,Math.floor(h*0.42)+4,2,2,"#21283b");
       }
       const chimney = w-19;
       rect(chimney-1,-6,10,19,ink); rect(chimney,-6,8,17,"#73424a");
