@@ -43,7 +43,12 @@
     getBest: () => state.arcadeBest,
     saveBest: (score) => { state.arcadeBest = score; saveState(); },
     playFx: (kind) => audio.fx(kind),
-    onClose: () => { mode = "roam"; },
+    onTrace: () => collectClue(arcadeClue),
+    onClose: () => {
+      mode = "roam";
+      if (arcadeTrace && state.evidence[arcadeClue.id]) showClueNotice("Cabinet trace saved", "arp");
+      arcadeTrace = false;
+    },
   });
   const grainPattern = ctx.createPattern(gfx.getGrain(), "repeat");
   const canopyPattern = ctx.createPattern(gfx.getCanopyMask(), "repeat");
@@ -68,6 +73,12 @@
   const investigations = QUESTS.filter((q) => q.steps[0].type === "investigation");
   const clues = investigations.flatMap((quest) => quest.steps[0].clues.map((clue) => ({ ...clue, quest })));
   const streetClues = clues.filter((clue) => !clue.interiorId);
+  const arcadeClue = clues.find((clue) => clue.cabinet);
+  let arcadeTrace = false;
+  let mirrorPass = 0;
+  let mirrorAngles = [false, false, true];
+  let openDecoder = false;
+  let decoderInput = [];
   const harborRecoveries = challengeEntries.filter(({ step }) => ["harbor", "boat-race"].includes(step.kind))
     .map((entry) => ({ ...entry, recovery: entry.quest.steps[entry.index + 1],
       float: challenges.gatesFor(entry.step.kind).at(-1) }));
@@ -107,14 +118,14 @@
         activeStep(clue.quest)?.step.type === "investigation")) return true;
     return QUESTS.some((q) => {
       const a = activeStep(q);
-      return a && (a.step.type === "item" || a.step.type === "switch") && a.step.interiorId === doorInteriorId;
+      return a && (["item", "switch", "decode"].includes(a.step.type)) && a.step.interiorId === doorInteriorId;
     });
   }
   function activeInteriorSteps(roomId) {
     const out = [];
     for (const q of QUESTS) {
       const a = activeStep(q);
-      if (a && (a.step.type === "item" || a.step.type === "switch") && a.step.interiorId === roomId) {
+      if (a && (["item", "switch", "decode"].includes(a.step.type)) && a.step.interiorId === roomId) {
         out.push({ quest: q, ...a });
       }
     }
@@ -1546,6 +1557,7 @@
     challengeCheckpoints.classList.toggle("long-route", challenges.gatesFor(challenge.kind).length > 10 && challenge.kind !== "bus");
     raceProgress.hidden = !challenge.rival;
     if (challenge.rival) audio.fx("count", 1);
+    $("bus-band").hidden = challenge.kind !== "bus";
     const labels = challenge.kind === "bus"
       ? challenges.stops.map((stop) => stop.symbol + " " + stop.fragment)
       : challenges.gatesFor(challenge.kind).map((_, index, route) =>
@@ -1700,10 +1712,20 @@
     if (run.kind === "bus") {
       count = `${run.recorded.size}/${challenges.stopCount} signals`;
       const next = challenges.target(run);
-      tip = run.lock > 0 ? `Recording ${run.bus.fragment.toLowerCase()}. Stay inside the ring.`
-        : run.bus.stop && !run.recorded.has(run.bus.stop)
-          ? `${run.bus.stop} · ${Math.ceil(run.bus.secondsLeft)} s before departure`
-          : `Go to ${next.stop}. Record the signal when the bus stops.`;
+      const band = challenges.busBands[run.band];
+      const bandLabel = `Band: ${band} [F]`;
+      if ($("bus-band").textContent !== bandLabel) $("bus-band").textContent = bandLabel;
+      const stop = run.bus;
+      if (stop.stop && !run.recorded.has(stop.stop)) {
+        const seconds = Math.ceil(stop.secondsLeft);
+        const signalBand = challenges.busBands[stop.band];
+        tip = !stop.fragment ? "Dispatch Test sends a dummy signal. Go to the next marked stop."
+          : stop.scanning ? `${stop.stop} · Scanner active. Wait for it to pass.`
+          : run.lock > 0 ? `Recording ${stop.fragment}. Stay inside the ring.`
+          : `${stop.stop} · Select ${signalBand}. Enter the ring. ${seconds} s left.`;
+      } else {
+        tip = `Go to ${next.stop}. Prepare the ${challenges.busBands[next.band]} band.`;
+      }
       meter = Math.round(challenges.lockProgress(run) * 20) / 20;
     } else if (run.kind === "car-race" || run.kind === "boat-race") {
       const total = run.kind === "car-race" ? challenges.carGateCount : challenges.boatRaceGateCount;
@@ -1880,7 +1902,8 @@
       for (const cabinet of activeInterior.props) {
         if (cabinet.game === "tape-runner" &&
             Math.hypot(inPlayer.x - cabinet.x - cabinet.w / 2, inPlayer.y - cabinet.y - cabinet.h) < 51) {
-          return { type: "arcade", key: "E", text: "Play Tape Runner" };
+          const trace = activeStep(arcadeClue.quest)?.step.type === "investigation" && !state.evidence[arcadeClue.id];
+          return { type: "arcade", target: trace, key: "E", text: trace ? "Trace the signal in Tape Runner" : "Play Tape Runner" };
         }
       }
       const exhibit = activeInterior.exhibits?.find((item) => Math.hypot(inPlayer.x - item.x, inPlayer.y - item.y) < 58);
@@ -2040,11 +2063,12 @@
         startChallenge(entry);
       }
     } else if (nearby.type === "arcade") {
+      arcadeTrace = nearby.target;
       mode = "arcade";
       keys.clear();
       $("prompt").hidden = true;
       $("dialogue").hidden = true;
-      arcade.open();
+      arcade.open(arcadeTrace);
     } else if (nearby.type === "recoverCargo") {
       const { quest, recovery, float } = nearby.target;
       playerBoat.speed = 0;
@@ -2154,7 +2178,14 @@
       }
     }
     else if (nearby.type === "roomStep") {
-      advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
+      const { quest, step } = nearby.target;
+      if (step.type === "decode") {
+        openDecoder = true;
+        decoderInput = [];
+        openClueBoard(quest.stem);
+        return;
+      }
+      advanceQuest(quest, step.x, step.y);
       if (nearby.target.quest.stem === "drums" && nearby.target.step.type === "switch") powerOnRelay(nearby.target.quest);
     } else if (nearby.type === "outdoorStep") {
       advanceQuest(nearby.target.quest, nearby.target.step.x, nearby.target.step.y);
@@ -4185,7 +4216,7 @@
     if (!roomDrawables.has(room)) {
       const furniture = room.props.map((prop) => ({ y: prop.y + prop.h, prop }));
       const exhibits = (room.exhibits || []).map((item) => ({ y: item.y, item }));
-      const evidence = clues.filter((clue) => clue.interiorId === room.id)
+      const evidence = clues.filter((clue) => clue.interiorId === room.id && !clue.cabinet)
         .map((item) => ({ y: item.y, item, clue: true }));
       const questObjects = QUESTS.flatMap((quest) => quest.steps
         .filter((step) => step.interiorId === room.id && step.art)
@@ -4223,7 +4254,8 @@
         continue;
       }
       const { item, quest } = entry;
-      const active = entry.clue ? !state.evidence[item.id] : quest && activeStep(quest)?.step === item;
+      const active = entry.clue ? !state.evidence[item.id] || activeStep(item.quest)?.step.type === "decode"
+        : quest && activeStep(quest)?.step === item;
       // Equipment stays in place. A quest document appears when its step is active.
       if (quest && !active && item.art === "paper") continue;
       const color = entry.color || room.color;
@@ -4368,6 +4400,7 @@
       const target = isChallenge && challenge?.entry.step === step ? challenges.target(challenge) : null;
       const awaitingTube = quest === tubeRace.quest && state.tubeAtFinish;
       const point = awaitingTube ? tubeCrate : isChallenge || step.type === "outdoor" ? target || step
+        : step.type === "decode" ? quest.door
         : step.type === "posters"
           ? bureau.POSTERS.filter((p) => !state.posters[p.id]).sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0]
           : step.npc
@@ -4559,13 +4592,14 @@
     button.type = "button"; button.className = "chip btn-chip"; button.textContent = label;
     button.addEventListener("click", action);
     $("case-actions").append(button);
+    return button;
   }
 
   function renderRelayCase(quest) {
     const investigation = quest.steps[0];
     const count = clueCount(quest);
     const ready = count === investigation.clues.length;
-    if (ready && !investigation.deduction && activeStep(quest)?.step === investigation) {
+    if (ready && !investigation.deduction && !investigation.mirrors && activeStep(quest)?.step === investigation) {
       advanceQuest(quest, null, null, true);
       refreshAtlasDestinations();
     }
@@ -4590,24 +4624,37 @@
     const recovered = state.quests[quest.stem] === "hasItem" || isRelayPowered(quest.stem);
     const deduction = ready && step === investigation && investigation.deduction;
     const salvage = recovery && openSalvage && step.sequence;
+    const decoder = step?.type === "decode";
+    const optics = ready && step === investigation && investigation.mirrors;
     const needsTube = quest === chordsQuest && state.tubeAtFinish;
-    $("case-lead-title").textContent = salvage ? step.title : recovered ? "Equipment recovered"
+    $("case-lead-title").textContent = salvage || decoder ? step.title : recovered
+      ? (quest.stem === "arp" ? "Relay key rebuilt" : "Equipment recovered")
       : onRun ? investigation.lead || "Connection found · West Cargo Impound"
-      : deduction ? "Triangulate the signal" : recovery ? "Recovery site marked" : "Next step";
-    $("case-lead-text").textContent = salvage ? step.instruction
+      : optics ? "Align the Mirror Court mirrors" : deduction ? "Triangulate the signal"
+      : recovery ? "Recovery site marked" : "Next step";
+    $("case-lead-text").textContent = salvage || (decoder && openDecoder) ? step.instruction
+      : decoder ? step.hint + "."
+      : recovered && quest.stem === "arp" ? (isRelayPowered("arp")
+        ? "The bus carried a timed order to put all six relays under one Bureau controller."
+        : "The key contains an order to switch all six relays to Bureau control. Take it to Pix.")
       : recovered ? `${quest.itemName} recovered. ${isRelayPowered(quest.stem) ? "The relay is ready to tune." : "Return it to " + quest.npc + "."}`
       : needsTube ? "The crate is outside the impound gate. Collect it and return to Tumble."
       : onRun ? investigation.conclusion
       : recovery ? step.hint + ". Borrow a launch at the original pier if you are on land."
       : deduction ? deduction.prompt
+      : optics ? "Turn the mirrors to send the beam to the receiver. Test each band."
       : step === investigation ? "Review the evidence to reveal the next objective." : `Talk to ${quest.npc} to start the investigation.`;
     $("case-track").textContent = needsTube ? "Track the Vintage Tube" : recovery
       ? (vehicle === "boat" ? "Track the recovery site" : "Track the launch")
+      : decoder ? "Track the sync terminal" : quest.stem === "arp" ? "Track the bus stop"
       : quest === chordsQuest ? "Track the pursuit" : "Track the launch";
-    $("case-track").hidden = !onRun && !recovery;
+    $("case-track").hidden = !onRun && !recovery && !decoder;
     $("case-actions").replaceChildren();
     $("case-feedback").textContent = "";
     $("case-bearings").hidden = !deduction;
+    $("case-mirrors").hidden = !optics;
+    if (optics) renderMirrorControls(quest);
+    if (decoder && openDecoder) renderDecoderControls(quest, step);
     if (deduction) {
       drawBearings(investigation);
       for (const option of deduction.options) addCaseAction(option.label, () => {
@@ -4639,6 +4686,56 @@
         showDialogue("DJ STATIC", "The coil powered a Bureau transmitter. Take it back to Late Shift.", "dj");
       });
     }
+  }
+
+  function renderMirrorControls(quest) {
+    const canvas = $("case-mirrors");
+    const stage = window.CityOptics.stages[mirrorPass];
+    const buttons = stage.mirrors.map((_, i) => addCaseAction("", () => {
+      mirrorAngles[i] = !mirrorAngles[i];
+      refresh();
+    }));
+    const send = addCaseAction(`Test ${stage.band.toLowerCase()} band`, () => {
+      if (!window.CityOptics.trace(stage, mirrorAngles).connected) return;
+      mirrorPass++;
+      if (mirrorPass === window.CityOptics.stages.length) {
+        mirrorPass = 0;
+        mirrorAngles = [false, false, true];
+        advanceQuest(quest, null, null, true);
+        refreshAtlasDestinations();
+      }
+      renderRelayCase(quest);
+    });
+    function refresh() {
+      const connected = window.CityOptics.draw(canvas, stage, mirrorAngles);
+      buttons.forEach((button, i) => {
+        button.textContent = `Mirror ${i + 1} ${mirrorAngles[i] ? "↘" : "↗"}`;
+        button.setAttribute("aria-label", `Turn mirror ${i + 1}, now angled ${mirrorAngles[i] ? "down" : "up"}`);
+      });
+      send.disabled = !connected;
+      $("case-feedback").textContent = `${stage.band} band (${mirrorPass + 1}/2) · ${connected ? "Beam reaches the receiver." : "Beam misses the receiver."}`;
+    }
+    refresh();
+  }
+
+  function renderDecoderControls(quest, step) {
+    for (const control of step.controls) addCaseAction(control, () => {
+      if (control !== step.sequence[decoderInput.length]) {
+        decoderInput = [];
+        $("case-feedback").textContent = "The key does not match. Check the receiver log and try again.";
+        return;
+      }
+      decoderInput.push(control);
+      if (decoderInput.length < step.sequence.length) {
+        $("case-feedback").textContent = decoderInput.join(" · ");
+        return;
+      }
+      openDecoder = false;
+      advanceQuest(quest, null, null, true);
+      refreshAtlasDestinations();
+      renderRelayCase(quest);
+      showDialogue("Sync Terminal", "The key contains a timed order to switch all six relays to Bureau control.", "archive");
+    });
   }
 
   function openClueBoard(caseId) {
@@ -4788,13 +4885,25 @@
   for (const dialog of [atlas, $("transit-dialog"), vehicleDialog]) {
     dialog.addEventListener("close", () => {
       mode = "roam";
-      if (dialog === atlas) openSalvage = false;
+      if (dialog === atlas) {
+        openSalvage = false;
+        openDecoder = false;
+      }
       if (dialogOpener?.isConnected && !warpBusy) dialogOpener.focus({ preventScroll: true });
       dialogOpener = null;
       mapDirty = true;
     });
   }
 
+  function changeBusBand() {
+    if (challenge?.kind !== "bus") return;
+    challenge.band = 1 - challenge.band;
+    challenge.lock = 0;
+    audio.fx("toggle");
+    updateChallengeHud();
+  }
+
+  $("bus-band").addEventListener("click", changeBusBand);
   $("atlas-layer").addEventListener("change", renderAtlas);
   $("tab-atlas").addEventListener("click", () => setAtlasTab(false));
   $("tab-clues").addEventListener("click", () => setAtlasTab(true));
@@ -4981,6 +5090,7 @@
     if (chamberDialog.open) chamberDialog.close();
     chamberRun = null; chamberLostRelay = null;
     bureauState = bureau.createState(); lastJamPct = -1; $("bureau-jam").hidden = true; audio.updateBureauHum(0);
+    mirrorPass = 0; mirrorAngles = [false, false, true];
     state = defaultState(); audio.setShimmer(false); audio.setFinale(false); audio.setVictory(false); gfx.setEco(false); gfx.setPostProfile("peach");
     resize(); saveState(); syncDeckUI(); player.x = SPAWN.x; player.y = SPAWN.y;
     player.fuel = 1; resetPlayerTrail(player.x, player.y); toggleHelp(false);
@@ -5058,6 +5168,7 @@
     if ((k === "enter" || k === " ") && e.target?.closest?.("button, a, input, select, summary")) return;
     keys.add(k); if (e.repeat) return;
     if (k === "c") openClueBoard($("clue-notice").hidden ? clueCase : clueNoticeCase);
+    else if (challenge?.kind === "bus" && k === "f") changeBusBand();
     else if (challenge && k === "r") restartChallenge();
     else if (challenge && k === "escape" && !helpOpen) finishChallenge();
     else if (k === "shift") triggerDash();

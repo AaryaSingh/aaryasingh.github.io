@@ -1,7 +1,7 @@
 /* Sky Arcade's Tape Runner cabinet. */
 "use strict";
 
-window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx, onClose }) {
+window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx, onTrace, onClose }) {
   const dialog = document.getElementById("arcade-dialog");
   const canvas = document.getElementById("arcade-screen");
   const ctx = canvas.getContext("2d");
@@ -18,13 +18,17 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
     [1, 0], [0, 2], [2, 1], [1, 2], [2, 0], [0, 1],
     [1, 0, 2], [2, 0, 1], [0, 2, 1], [1, 2, 0],
   ];
-  let run = null, frame = 0, lastTime = 0;
+  const TRACE_TIME = 22;
+  const TRACE_GOAL = 3;
+  let run = null, frame = 0, lastTime = 0, traceMode = false;
 
-  function open() {
+  function open(trace = false) {
     run = null;
+    traceMode = trace;
+    document.getElementById("arcade-title").textContent = traceMode ? "Tape Runner · Signal Trace" : "Tape Runner";
     start.hidden = false;
     start.textContent = "Start";
-    status.textContent = "Catch tapes. Avoid static.";
+    status.textContent = traceMode ? "Catch 3 cyan tapes marked with a diamond. Avoid static." : "Catch tapes. Avoid static.";
     score.textContent = "0";
     best.textContent = String(getBest());
     dialog.showModal();
@@ -34,7 +38,7 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
 
   function begin() {
     run = { time: 0, next: 0.4, lane: 1, x: laneX[1], score: 0, combo: 0, lives: 3,
-      row: 0, flash: 0, objects: [], ended: false };
+      row: 0, flash: 0, objects: [], traceTapes: 0, ended: false };
     start.hidden = true;
     start.textContent = "Retry";
     lastTime = performance.now();
@@ -49,13 +53,21 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
 
   function finish() {
     run.ended = true;
-    if (run.score > getBest()) {
+    if (!traceMode && run.score > getBest()) {
       saveBest(run.score);
       best.textContent = String(run.score);
     }
-    status.textContent = run.lives ? "Broadcast complete." : "Signal lost.";
-    start.hidden = false;
-    start.focus({ preventScroll: true });
+    const traced = traceMode && run.traceTapes >= TRACE_GOAL;
+    status.textContent = traceMode
+      ? (traced ? "Signal trace saved. Exit the cabinet to review the evidence." : "Trace incomplete. Select Retry to scan again.")
+      : (run.lives ? "Broadcast complete." : "Signal lost.");
+    if (traced) {
+      onTrace();
+      document.getElementById("arcade-exit").focus({ preventScroll: true });
+    } else {
+      start.hidden = false;
+      start.focus({ preventScroll: true });
+    }
   }
 
   function tick(now) {
@@ -65,11 +77,12 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
     run.time += dt;
     run.flash = Math.max(0, run.flash - dt);
     run.x += (laneX[run.lane] - run.x) * Math.min(1, dt * 19);
-    if (run.time < FINISH - 2.15 && run.time >= run.next) {
+    const duration = traceMode ? TRACE_TIME : FINISH;
+    if (run.time < duration - 2.15 && run.time >= run.next) {
       const pattern = patterns[run.row % (run.time < 10 ? 6 : patterns.length)];
       run.row++;
       const [tape, ...staticLanes] = pattern;
-      run.objects.push({ y: -18, x: laneX[tape], tape: true });
+      run.objects.push({ y: -18, x: laneX[tape], tape: true, marked: traceMode && run.row % 3 === 1 });
       for (const lane of staticLanes) run.objects.push({ y: -18, x: laneX[lane], tape: false });
       run.next += Math.max(0.52, 1.05 - run.time * 0.015);
     }
@@ -81,6 +94,7 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
       if (Math.abs(item.x - run.x) <= 25) {
         item.hit = true;
         if (item.tape) {
+          if (item.marked) run.traceTapes++;
           run.combo++;
           run.score += 100 + Math.min(8, run.combo - 1) * 25;
           playFx("toggle");
@@ -95,11 +109,12 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
       }
     }
     run.objects = run.objects.filter((item) => !item.hit && item.y < HEIGHT + 16);
-    const text = `${Math.max(0, Math.ceil(FINISH - run.time))} s · ${run.lives} lives · ${run.combo} combo`;
+    const detail = traceMode ? `${run.traceTapes}/${TRACE_GOAL} trace tapes` : `${run.combo} combo`;
+    const text = `${Math.max(0, Math.ceil(duration - run.time))} s · ${run.lives} lives · ${detail}`;
     if (status.textContent !== text) status.textContent = text;
     if (score.textContent !== String(run.score)) score.textContent = String(run.score);
     draw();
-    if (run.lives <= 0 || run.time >= FINISH) finish();
+    if (run.lives <= 0 || run.time >= duration || (traceMode && run.traceTapes >= TRACE_GOAL)) finish();
     else frame = requestAnimationFrame(tick);
   }
 
@@ -122,10 +137,14 @@ window.createCityArcade = function createCityArcade({ getBest, saveBest, playFx,
     for (const item of run?.objects || []) {
       if (item.tape) {
         rect(item.x - 15, item.y - 9, 30, 18, "#080e20");
-        rect(item.x - 13, item.y - 7, 26, 12, "#ffc580");
+        rect(item.x - 13, item.y - 7, 26, 12, item.marked ? "#91e9ed" : "#ffc580");
         rect(item.x - 9, item.y - 4, 18, 5, "#543f56");
         rect(item.x - 6, item.y - 3, 3, 3, "#fff5d8");
         rect(item.x + 3, item.y - 3, 3, 3, "#fff5d8");
+        if (item.marked) {
+          ctx.fillStyle = "#173141"; ctx.textAlign = "center"; ctx.font = "10px sans-serif";
+          ctx.fillText("◆", item.x, item.y + 3);
+        }
       } else {
         rect(item.x - 13, item.y - 9, 26, 16, "#522748");
         for (let i = 0; i < 4; i++) rect(item.x - 12 + i * 5, item.y - 7 + (i % 2) * 6, 9, 3, "#ff85a5");

@@ -516,7 +516,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .case-lead h4 { color: var(--lime); margin-bottom: 5px; }
 .case-lead button { margin-top: 10px; }
 .case-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#case-bearings { display: block; width: min(100%, 620px); border: 1px solid #725b68; border-radius: 8px; margin-top: 10px; }
+#case-bearings, #case-mirrors { display: block; width: min(100%, 620px); border: 1px solid #725b68; border-radius: 8px; margin-top: 10px; }
 #case-feedback:not(:empty) { margin-top: 8px; color: var(--lime); }
 .clue-notice {
   position: fixed; z-index: 31; top: 72px; left: 50%; transform: translateX(-50%);

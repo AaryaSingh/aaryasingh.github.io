@@ -17,6 +17,7 @@ window.CitySave = (() => {
       exhibits: {},
       evidence: {},
       harborInvestigations: true,
+      arpInvestigation: true,
       visitedStops: {},
       hasJumpBoots: false,
       hasJetpack: false,
@@ -124,6 +125,15 @@ window.CitySave = (() => {
           if (hadRoute || status === "hasItem" || status === "powered") {
             for (const clue of quest.steps[0].clues) merged.evidence[clue.id] = true;
           }
+        }
+      }
+      if (!raw.arpInvestigation) {
+        const arp = QUESTS.find((q) => q.stem === "arp");
+        const status = merged.quests.arp;
+        const hadBus = status === "active" && merged.questProgress.arp >= 2;
+        if (status === "active") merged.questProgress.arp = hadBus ? 1 : 0;
+        if (hadBus || status === "hasItem" || status === "powered") {
+          for (const clue of arp.steps[0].clues) merged.evidence[clue.id] = true;
         }
       }
       if (merged.quests.chords !== "active" || merged.questProgress.chords !== 1) merged.tubeAtFinish = false;

@@ -2,7 +2,9 @@
 "use strict";
 
 window.CityChallenges = (() => {
-  const BUS_SPEED = 230;
+  const BUS_SPEED = 255;
+  const BUS_DWELL = 6.5;
+  const BUS_BANDS = ["Amber", "Cyan"];
   const BUS_RADIUS = 116;
   const LOCK_SECONDS = 0.9;
   const GATE_WIDTH = 156;
@@ -67,20 +69,25 @@ window.CityChallenges = (() => {
 
   const busRoute = [
     { x: 9980, y: 2740 },
-    { x: 10060, y: 2740, stop: "Noodle Row", fragment: "Carrier", symbol: "◆", lane: 0 },
-    { x: 11230, y: 2740 },
-    { x: 11230, y: 3020, stop: "Tape Row", fragment: "Phase", symbol: "●", lane: 1 },
-    { x: 11230, y: 3370 },
-    { x: 10030, y: 3370, stop: "Station Street", fragment: "Unlock", symbol: "✦", lane: 2 },
-    { x: 9980, y: 3370 },
+    { x: 10060, y: 2740, stop: "Noodle Row", fragment: "Phase", symbol: "●", band: 1, lane: 0 },
+    { x: 11568, y: 2740 },
+    { x: 11568, y: 3060, stop: "Tape Row", fragment: "Carrier", symbol: "◆", band: 0, lane: 1 },
+    { x: 11568, y: 3371 },
+    { x: 12240, y: 3371, stop: "Dispatch Test" },
+    { x: 13398, y: 3371 },
+    { x: 13398, y: 3000, stop: "Quay Link", fragment: "Unlock", symbol: "✦", band: 1, lane: 2 },
+    { x: 13398, y: 2134 },
+    { x: 11630, y: 2134, stop: "Crosstown", fragment: "Clock", symbol: "▣", band: 0, lane: 3 },
+    { x: 9388, y: 2134 },
+    { x: 9388, y: 2740 },
   ];
-  const stops = busRoute.filter((point) => point.stop);
+  const stops = busRoute.filter((point) => point.fragment);
   const busSchedule = [];
   let lapSeconds = 0;
   for (const [index, point] of busRoute.entries()) {
     if (point.stop) {
-      busSchedule.push({ begin: lapSeconds, point, to: point, seconds: 5.5, stop: point.stop });
-      lapSeconds += 5.5;
+      busSchedule.push({ begin: lapSeconds, point, to: point, seconds: BUS_DWELL, stop: point.stop });
+      lapSeconds += BUS_DWELL;
     }
     const to = busRoute[(index + 1) % busRoute.length];
     const seconds = Math.hypot(to.x - point.x, to.y - point.y) / BUS_SPEED;
@@ -117,6 +124,7 @@ window.CityChallenges = (() => {
       const index = busRoute.indexOf(leg.point);
       const previous = busRoute[(index + busRoute.length - 1) % busRoute.length];
       return { ...leg.point, secondsLeft: leg.begin + leg.seconds - lapTime,
+        scanning: lapTime - leg.begin < 1.2,
         angle: Math.atan2(leg.point.y - previous.y, leg.point.x - previous.x) };
     }
     const fraction = (lapTime - leg.begin) / leg.seconds;
@@ -128,7 +136,7 @@ window.CityChallenges = (() => {
   }
 
   function start(kind) {
-    if (kind === "bus") return { kind, elapsed: 0, bus: busAt(0), recorded: new Set(), lock: 0 };
+    if (kind === "bus") return { kind, elapsed: 0, bus: busAt(0), recorded: new Set(), lock: 0, band: 0 };
     if (kind === "car-race") {
       return {
         kind, elapsed: 0, countdown: 3, crossed: 0, previous: { ...carLaunch },
@@ -196,9 +204,10 @@ window.CityChallenges = (() => {
     if (run.kind === "bus") {
       run.bus = busAt(run.elapsed);
       const stop = run.bus.stop;
-      const inRange = stop && !run.recorded.has(stop) &&
+      const inRange = stop && run.bus.fragment && !run.recorded.has(stop) &&
         Math.hypot(player.x - run.bus.x, player.y - run.bus.y) <= BUS_RADIUS;
-      run.lock = inRange ? run.lock + dt : 0;
+      const canRecord = inRange && !run.bus.scanning && run.band === run.bus.band;
+      run.lock = canRecord ? run.lock + dt : 0;
       if (run.lock < LOCK_SECONDS) return null;
       run.recorded.add(stop);
       run.lock = 0;
@@ -437,8 +446,9 @@ window.CityChallenges = (() => {
     const { bus } = run;
     if (!bus.stop || run.recorded.has(bus.stop) || !visible(bus, bounds, BUS_RADIUS)) return;
     ctx.save();
-    ctx.fillStyle = run.lock > 0 ? "#ffbd8033" : "#ffbd801b";
-    ctx.strokeStyle = BUS_COLOR;
+    const tint = bus.scanning ? "#ff7e8f" : bus.band === 1 ? "#91e9ed" : BUS_COLOR;
+    ctx.fillStyle = tint + (run.lock > 0 ? "42" : "24");
+    ctx.strokeStyle = tint;
     ctx.setLineDash([6, 9]);
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(bus.x, bus.y, BUS_RADIUS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -476,11 +486,12 @@ window.CityChallenges = (() => {
   function scoreKey(kind) {
     if (kind === "car-race") return kind + "-v3";
     if (kind === "harbor" || kind === "boat-race") return kind + "-v3";
+    if (kind === "bus") return kind + "-v2";
     return kind;
   }
 
   return { start, update, target, progress, lockProgress, drawBuoys, drawRival, drawTransmitterPatrol, drawBusGround, drawBus, stops, scoreKey,
     launch, carLaunch, boatRaceLaunch, gatesFor,
-    busColor: BUS_COLOR, buoyColor: BUOY_COLOR, carRaceColor: CAR_RACE_COLOR, boatRaceColor: BOAT_RACE_COLOR,
+    busColor: BUS_COLOR, busBands: BUS_BANDS, buoyColor: BUOY_COLOR, carRaceColor: CAR_RACE_COLOR, boatRaceColor: BOAT_RACE_COLOR,
     stopCount: stops.length, gateCount: gates.length, carGateCount: carGates.length, boatRaceGateCount: boatRaceGates.length };
 })();

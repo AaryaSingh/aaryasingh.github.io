@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#100d20">
 <title>Pirate Radio City · 00.00 FM</title>
 <link rel="icon" href="assets/site/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/city/city.css?v=20270103m">
+<link rel="stylesheet" href="assets/city/city.css?v=20270103n">
 </head>
 <body>
 <div class="app" id="app">
@@ -44,6 +44,7 @@
     <p id="challenge-tip"></p>
     <div id="challenge-meter" class="challenge-meter" aria-hidden="true"><span></span></div>
     <div class="challenge-controls">
+      <button type="button" class="chip btn-chip" id="bus-band" aria-keyshortcuts="F" hidden>Band: Amber</button>
       <button type="button" class="chip btn-chip" id="challenge-restart" title="Restart (R)">Restart</button>
       <button type="button" class="chip btn-chip" id="challenge-exit" title="Leave (Esc)">Leave</button>
       <span id="challenge-best"></span>
@@ -164,6 +165,7 @@
         <button type="button" class="chip btn-chip" id="clue-case-chords" aria-pressed="false">02 · Chords</button>
         <button type="button" class="chip btn-chip" id="clue-case-brass" aria-pressed="false">03 · Brass</button>
         <button type="button" class="chip btn-chip" id="clue-case-bass" aria-pressed="false">04 · Bass</button>
+        <button type="button" class="chip btn-chip" id="clue-case-arp" aria-pressed="false">05 · Arp</button>
         <button type="button" class="chip btn-chip" id="clue-case-bureau" aria-pressed="true">Bureau records</button>
       </nav>
       <section class="relay-case" id="relay-case" hidden aria-labelledby="case-title">
@@ -175,6 +177,7 @@
           <h4 id="case-lead-title"></h4>
           <p id="case-lead-text"></p>
           <canvas id="case-bearings" width="620" height="235" aria-label="Chart of the three recorded bearings" hidden></canvas>
+          <canvas id="case-mirrors" width="620" height="235" aria-label="Service panel with the emitter, mirrors, and receiver" hidden></canvas>
           <div class="case-actions" id="case-actions"></div>
           <p id="case-feedback" role="status"></p>
           <button type="button" class="chip btn-chip" id="case-track" hidden>Track the pursuit</button>
@@ -416,21 +419,22 @@
 </div>
 
 <script src="assets/city/city-audio.js?v=20270102t" defer></script>
-<script src="assets/city/world/city-expansion.js?v=20270102w" defer></script>
+<script src="assets/city/world/city-expansion.js?v=20270103n" defer></script>
 <script src="assets/city/world/city-landscape.js?v=20270102u" defer></script>
 <script src="assets/city/world/city-terrain.js?v=20270102m" defer></script>
-<script src="assets/city/world/city-world.js?v=20270103m" defer></script>
+<script src="assets/city/world/city-world.js?v=20270103n" defer></script>
 <script src="assets/city/render/city-art.js?v=20270103d" defer></script>
 <script src="assets/city/render/city-graphics.js?v=20270102u" defer></script>
 <script src="assets/city/render/city-map.js?v=20270103m" defer></script>
-<script src="assets/city/gameplay/city-challenges.js?v=20270103m" defer></script>
+<script src="assets/city/gameplay/city-challenges.js?v=20270103n" defer></script>
 <script src="assets/city/gameplay/city-bureau.js?v=20270103e" defer></script>
 <script src="assets/city/gameplay/city-chamber.js?v=20270103e" defer></script>
-<script src="assets/city/city-save.js?v=20270103m" defer></script>
+<script src="assets/city/city-save.js?v=20270103n" defer></script>
 <script src="assets/city/gameplay/city-tuner.js?v=20270103m" defer></script>
 <script src="assets/city/gameplay/city-motion.js?v=20270101r" defer></script>
 <script src="assets/city/render/city-interiors.js?v=20270101u" defer></script>
-<script src="assets/city/gameplay/city-arcade.js?v=20270101s" defer></script>
-<script src="assets/city/city.js?v=20270103m" defer></script>
+<script src="assets/city/gameplay/city-optics.js?v=20270103n" defer></script>
+<script src="assets/city/gameplay/city-arcade.js?v=20270103n" defer></script>
+<script src="assets/city/city.js?v=20270103n" defer></script>
 </body>
 </html>
