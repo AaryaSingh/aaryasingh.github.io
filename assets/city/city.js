@@ -467,7 +467,7 @@
     const beat = beats[prologueIdx];
     if (!beat) { endPrologue(); return; }
     prologueTarget = beat.cam();
-    if (cutsceneKind === "finale" && (prologueIdx === 0 || reduceMotion)) {
+    if (cutsceneKind === "finale") {
       cam.x = prologueTarget.x;
       cam.y = prologueTarget.y;
     }
