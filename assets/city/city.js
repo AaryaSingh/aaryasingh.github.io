@@ -348,9 +348,29 @@
       text: "Is this thing still on? Someone tell Vale I found his clipboard.",
     },
     {
+      stamp: "00:01 · SUBWAY GRATE", speaker: "CONDUCTOR M.", portrait: "crew", ripple: "#d4ee91",
+      cam: () => relayBooth("drums"),
+      text: "Midnight train's on beat. Commuters tapping shoes. Good run.",
+    },
+    {
+      stamp: "00:01 · 24H LAUNDROMAT", speaker: "TUMBLE", portrait: "crew", ripple: "#ff85bc",
+      cam: () => relayBooth("chords"),
+      text: "Even the bubbles are dancing on beat tonight! Noodles are on me for the DJ—extra soft egg.",
+    },
+    {
       stamp: "00:01 · BRASS BELL ISLE", speaker: "HORNBLOWER", portrait: "hornblower", fx: "unlock", ripple: "#ffd166",
       cam: () => relayBooth("brass"),
       text: "I can hear you from the pier. The bell's ringing again, clear across the harbor.",
+    },
+    {
+      stamp: "00:01 · OVERPASS DINER", speaker: "LATE SHIFT", portrait: "crew", ripple: "#f5b17c",
+      cam: () => relayBooth("bass"),
+      text: "Long-haulers three counties out just called in requesting 00.00 FM. Refills are free till 6 AM.",
+    },
+    {
+      stamp: "00:01 · SKY ARCADE", speaker: "PIX", portrait: "crew", ripple: "#91e9ed",
+      cam: () => relayBooth("arp"),
+      text: "I had to put extra stools by Tape Runner. Nobody wants to go home.",
     },
     {
       stamp: "00:01 · CLOCKTOWER VINYL", speaker: "CLERK 09", portrait: "crew", ripple: "#91adff",
