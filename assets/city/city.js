@@ -118,7 +118,7 @@
   }
 
   function questTargetsDoor(doorInteriorId) {
-    if (clues.some((clue) => clue.interiorId === doorInteriorId && !state.evidence[clue.id] &&
+    if (clues.some((clue) => clue.interiorId === doorInteriorId && !clueFound(clue) &&
         activeStep(clue.quest)?.step.type === "investigation")) return true;
     return QUESTS.some((q) => {
       const a = activeStep(q);
@@ -663,6 +663,7 @@
   let activeInterior = null; // null outdoors, or INTERIORS[id] object
   let returnDoor = null;
   let lastQuestText = "";
+  let evidenceGuides = [];
   let camShake = 0;
   const inPlayer = { x: 330, y: 340, vx: 0, vy: 0, facing: -Math.PI / 2, r: 14, walkPhase: 0, stepTimer: 0 };
 
@@ -1060,13 +1061,17 @@
       activeList.map((x) => `${x.q.stem}:${x.a.idx}`).join("|");
     if (qKey !== lastQuestText) {
       lastQuestText = qKey;
+      evidenceGuides = [];
       const chip = $("quest-chip");
       if (started && activeList.length) {
         chip.innerHTML = activeList.map(({ q, a }) => {
+          const clue = a.step.clues?.find((item) => !clueFound(item));
+          const point = clue && cluePosition(clue);
+          if (point) evidenceGuides.push({ x: point.x, y: point.y, c: q.itemColor, clue });
           const hint = q === chordsQuest && state.tubeAtFinish ? "Collect the Vintage Tube"
-            : a.step.type === "investigation" ? (clueCount(q) === a.step.clues.length
-              ? "Review the evidence on the Clue Board"
-              : `${a.step.hint} (${clueCount(q)}/${a.step.clues.length})`)
+            : a.step.type === "investigation" ? (clue
+              ? `${clue.prompt} · ${clue.where}`
+              : "Review the evidence on the Clue Board")
             : a.step.type === "posters"
             ? `${a.step.hint} (${Math.min(a.step.count, posterCount())}/${a.step.count})`
             : a.step.hint;
@@ -4761,6 +4766,7 @@
     ctx.textAlign = "left";
     ctx.fillText(room.name, 36, 40, 144);
 
+    const guide = evidenceGuides.find(({ clue }) => clue.interiorId === room.id);
     let beforePlayer = true;
     for (const entry of interiorDrawables(room)) {
       if (beforePlayer && entry.y > inPlayer.y) {
@@ -4769,6 +4775,9 @@
       }
       if (entry.prop) {
         art.drawFurniture(ctx, room, entry.prop);
+        if (guide?.clue.cabinet && entry.prop.game === "tape-runner") {
+          drawEvidencePin(entry.prop.x + entry.prop.w / 2, entry.prop.y - 6, guide.c);
+        }
         continue;
       }
       const { item, quest } = entry;
@@ -4790,6 +4799,9 @@
         ctx.globalAlpha = 1;
       }
       art.drawObject(ctx, item.art, item.x, item.y, color);
+      if (guide?.clue.source === "exhibit" && room.exhibits?.[0] === item) {
+        drawEvidencePin(item.x, item.y - 45, guide.c);
+      }
       if (active) {
         ctx.font = "700 11px monospace";
         ctx.textAlign = "center";
@@ -4833,9 +4845,20 @@
     });
   }
 
+  function drawEvidencePin(x, y, color) {
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#171022";
+    ctx.strokeText("▼", x, y);
+    ctx.fillStyle = color;
+    ctx.fillText("▼", x, y);
+  }
+
   function renderCompassPips(zoom) {
     const targets = [];
     const objective = challenge ? challenges.target(challenge) : null;
+    let guide = null;
     if (objective) {
       const oc = challenge.kind === "bus" ? challenges.busColor
         : challenge.kind === "car-race" ? challenges.carRaceColor
@@ -4844,6 +4867,13 @@
       targets.push({ ...objective, c: oc });
     } else if (waypoint) {
       targets.push({ ...waypoint, c: "#fff2ab" });
+    } else if (evidenceGuides.length) {
+      let best = Infinity;
+      for (const candidate of evidenceGuides) {
+        const distance = Math.hypot(player.x - candidate.x, player.y - candidate.y);
+        if (distance < best) { best = distance; guide = candidate; }
+      }
+      targets.push(guide);
     } else if (capturedCount() < STEM_DISTRICTS.length) {
       for (const d of STEM_DISTRICTS) if (!state.captured[d.stem]) targets.push({ x: d.booth.x, y: d.booth.y, c: d.color });
     } else if (!state.broadcasted) {
@@ -4853,7 +4883,9 @@
     for (const t of targets) {
       const sx = (t.x - cam.x) * zoom + vw / 2, sy = (t.y - cam.y) * zoom + vh / 2;
       if (sx > pad && sx < vw - pad && sy > minY && sy < maxY) {
-        if (!objective && waypoint && Math.hypot(player.x - t.x, player.y - t.y) > 70) {
+        if (t === guide) {
+          drawEvidencePin(sx, sy - 32, t.c);
+        } else if (!objective && waypoint && Math.hypot(player.x - t.x, player.y - t.y) > 70) {
           ctx.font = "bold 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
           ctx.textAlign = "center";
           ctx.fillStyle = t.c;
@@ -4866,6 +4898,7 @@
       const ey = Math.max(minY, Math.min(maxY, vh / 2 + Math.sin(angle) * (vh / 2 - pad)));
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(angle);
       ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -6); ctx.lineTo(-3, 0); ctx.lineTo(-6, 6); ctx.closePath();
+      if (t === guide) { ctx.strokeStyle = "#171022"; ctx.lineWidth = 3; ctx.stroke(); }
       ctx.fillStyle = t.c; ctx.fill(); ctx.restore();
     }
   }

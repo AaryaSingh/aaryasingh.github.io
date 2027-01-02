@@ -599,13 +599,7 @@ window.CityBureau = (() => {
   function drawClueBoard(canvas, gameState, selectedId) {
     const ctx = canvas.getContext("2d");
     const w = canvas.width, h = canvas.height;
-    ctx.fillStyle = "#171422";
-    ctx.fillRect(0, 0, w, h);
-    // Subtle blueprint grid
-    ctx.strokeStyle = "rgba(180, 172, 204, 0.08)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = 0; y < h; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.clearRect(0, 0, w, h);
 
     const byId = new Map(CLUES.map((c) => [c.id, c]));
     // Draw yarn edges connecting clues!
@@ -615,9 +609,9 @@ window.CityBureau = (() => {
       ctx.save();
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
       if (af && bf) {
-        ctx.strokeStyle = "rgba(255, 189, 89, 0.78)"; ctx.lineWidth = 2.6;
+        ctx.strokeStyle = "#982e35"; ctx.lineWidth = 3;
       } else {
-        ctx.strokeStyle = "rgba(162, 147, 171, 0.25)"; ctx.lineWidth = 1.6; ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = "#4f2d237f"; ctx.lineWidth = 1.6; ctx.setLineDash([7, 7]);
       }
       ctx.stroke();
       ctx.restore();
@@ -629,18 +623,18 @@ window.CityBureau = (() => {
       const sel = c.id === selectedId;
       const cw = c.source === "derived" ? 196 : 168, ch = c.source === "derived" ? 78 : 66;
       const rx = c.x - cw / 2, ry = c.y - ch / 2;
-      ctx.fillStyle = "rgba(6, 4, 14, 0.5)"; ctx.fillRect(rx + 4, ry + 5, cw, ch);
-      ctx.fillStyle = found ? "#231e36" : "#1c1a27"; ctx.fillRect(rx, ry, cw, ch);
-      ctx.strokeStyle = sel ? "#fff4a6" : found ? c.color : "#4d495e";
+      ctx.fillStyle = "#34201787"; ctx.fillRect(rx + 4, ry + 5, cw, ch);
+      ctx.fillStyle = found ? "#f8e5bb" : "#d9c29c"; ctx.fillRect(rx, ry, cw, ch);
+      ctx.strokeStyle = sel ? "#792b34" : "#976745";
       ctx.lineWidth = sel ? 3 : 2; ctx.strokeRect(rx, ry, cw, ch);
       // Pin tack
-      ctx.fillStyle = found ? c.color : "#6e6b7d";
+      ctx.fillStyle = found ? "#9b3437" : "#7b695a";
       ctx.beginPath(); ctx.arc(c.x, ry + 4, 4.5, 0, Math.PI * 2); ctx.fill();
       ctx.textAlign = "center";
-      ctx.fillStyle = found ? c.color : "#8c899c";
+      ctx.fillStyle = "#472922";
       ctx.font = "700 12px 'Fredoka', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, sans-serif";
       ctx.fillText(found ? c.title.toUpperCase() : "UNKNOWN LEAD", c.x, c.y - 4);
-      ctx.fillStyle = found ? "#e8e0d8" : "#6c697a";
+      ctx.fillStyle = "#674735";
       ctx.font = "10.5px ui-rounded, 'Hiragino Maru Gothic ProN', 'Fredoka', 'Arial Rounded MT Bold', sans-serif";
       ctx.fillText(found ? c.where : "Investigate the city", c.x, c.y + 16);
       hits.push({ clue: c, rx, ry, w: cw, h: ch, found });
