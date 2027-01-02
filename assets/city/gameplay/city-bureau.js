@@ -608,10 +608,13 @@ window.CityBureau = (() => {
       const af = isClueFound(a, gameState), bf = isClueFound(b, gameState);
       ctx.save();
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.lineCap = "round";
       if (af && bf) {
-        ctx.strokeStyle = "#982e35"; ctx.lineWidth = 3;
+        ctx.strokeStyle = "#4b2026"; ctx.lineWidth = 5; ctx.stroke();
+        ctx.strokeStyle = "#d9474e"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = "#ffad91"; ctx.globalAlpha = 0.55; ctx.lineWidth = 0.8;
       } else {
-        ctx.strokeStyle = "#4f2d237f"; ctx.lineWidth = 1.6; ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = "#bf5960a6"; ctx.lineWidth = 2; ctx.setLineDash([7, 7]);
       }
       ctx.stroke();
       ctx.restore();
